@@ -9,9 +9,26 @@ import {
   createMobileModelPageState,
   projectMobileModelPage,
   reduceMobileModelPage,
+  resolveModelSheetSnapPoints,
   type MobileModelPageInput,
   type MobileModelPageProjection,
 } from "./mobile-model-page-view";
+
+describe("mobile model picker height", () => {
+  it.each([568, 640, 700])("keeps four touch rows above search at %i dp", (height) => {
+    const [first, last] = resolveModelSheetSnapPoints(height, 44);
+    expect((parseInt(first, 10) * height) / 100 - 288).toBeGreaterThanOrEqual(44 * 4);
+    expect(last).toBe("92%");
+  });
+
+  it("opens compactly on taller phones", () => {
+    expect(resolveModelSheetSnapPoints(844, 44)).toEqual(["63%", "92%"]);
+  });
+
+  it("uses a single reachable stop on very short screens", () => {
+    expect(resolveModelSheetSnapPoints(390, 44)).toEqual(["92%"]);
+  });
+});
 
 function row(
   providerId: string,

@@ -1,8 +1,10 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { type ReactElement, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import { useMutation } from "@tanstack/react-query";
+import ExternalLink from "lucide-react-native/icons/external-link";
 import Check from "lucide-react-native/icons/check";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -48,6 +50,7 @@ interface OpenTarget {
 }
 
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
+const ExternalLinkIcon = withUnistyles(ExternalLink);
 const ThemedEditorTargetIcon = withUnistyles(EditorTargetIcon);
 const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedCheckIcon = withUnistyles(Check);
@@ -226,41 +229,54 @@ export function WorkspaceOpenInEditorButton({
     return null;
   }
 
+  const label = activeFileName
+    ? t("workspace.git.openInEditor.openFileIn", {
+        fileName: activeFileName,
+        target: primaryOption.label,
+      })
+    : t("workspace.git.openInEditor.openIn", { target: primaryOption.label });
   return (
     <View style={styles.row}>
       <View style={styles.splitButton}>
-        <Pressable
-          testID="workspace-open-in-editor-primary"
-          style={primaryPressableStyle}
-          onPress={handlePrimaryPress}
-          disabled={openMutation.isPending}
-          accessibilityRole="button"
-          accessibilityLabel={
-            activeFileName
-              ? t("workspace.git.openInEditor.openFileIn", {
-                  fileName: activeFileName,
-                  target: primaryOption.label,
-                })
-              : t("workspace.git.openInEditor.openIn", {
-                  target: primaryOption.label,
-                })
-          }
-        >
-          {openMutation.isPending ? (
-            <ThemedLoadingSpinner
-              size="small"
-              uniProps={foregroundColorMapping}
-              style={styles.splitButtonSpinnerOnly}
-            />
-          ) : (
-            <View style={styles.splitButtonContent}>
-              {primaryOption.icon}
-              {!hideLabels && (
-                <Text style={styles.splitButtonText}>{t("workspace.git.openInEditor.open")}</Text>
+        <Tooltip delayDuration={300} enabledOnDesktop enabledOnMobile={false}>
+          <TooltipTrigger asChild triggerRefProp="ref">
+            <Pressable
+              testID="workspace-open-in-editor-primary"
+              style={primaryPressableStyle}
+              onPress={handlePrimaryPress}
+              disabled={openMutation.isPending}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+            >
+              {openMutation.isPending ? (
+                <ThemedLoadingSpinner
+                  size="small"
+                  uniProps={foregroundColorMapping}
+                  style={styles.splitButtonSpinnerOnly}
+                />
+              ) : (
+                <View style={styles.splitButtonContent}>
+                  <ExternalLinkIcon size={14} uniProps={mutedColorMapping} />
+                  {!hideLabels && (
+                    <Text style={styles.splitButtonText}>
+                      {t("workspace.git.openInEditor.open")}
+                    </Text>
+                  )}
+                </View>
               )}
-            </View>
-          )}
-        </Pressable>
+            </Pressable>
+          </TooltipTrigger>
+          <TooltipContent
+            testID="workspace-open-in-editor-tooltip"
+            side="bottom"
+            align="center"
+            offset={6}
+          >
+            <Text style={styles.tooltipText} numberOfLines={2}>
+              {label}
+            </Text>
+          </TooltipContent>
+        </Tooltip>
         {targets.length > 1 ? (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -269,7 +285,7 @@ export function WorkspaceOpenInEditorButton({
               accessibilityRole="button"
               accessibilityLabel={t("workspace.git.openInEditor.chooseEditor")}
             >
-              <ThemedChevronDown size={16} uniProps={extraMutedIconColorMapping} />
+              <ThemedChevronDown size={12} uniProps={extraMutedIconColorMapping} />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
@@ -300,13 +316,16 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
     flexShrink: 0,
   },
+  tooltipText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.popoverForeground,
+    maxWidth: 320,
+  },
   splitButton: {
     height: HEADER_CONTROL_HEIGHT,
     flexDirection: "row",
     alignItems: "stretch",
     borderRadius: theme.borderRadius.md,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.borderAccent,
     overflow: "hidden",
   },
   splitButtonPrimary: {
@@ -332,9 +351,9 @@ const styles = StyleSheet.create((theme) => ({
     opacity: 0.6,
   },
   splitButtonText: {
-    fontSize: theme.fontSize.base,
+    fontSize: theme.fontSize.sm,
     lineHeight: theme.fontSize.base * 1.5,
-    color: theme.colors.foreground,
+    color: theme.colors.foregroundMuted,
     fontWeight: theme.fontWeight.normal,
   },
   splitButtonContent: {
@@ -351,8 +370,7 @@ const styles = StyleSheet.create((theme) => ({
     width: HEADER_CONTROL_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
-    borderLeftWidth: theme.borderWidth[1],
-    borderLeftColor: theme.colors.borderAccent,
+    borderRadius: theme.borderRadius.md,
   },
   splitButtonCaretHovered: {
     backgroundColor: theme.colors.surface2,

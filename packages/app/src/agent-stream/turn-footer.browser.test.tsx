@@ -8,9 +8,10 @@ import { page } from "vitest/browser";
 import { FloatingPanelPortalHost } from "@/components/ui/floating-panel-portal";
 import { i18n } from "@/i18n/i18next";
 import type { TurnTiming } from "@/timeline/turn-time";
+import { formatMessageTimestamp } from "@/utils/time";
 import type { StreamItem } from "@/types/stream";
 import { createNativeStreamStrategy } from "./strategy-native";
-import { CompletedTurnFooterRow } from "./turn-footer";
+import { CompletedTurnFooterRow, TurnFooter } from "./turn-footer";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -36,6 +37,31 @@ afterEach(async () => {
   vi.useRealTimers();
   await i18n.changeLanguage("en");
   vi.unstubAllGlobals();
+});
+
+it("distinguishes a running turn from one waiting for an answer", () => {
+  const strategy = createNativeStreamStrategy();
+  const render = (needsInput: boolean) => {
+    act(() =>
+      root.render(
+        <TurnFooter
+          isRunning
+          needsInput={needsInput}
+          inFlightTurnStartedAt={FRIDAY_NIGHT}
+          strategy={strategy}
+          host={null}
+          supportsTimelineCursor={false}
+        />,
+      ),
+    );
+  };
+  render(false);
+  expect(host.querySelector('[data-testid="turn-working-status"]')?.textContent).toBe("Working");
+  render(true);
+  expect(host.querySelector('[data-testid="turn-working-status"]')?.textContent).toBe(
+    "Needs input",
+  );
+  expect(host.querySelector('[data-testid="turn-working-elapsed"]')).not.toBeNull();
 });
 
 const reply: StreamItem = {
@@ -94,7 +120,8 @@ it.each([
 
   expect(paintedLinesByLabel(host)).toEqual({
     [input.duration]: 1,
-    "Friday 11:11 PM": 1,
+    // Timestamps follow the operating system's locale and 12/24-hour preference.
+    [formatMessageTimestamp(FRIDAY_NIGHT, NOW)]: 1,
   });
 });
 

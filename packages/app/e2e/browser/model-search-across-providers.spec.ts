@@ -317,9 +317,11 @@ test.describe("Cross-provider model search", () => {
         await expectComposerFocused(page);
       });
 
-      await test.step("the compact drawer opens a new agent's Profiles above Model on Home and keeps provider headers stable on collapse", async () => {
+      await test.step("a chosen model opens the catalog, settings keep draft profiles above Model and provider tabs stay fixed", async () => {
         await page.setViewportSize({ width: 390, height: 800 });
         await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
+        await expect(page.getByTestId("mobile-model-page")).toBeVisible();
+        await page.getByTestId("agent-controls-settings").click();
         const profilesToggle = page.getByTestId("agent-controls-profiles");
         const profilesList = page.getByTestId("agent-controls-profiles-list");
         const modelRowButton = page.getByTestId("agent-controls-model");
@@ -332,35 +334,49 @@ test.describe("Cross-provider model search", () => {
         const modelBox = await modelRowButton.boundingBox();
         expect(profilesBox && modelBox && profilesBox.y < modelBox.y).toBe(true);
 
-        // Open Model: Profiles is extracted onto Home, and provider headers keep exact geometry when collapsed.
+        // The list owns vertical scrolling. Provider tabs stay put while switching providers.
         await modelRowButton.click();
         await expect(page.getByTestId("compact-model-list")).toBeVisible();
         await expect(page.getByTestId("model-picker-rail-profiles")).toHaveCount(0);
-        const expandedHeader = page.locator('[data-testid^="model-provider-section-"]').first();
-        const expandedBox = await expandedHeader.boundingBox();
-        const expandedProviderId = (await expandedHeader.getAttribute("data-testid"))?.replace(
+        const tabs = page.getByTestId("model-provider-tabs");
+        await waitForSettledPosition(tabs);
+        const active = tabs.locator('[data-testid^="model-provider-section-"]').first();
+        const initialId = (await active.getAttribute("data-testid"))!.replace(
           "model-provider-section-",
           "",
         );
-        await expandedHeader.click();
-        await expect(page.getByTestId("compact-model-list")).toHaveCount(0);
-        const collapsedHeader = page.getByTestId(`model-provider-${expandedProviderId}`);
-        const collapsedBox = await collapsedHeader.boundingBox();
-        expect(expandedBox && collapsedBox).toBeTruthy();
-        expect(Math.abs(expandedBox!.y - collapsedBox!.y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(expandedBox!.height - collapsedBox!.height)).toBeLessThanOrEqual(1);
-
-        // Search dock matches the collapsed provider card's outer rails, height, and text rail.
-        const searchContainer = page.getByTestId("model-search-all-input-container");
-        const searchInput = page.getByTestId("model-search-all-input");
-        const searchBox = await searchContainer.boundingBox();
-        const searchInputBox = await searchInput.boundingBox();
-        const collapsedCardBox = await readCollapsedCardGeometry(collapsedHeader);
-        expect(searchBox && searchInputBox && collapsedCardBox).toBeTruthy();
-        expect(Math.abs(searchBox!.x - collapsedCardBox!.cardX)).toBeLessThanOrEqual(1);
-        expect(Math.abs(searchBox!.width - collapsedCardBox!.cardWidth)).toBeLessThanOrEqual(1);
-        expect(Math.abs(searchBox!.height - collapsedCardBox!.cardHeight)).toBeLessThanOrEqual(1);
-        expect(Math.abs(searchInputBox!.x - collapsedCardBox!.labelX)).toBeLessThanOrEqual(2);
+        const initial = await active.boundingBox();
+        const before = await tabs.boundingBox();
+        await active.click();
+        await expect(page.getByTestId("compact-model-list")).toBeVisible();
+        const other = tabs
+          .locator('[data-testid^="model-provider-"]:not([data-testid^="model-provider-section-"])')
+          .first();
+        const nextId = (await other.getAttribute("data-testid"))!.replace("model-provider-", "");
+        expect(nextId).not.toEqual(initialId);
+        await other.click();
+        await expect(page.getByTestId(`model-provider-section-${nextId}`)).toBeVisible();
+        const previous = page.getByTestId(`model-provider-${initialId}`);
+        const after = await previous.boundingBox();
+        expect(before && initial && after).toBeTruthy();
+        expect(Math.abs(initial!.y - after!.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(initial!.height - after!.height)).toBeLessThanOrEqual(1);
+        await previous.click();
+        await expect(active).toBeVisible();
+        const restored = await tabs.boundingBox();
+        expect(Math.abs(before!.y - restored!.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(before!.height - restored!.height)).toBeLessThanOrEqual(1);
+        const searchBox = await page.getByTestId("model-search-all-input-container").boundingBox();
+        const card = await page
+          .getByTestId("mobile-model-page")
+          .locator(":scope > *")
+          .first()
+          .boundingBox();
+        expect(searchBox && card).toBeTruthy();
+        expect(Math.abs(searchBox!.x - card!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(searchBox!.width - card!.width)).toBeLessThanOrEqual(1);
+        expect(searchBox!.height).toBeGreaterThanOrEqual(44);
+        expect(searchBox!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 1);
 
         // Return Home, expand Profiles in place, and apply the profile.
         await page.getByTestId("sheet-header-back").click();
@@ -451,10 +467,8 @@ test.describe("Cross-provider model search", () => {
 
       await test.step("mobile opens directly at the selected row without flashing scrollTop 0", async () => {
         await page.setViewportSize({ width: 390, height: 800 });
-        await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
-        await expect(page.getByTestId("agent-controls-model")).toBeVisible();
         await startScrollSampling(page, "compact-model-list");
-        await page.getByTestId("agent-controls-model").click();
+        await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
         const samples = await readScrollSamples(page, "compact-model-list");
         expect(samples[0]).toBeGreaterThan(0);
         const listBox = await page.getByTestId("compact-model-list").boundingBox();
@@ -497,21 +511,26 @@ test.describe("Cross-provider model search", () => {
           },
         },
       });
-      await page.setViewportSize({ width: 390, height: 800 });
+      await page.setViewportSize({ width: 320, height: 568 });
       await openAgentRoute(page, workspace);
       await expectComposerVisible(page);
       await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
-      await expect(page.getByTestId("agent-controls-model")).toBeVisible();
-      await page.getByTestId("agent-controls-model").click();
+      await expect(page.getByTestId("mobile-model-page")).toBeVisible();
+      await expect(page.getByTestId("agent-controls-settings")).toBeVisible();
 
       const list = page.getByTestId("compact-model-list");
       await expect(list).toBeVisible();
       const header = page.getByTestId("model-provider-section-mock");
       await expect(header).toBeVisible();
+      await waitForSettledPosition(header);
       const headerBox = await header.boundingBox();
       expect(headerBox).toBeTruthy();
       expect(headerBox!.height).toBeGreaterThanOrEqual(16);
 
+      // The active model is row five, below the fold on a short phone.
+      const current = page.getByTestId("model-row-mock-ten-second-stream");
+      await expect(current).toBeInViewport({ ratio: 0.99 });
+      await expect(current).toHaveAttribute("aria-selected", "true");
       // Scroll to the bottom of the lone provider's list and confirm the final row is fully in view.
       await list.evaluate((node) => {
         node.scrollTop = node.scrollHeight;
@@ -524,8 +543,13 @@ test.describe("Cross-provider model search", () => {
       expect(lastRowBox!.y + lastRowBox!.height).toBeLessThanOrEqual(
         listBox!.y + listBox!.height + 1,
       );
+      expect(lastRowBox!.height).toBeGreaterThanOrEqual(44);
+      expect((await header.boundingBox())!.y).toBeCloseTo(headerBox!.y, 0);
       await lastRow.click();
-      await expect(page.getByTestId("agent-controls-model")).toContainText("Extra scroll model 23");
+      await expect(page.getByTestId("agent-controls-model-sheet")).not.toBeInViewport();
+      await expect(
+        page.getByTestId("combined-model-selector").filter({ visible: true }).first(),
+      ).toContainText("Extra scroll model 23");
     } finally {
       await client
         .patchDaemonConfig({
@@ -541,25 +565,6 @@ test.describe("Cross-provider model search", () => {
     }
   });
 });
-
-async function readCollapsedCardGeometry(collapsedHeader: ReturnType<Page["getByTestId"]>) {
-  return collapsedHeader.evaluate((node) => {
-    // Walk up from the press overlay to the SettingsCard container (2px taller for borders).
-    const header = node.parentElement;
-    const card = header?.parentElement?.parentElement;
-    const rect = card?.getBoundingClientRect();
-    const label = header?.querySelector('[dir="auto"]');
-    const labelRect = label?.getBoundingClientRect();
-    return rect && labelRect
-      ? {
-          cardX: rect.x,
-          cardWidth: rect.width,
-          cardHeight: rect.height,
-          labelX: labelRect.x,
-        }
-      : null;
-  });
-}
 
 async function startScrollSampling(page: Page, listTestId: string): Promise<void> {
   await page.evaluate((testId) => {

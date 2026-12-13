@@ -101,3 +101,14 @@ app.json
 .serena/
 
 !packages/app/gpui/app.json
+
+# Local QA reports, credentials and signing material
+.vitest-attachments/
+.secrets/
+*.dpapi
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.apk
+*.aab

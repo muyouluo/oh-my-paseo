@@ -243,6 +243,18 @@ export function buildSelectedTriggerLabel(modelLabel: string): string {
  * Cross-provider result rows need the provider named up front: the same model
  * label ships on several providers at once.
  */
+/** A provider may include the display name again before a separator. Leave actual variants intact. */
+export function modelDetail(row: ProviderSelectionModelRow): string {
+  const text = row.description?.trim() ?? "";
+  const name = row.modelLabel.trim();
+  if (!name || !text.toLowerCase().startsWith(name.toLowerCase())) return text;
+  const suffix = text.slice(name.length);
+  if (!suffix) return "";
+  return /^\s*[·•:：|–—]\s*|^\s+-\s+/.test(suffix)
+    ? suffix.replace(/^\s*(?:[·•:：|–—]|-\s)\s*/, "")
+    : text;
+}
+
 export function buildProviderQualifiedDescription(row: ProviderSelectionModelRow): string {
   return row.description ? `${row.providerLabel} · ${row.description}` : row.providerLabel;
 }

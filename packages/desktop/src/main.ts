@@ -32,6 +32,7 @@ import {
   shell,
   webContents,
 } from "electron";
+import { isOhMyPaseoDesktop, OH_MY_PASEO_PRODUCT } from "./distribution.js";
 import { registerDaemonManager } from "./daemon/daemon-manager.js";
 import { createDesktopAttachmentManager } from "./features/attachments.js";
 import { parsePassthroughCliArgsFromArgv, runPassthroughCli } from "./daemon/cli/passthrough.js";
@@ -135,7 +136,8 @@ const DEV_SERVER_URL = process.env.EXPO_DEV_URL ?? "http://localhost:8081";
 const APP_SCHEME = "paseo";
 const PASEO_DEBUG = process.env.PASEO_DEBUG === "1";
 const DISABLE_SINGLE_INSTANCE_LOCK = process.env.PASEO_DISABLE_SINGLE_INSTANCE_LOCK === "1";
-const APP_NAME = process.env.PASEO_TEST_APP_NAME?.trim() || "Paseo";
+const APP_NAME =
+  process.env.PASEO_TEST_APP_NAME?.trim() || (isOhMyPaseoDesktop ? OH_MY_PASEO_PRODUCT : "Paseo");
 const DESKTOP_WINDOW_CHROME_MODE = resolveDesktopWindowChromeMode({
   platform: process.platform,
   override: process.env.PASEO_DESKTOP_WINDOW_CONTROLS,
@@ -156,6 +158,9 @@ const bootstrapComplete = new Promise<void>((resolve) => {
 let bootstrapIsComplete = false;
 
 app.setName(APP_NAME);
+if (isOhMyPaseoDesktop && process.platform === "win32") {
+  app.setAppUserModelId("io.github.muyouluo.ohmypaseo");
+}
 log.info("[desktop] app startup", {
   version: app.getVersion(),
   platform: process.platform,
@@ -344,6 +349,8 @@ const forcedUserDataDir = process.env.PASEO_ELECTRON_USER_DATA_DIR?.trim();
 if (forcedUserDataDir) {
   app.setPath("userData", forcedUserDataDir);
   log.info("[dev-user-data] forced userData dir:", forcedUserDataDir);
+} else if (isOhMyPaseoDesktop) {
+  app.setPath("userData", path.join(app.getPath("appData"), OH_MY_PASEO_PRODUCT));
 } else if (!app.isPackaged) {
   try {
     const topLevel = execFileSync("git", ["rev-parse", "--show-toplevel"], {
@@ -388,7 +395,7 @@ if (electronFlags) {
 
 if (process.platform === "linux") {
   // Keep the desktop/dock identity independent of the wrapped Electron filename.
-  app.setDesktopName("Paseo.desktop");
+  app.setDesktopName(isOhMyPaseoDesktop ? "oh-my-paseo.desktop" : "Paseo.desktop");
   if (!app.commandLine.hasSwitch("class")) app.commandLine.appendSwitch("class", "Paseo");
   log.info("[linux-sandbox]", {
     enabled: !app.commandLine.hasSwitch("no-sandbox"),

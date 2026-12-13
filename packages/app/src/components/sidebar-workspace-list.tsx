@@ -116,7 +116,6 @@ import { WorkspacesSectionHeader } from "@/components/sidebar/workspaces-section
 import { SidebarGroupLink, SidebarShowMoreLink } from "@/components/sidebar/sidebar-group-link";
 import {
   createWorkspaceVisibilityPolicy,
-  selectCollapsedRow,
   selectSidebarGroupVisibility,
 } from "@/components/sidebar/sidebar-group-visibility";
 import {
@@ -391,7 +390,7 @@ function getProjectWorkspaceRowStyle({
   return [
     styles.workspaceRow,
     isHovered && styles.workspaceRowHovered,
-    selected && styles.sidebarRowSelected,
+    selected && styles.workspaceSelected,
     isDragging && styles.workspaceRowDragging,
   ];
 }
@@ -875,6 +874,9 @@ function ProjectHeaderRow({
           <Text style={sidebarGroupStyles.name} numberOfLines={1}>
             {displayName}
           </Text>
+          {project.workspaces.length > 1 ? (
+            <Text style={styles.projectCount}>{project.workspaces.length}</Text>
+          ) : null}
           {isTouchSizing && chevron !== null ? (
             <SidebarInlineChevron
               collapsed={chevron === "expand"}
@@ -1048,6 +1050,8 @@ function WorkspaceRowInner({
   return (
     <SidebarWorkspaceRowFrame
       workspace={workspace}
+      selected={selected}
+      isCreating={isCreating}
       isDragging={isDragging}
       isEditingTitle={isEditingTitle}
       isSelectionMode={isSelectionMode}
@@ -1640,13 +1644,11 @@ function ProjectBlock({
     [workspaceEntriesByKey],
   );
   const {
-    leadingItem: leadingWorkspace,
     visibleItems: visibleWorkspaces,
     canToggle: canToggleWorkspaces,
     hiddenCount: hiddenWorkspaceCount,
   } = useLimitedSidebarGroup({
     items: project.workspaces,
-    selection: selectionEnabled ? activeWorkspaceSelection : null,
     expanded: workspacesExpanded,
     collapsed,
     policy: visibilityPolicy,
@@ -1755,44 +1757,30 @@ function ProjectBlock({
   }, [onToggleWorkspacesExpanded, project.viewKey]);
 
   let projectChildren = null;
-  if (collapsed) {
-    projectChildren = leadingWorkspace ? (
-      <View
-        testID={`sidebar-workspace-list-${project.viewKey}`}
-        style={styles.workspaceListContainer}
-      >
-        {renderWorkspaceRow(leadingWorkspace)}
-      </View>
-    ) : null;
-  } else {
+  if (!collapsed) {
     if (project.workspaces.length > 0) {
-      const leadingWorkspaceRow = leadingWorkspace ? renderWorkspaceRow(leadingWorkspace) : null;
       projectChildren = (
         <>
           {manualSort ? (
-            <>
-              {leadingWorkspaceRow}
-              <DraggableList
-                testID={`sidebar-workspace-list-${project.viewKey}`}
-                data={visibleWorkspaces}
-                keyExtractor={workspaceKeyExtractor}
-                renderItem={renderWorkspace}
-                onDragEnd={handleWorkspaceDragEnd}
-                extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
-                scrollEnabled={false}
-                useDragHandle
-                nestable={useNestable}
-                simultaneousGestureRef={parentGestureRef}
-                gestureHostPresented={dragGestureHostActive}
-                containerStyle={styles.workspaceListContainer}
-              />
-            </>
+            <DraggableList
+              testID={`sidebar-workspace-list-${project.viewKey}`}
+              data={visibleWorkspaces}
+              keyExtractor={workspaceKeyExtractor}
+              renderItem={renderWorkspace}
+              onDragEnd={handleWorkspaceDragEnd}
+              extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
+              scrollEnabled={false}
+              useDragHandle
+              nestable={useNestable}
+              simultaneousGestureRef={parentGestureRef}
+              gestureHostPresented={dragGestureHostActive}
+              containerStyle={styles.workspaceListContainer}
+            />
           ) : (
             <View
               testID={`sidebar-workspace-list-${project.viewKey}`}
               style={styles.workspaceListContainer}
             >
-              {leadingWorkspaceRow}
               {visibleWorkspaces.map((item) => renderWorkspaceRow(item))}
             </View>
           )}
@@ -1849,7 +1837,7 @@ function ProjectBlock({
         dragHandleProps={dragHandleProps}
       />
 
-      {projectChildren}
+      {projectChildren ? <View style={sidebarGroupStyles.children}>{projectChildren}</View> : null}
     </View>
   );
 }
@@ -2256,49 +2244,29 @@ function ProjectModeList({
     });
   }, []);
   const {
-    leadingItem: leadingPinnedChat,
     visibleItems: visiblePinnedChats,
     canToggle: canTogglePinnedChats,
     hiddenCount: hiddenPinnedChatCount,
   } = useLimitedSidebarGroup({
     items: pinnedChats,
-    selection: selectionEnabled ? activeWorkspaceSelection : null,
     expanded: pinnedChatsExpanded,
     collapsed: pinnedCollapsed,
   });
-  const workspacesPeek = useMemo(
-    () =>
-      workspacesCollapsed
-        ? selectCollapsedRow(
-            unpinnedProjects.flatMap((project) => project.workspaces),
-            selectionEnabled ? activeWorkspaceSelection : null,
-          )
-        : null,
-    [activeWorkspaceSelection, selectionEnabled, unpinnedProjects, workspacesCollapsed],
-  );
 
   const visibleOrderInputRef = useRef({
     workspacesCollapsed,
-    workspacesPeek,
-    leadingPinnedChat,
     visiblePinnedChats,
     unpinnedProjects,
     collapsedProjectKeys,
     expandedProjectKeys,
-    selectionEnabled,
-    activeWorkspaceSelection,
     entriesStore,
   });
   visibleOrderInputRef.current = {
     workspacesCollapsed,
-    workspacesPeek,
-    leadingPinnedChat,
     visiblePinnedChats,
     unpinnedProjects,
     collapsedProjectKeys,
     expandedProjectKeys,
-    selectionEnabled,
-    activeWorkspaceSelection,
     entriesStore,
   };
 
@@ -2306,28 +2274,20 @@ function ProjectModeList({
     return registerSidebarVisibleWorkspaceKeysReader(() => {
       const current = visibleOrderInputRef.current;
       const keys: string[] = [];
-      if (current.leadingPinnedChat) keys.push(current.leadingPinnedChat.workspaceKey);
       for (const item of current.visiblePinnedChats) {
         keys.push(item.workspaceKey);
-      }
-      if (current.workspacesPeek) {
-        keys.push(current.workspacesPeek.workspaceKey);
-        return keys;
       }
       if (current.workspacesCollapsed) return keys;
       const policy = createWorkspaceVisibilityPolicy<SidebarWorkspacePlacement>(
         current.entriesStore.getSnapshot(),
       );
-      const selection = current.selectionEnabled ? current.activeWorkspaceSelection : null;
       for (const project of current.unpinnedProjects) {
-        const { leadingItem, visibleItems } = selectSidebarGroupVisibility({
+        const { visibleItems } = selectSidebarGroupVisibility({
           items: project.workspaces,
-          selection,
           expanded: current.expandedProjectKeys.has(project.viewKey),
           collapsed: current.collapsedProjectKeys.has(project.viewKey),
           policy,
         });
-        if (leadingItem) keys.push(leadingItem.workspaceKey);
         for (const item of visibleItems) {
           keys.push(item.workspaceKey);
         }
@@ -2626,14 +2586,7 @@ function ProjectModeList({
       sidebarFilterEmpty,
     });
   const workspacesBody = sidebarFilterEmpty ? <SidebarFilterEmptyState /> : projectBody;
-  const workspacesPeekBody = workspacesPeek ? (
-    <SidebarSectionBody first="row" last="row">
-      {renderLabelledRow(workspacesPeek)}
-    </SidebarSectionBody>
-  ) : null;
-  const workspacesSectionBody = workspacesCollapsed ? (
-    workspacesPeekBody
-  ) : (
+  const workspacesSectionBody = workspacesCollapsed ? null : (
     <SidebarSectionBody first={workspacesFirstItem}>{workspacesBody}</SidebarSectionBody>
   );
   const content = (
@@ -2645,28 +2598,24 @@ function ProjectModeList({
             collapsed={pinnedCollapsed}
             onToggle={togglePinnedCollapsed}
             ruled={false}
-            peek={leadingPinnedChat !== null}
             testID="sidebar-pinned-section-header"
           />
-          {pinnedCollapsed && !leadingPinnedChat ? null : (
+          {pinnedCollapsed ? null : (
             <SidebarSectionBody first="row" last={canTogglePinnedChats ? "link" : "row"}>
-              {leadingPinnedChat ? renderLabelledRow(leadingPinnedChat) : null}
-              {pinnedCollapsed ? null : (
-                <DraggableList
-                  testID="sidebar-pinned-list"
-                  data={visiblePinnedChats}
-                  keyExtractor={workspaceKeyExtractor}
-                  renderItem={renderPinnedChat}
-                  onDragEnd={onPinnedWorkspaceReorder}
-                  extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
-                  scrollEnabled={false}
-                  useDragHandle
-                  nestable={platformIsNative}
-                  simultaneousGestureRef={parentGestureRef}
-                  gestureHostPresented={dragGestureHostActive}
-                  containerStyle={styles.workspaceListContainer}
-                />
-              )}
+              <DraggableList
+                testID="sidebar-pinned-list"
+                data={visiblePinnedChats}
+                keyExtractor={workspaceKeyExtractor}
+                renderItem={renderPinnedChat}
+                onDragEnd={onPinnedWorkspaceReorder}
+                extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
+                scrollEnabled={false}
+                useDragHandle
+                nestable={platformIsNative}
+                simultaneousGestureRef={parentGestureRef}
+                gestureHostPresented={dragGestureHostActive}
+                containerStyle={styles.workspaceListContainer}
+              />
               {canTogglePinnedChats ? (
                 <SidebarShowMoreLink
                   expanded={pinnedChatsExpanded}
@@ -2679,9 +2628,7 @@ function ProjectModeList({
           )}
         </View>
       ) : null}
-      {showWorkspacesHeader ? (
-        <WorkspacesSectionHeader ruled={pinnedChats.length > 0} peek={workspacesPeek !== null} />
-      ) : null}
+      {showWorkspacesHeader ? <WorkspacesSectionHeader ruled={pinnedChats.length > 0} /> : null}
       {showWorkspacesHeader ? workspacesSectionBody : workspacesBody}
     </>
   );
@@ -2732,6 +2679,11 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
     flex: 1,
     minWidth: 0,
+  },
+  projectCount: {
+    color: theme.colors.foregroundExtraMuted,
+    fontSize: theme.fontSize.sm,
+    fontVariant: ["tabular-nums"],
   },
   projectTitleGroup: {
     flexDirection: "row",
@@ -2836,6 +2788,9 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
     flexShrink: 0,
+  },
+  workspaceSelected: {
+    backgroundColor: theme.colors.surfaceSidebarSelected,
   },
   workspaceRowHovered: {
     backgroundColor: theme.colors.surfaceSidebarHover,

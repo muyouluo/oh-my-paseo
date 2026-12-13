@@ -30,10 +30,14 @@ import {
 
 export const MODEL_PICKER_PROFILES_RAIL_KEY = "profiles";
 
-const TWO_PANE_HEIGHT = 392;
-const SINGLE_PANE_MIN_HEIGHT = 220;
-const SINGLE_PANE_CHROME_HEIGHT = 96;
-const LIST_ROW_HEIGHT = 36;
+// Match the search field, section title and list insets. Keep the trigger stationary
+// while browsing a different provider or revealing folded models.
+export const POINTER_MODEL_ROW_HEIGHT = 30;
+export const MODEL_SEARCH_HEIGHT = 44;
+export const MODEL_SECTION_HEIGHT = 32;
+const PICKER_CHROME = MODEL_SEARCH_HEIGHT + MODEL_SECTION_HEIGHT + 8;
+const PICKER_MIN_HEIGHT = PICKER_CHROME + 3 * POINTER_MODEL_ROW_HEIGHT;
+const PICKER_MAX_HEIGHT = PICKER_CHROME + 7 * POINTER_MODEL_ROW_HEIGHT;
 
 export type ModelPickerLayout = "twoPane" | "singlePane";
 export type ModelPickerFocus = "rail" | "list";
@@ -164,7 +168,18 @@ export function resolveModelPickerLayout(input: ModelPickerInput): ModelPickerLa
  * searching never moves it. A single pane sizes to all its rows, profiles and folded ones included.
  */
 export function resolveModelPickerHeight(input: ModelPickerInput): number {
-  if (resolveModelPickerLayout(input) === "twoPane") return TWO_PANE_HEIGHT;
+  if (resolveModelPickerLayout(input) === "twoPane") {
+    const catalogRows = Math.max(
+      input.profiles?.length ?? 0,
+      input.providers.length + Number(input.profiles !== null),
+      ...input.providers.map(countAllRows),
+    );
+    return clamp(
+      PICKER_CHROME + catalogRows * POINTER_MODEL_ROW_HEIGHT,
+      PICKER_MIN_HEIGHT,
+      PICKER_MAX_HEIGHT,
+    );
+  }
   const provider = input.providers[0];
   const providerRows = provider ? countAllRows(provider) : 0;
   let profileRows = 0;
@@ -177,9 +192,9 @@ export function resolveModelPickerHeight(input: ModelPickerInput): number {
     }
   }
   return clamp(
-    SINGLE_PANE_CHROME_HEIGHT + (providerRows + profileRows) * LIST_ROW_HEIGHT,
-    SINGLE_PANE_MIN_HEIGHT,
-    TWO_PANE_HEIGHT,
+    PICKER_CHROME + (providerRows + profileRows) * POINTER_MODEL_ROW_HEIGHT,
+    PICKER_MIN_HEIGHT,
+    PICKER_MAX_HEIGHT,
   );
 }
 

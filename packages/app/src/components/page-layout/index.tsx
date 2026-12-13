@@ -76,7 +76,7 @@ export function PageLayout({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, Platform.OS === "android" && scrollContentStyle]}>
       {isCompact ? (
         <BackHeader title={title} onBack={onBack} rightContent={actions} />
       ) : (
@@ -86,7 +86,7 @@ export function PageLayout({
         // Leave room for field borders and padding around the focused native input.
         {...(Platform.OS === "android" ? { bottomOffset: SPACING[4] } : {})}
         style={styles.scroll}
-        contentContainerStyle={scrollContentStyle}
+        contentContainerStyle={Platform.OS === "android" ? undefined : scrollContentStyle}
         testID={testID}
       >
         <View style={width === "wide" ? styles.contentWide : styles.content}>
@@ -204,7 +204,7 @@ const styles = StyleSheet.create((theme) => ({
     alignSelf: "center",
   },
   titleBlock: {
-    marginBottom: theme.spacing[6],
+    marginBottom: theme.spacing[4],
   },
   titleRow: {
     flexDirection: "row",
@@ -235,8 +235,9 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
   },
   title: {
-    fontSize: theme.fontSize["4xl"],
-    fontWeight: theme.fontWeight.medium,
+    fontSize: theme.fontSize["3xl"],
+    fontWeight: theme.fontWeight.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.foreground,
   },
   titleLeaf: {

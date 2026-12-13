@@ -10,6 +10,7 @@ export interface SidebarCalloutOptions {
   icon?: ReactNode;
   variant?: SidebarCalloutVariant;
   actions?: readonly SidebarCalloutAction[];
+  collapsible?: boolean;
   dismissible?: boolean;
   priority?: number;
   onDismiss?: () => void;

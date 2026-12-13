@@ -170,6 +170,8 @@ export function WorkspaceTabOptionRow({
   trailingAccessory,
 }: WorkspaceTabOptionRowProps): ReactElement {
   const { t } = useTranslation();
+  const label =
+    presentation.titleState === "loading" ? t("workspace.tabs.loading") : presentation.label;
   const isOptionActive = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) =>
       Boolean(hovered) || pressed || active,
@@ -188,7 +190,14 @@ export function WorkspaceTabOptionRow({
   );
   return (
     <View style={optionRowStyle}>
-      <Pressable onPress={onPress} style={pressableStyle}>
+      <Pressable
+        testID={`workspace-tab-option-${presentation.key}`}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        aria-selected={selected}
+        onPress={onPress}
+        style={pressableStyle}
+      >
         {(state) => {
           const optionActive = isOptionActive(state);
           return (
@@ -202,9 +211,7 @@ export function WorkspaceTabOptionRow({
               </View>
               <View style={styles.optionContent}>
                 <Text numberOfLines={1} style={styles.optionLabel}>
-                  {presentation.titleState === "loading"
-                    ? t("workspace.tabs.loading")
-                    : presentation.label}
+                  {label}
                 </Text>
               </View>
             </>
@@ -236,16 +243,18 @@ const styles = StyleSheet.create((theme) => ({
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 36,
+    minHeight: 44,
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[1],
-    paddingVertical: theme.spacing[1],
-    borderRadius: 0,
-    marginHorizontal: theme.spacing[1],
+    paddingVertical: theme.spacing[0.5],
+    borderRadius: theme.borderRadius.lg,
+    marginHorizontal: theme.spacing[2],
     marginBottom: theme.spacing[1],
   },
   optionMainPressable: {
     flex: 1,
+    borderRadius: theme.borderRadius.md,
+    minHeight: 44,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",

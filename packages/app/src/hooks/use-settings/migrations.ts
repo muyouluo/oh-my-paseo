@@ -16,6 +16,10 @@ const STEER_DEFAULT_MIGRATION = "steer-default";
 /** Existing mobile installs materialized the old 15px content default in storage. */
 const MOBILE_CONTENT_16_MIGRATION = "mobile-content-16";
 
+// Preview 2 saved project: false even on untouched profiles. Show the owner once when
+// upgrading to the new sidebar. Any later choice in Display remains authoritative.
+const OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION = "oh-my-paseo-sidebar-project";
+
 /**
  * Brings stored settings up to date, returning what the caller should use. Owns both writes so
  * the marker can only ever be written after the settings it describes: a failed marker write
@@ -26,7 +30,7 @@ export async function migrateAppSettings(
   settings: AppSettings,
   storage: KeyValueStorage,
   stored?: PersistedAppSettings,
-  options: { native?: boolean } = {},
+  options: { native?: boolean; ohMyPaseo?: boolean } = {},
 ): Promise<AppSettings> {
   const migrationMarker = await readValidatedJson(
     storage,
@@ -47,6 +51,14 @@ export async function migrateAppSettings(
   if (options.native && !applied.has(MOBILE_CONTENT_16_MIGRATION)) {
     migrated = migrated.contentFontSize === 15 ? { ...migrated, contentFontSize: 16 } : migrated;
     applied.add(MOBILE_CONTENT_16_MIGRATION);
+    addedMigration = true;
+  }
+
+  if (options.ohMyPaseo && !applied.has(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION)) {
+    if (!migrated.sidebarRowItems.project) {
+      migrated = { ...migrated, sidebarRowItems: { ...migrated.sidebarRowItems, project: true } };
+    }
+    applied.add(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION);
     addedMigration = true;
   }
 

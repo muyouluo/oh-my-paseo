@@ -145,6 +145,7 @@ export function SidebarCalloutViewport() {
 
   const cardProps: SidebarCalloutProps = {
     title: activeCallout.title,
+    collapsible: activeCallout.collapsible,
     description: activeCallout.description,
     icon: activeCallout.icon,
     variant: activeCallout.variant,
@@ -154,5 +155,5 @@ export function SidebarCalloutViewport() {
     testID: activeCallout.testID,
   };
 
-  return <SidebarCallout {...cardProps} />;
+  return <SidebarCallout key={activeCallout.id} {...cardProps} />;
 }

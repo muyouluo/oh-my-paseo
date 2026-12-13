@@ -7,6 +7,63 @@ import org.junit.Test
 
 class WindowGeometryPayloadTest {
   @Test
+  fun usesTheActualContentWidthWhenAndroidAlreadyExcludedTheSideBar() {
+    val payload = buildWindowGeometryPayload(
+      windowBoundsPx = RectPx(0, 0, 2400, 1080),
+      insetsPx = InsetsPx(63, 126, 0, 136),
+      separatingFoldBoundsPx = emptyList(),
+      density = 2.625f,
+      fontScale = 1.0f,
+      contentWidthPx = 2274,
+      navigationRightPx = 126,
+    )!!
+    assertEquals(2274 / 2.625, payload.bounds.width, 0.0001)
+    assertEquals(InsetsDp(24.0, 0.0, 0.0, 136 / 2.625), payload.safeAreaInsets)
+  }
+
+  @Test
+  fun movesFoldCoordinatesWithLeftNavigationAndRetainsAnyDeeperCutout() {
+    val payload = buildWindowGeometryPayload(
+      windowBoundsPx = RectPx(80, 60, 2480, 1140),
+      insetsPx = InsetsPx(60, 136, 0, 150),
+      separatingFoldBoundsPx = listOf(
+        RectPx(1190, 0, 1210, 1080),
+        RectPx(0, 530, 2400, 550),
+        RectPx(0, 0, 10, 1080),
+      ),
+      density = 2.0f,
+      fontScale = 1.0f,
+      contentWidthPx = 2274,
+      navigationLeftPx = 126,
+    )!!
+    assertEquals(InsetsDp(30.0, 68.0, 0.0, 12.0), payload.safeAreaInsets)
+    assertEquals(
+      listOf(
+        RectDp(532.0, 0.0, 10.0, 540.0),
+        RectDp(0.0, 265.0, 1137.0, 10.0),
+      ),
+      payload.divisions,
+    )
+  }
+
+  @Test
+  fun keepsFullMetricsForEdgeToEdgeOrUnsettledProbeWidths() {
+    for (width in listOf(2400, 1080, 0)) {
+      val payload = buildWindowGeometryPayload(
+        windowBoundsPx = RectPx(0, 0, 2400, 1080),
+        insetsPx = InsetsPx(60, 126, 0, 136),
+        separatingFoldBoundsPx = emptyList(),
+        density = 2.0f,
+        fontScale = 1.0f,
+        contentWidthPx = width,
+        navigationRightPx = 126,
+      )!!
+      assertEquals(1200.0, payload.bounds.width, 0.0001)
+      assertEquals(InsetsDp(30.0, 63.0, 0.0, 68.0), payload.safeAreaInsets)
+    }
+  }
+
+  @Test
   fun convertsWindowMetricsInsetsAndFoldingFeatureAtomicallyToDp() {
     val payload = buildWindowGeometryPayload(
       windowBoundsPx = RectPx(0, 0, 2560, 1600),

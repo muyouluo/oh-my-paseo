@@ -398,7 +398,7 @@ export const en = {
       details: "Details",
     },
     dictation: {
-      insecureContext: "Open Paseo over HTTPS or localhost to use the microphone.",
+      insecureContext: "Open Oh My Paseo over HTTPS or localhost to use the microphone.",
       unsupported: "Dictation is unavailable in this browser.",
       noMicrophone: "Connect a microphone and try again.",
       permissionDenied: "Allow microphone access and try again.",
@@ -542,7 +542,7 @@ export const en = {
       copied: "Copied",
     },
     linkActions: {
-      openInPaseo: "Open in Paseo",
+      openInPaseo: "Open in Oh My Paseo",
       openInDefaultBrowser: "Open in default browser",
       openInExternalApp: "Open in external app",
       copyLink: "Copy link",
@@ -1041,7 +1041,7 @@ export const en = {
             "Update isn't available because this branch is already up to date with {{baseRef}}",
           mergePrNoGithub: "Merge PR isn't available right now because GitHub isn't connected",
           archiveNotWorktree:
-            "Archive isn't available here because this workspace was not created as a Paseo worktree",
+            "Archive isn't available here because this workspace was not created as an Oh My Paseo worktree",
           mergePrNoForge:
             "Merge {{noun}} isn't available right now because {{brand}} isn't connected",
           mergePrMissing: "Merge PR isn't available because there isn't a pull request yet",
@@ -1431,7 +1431,7 @@ export const en = {
       discord: "Discord",
       github: "Create GitHub issue",
       whatsNew: "What's new",
-      appName: "Paseo",
+      appName: "Oh My Paseo",
     },
     sections: {
       search: "Search",
@@ -1538,6 +1538,53 @@ export const en = {
       },
     },
   },
+  workbench: {
+    projectSearch: "Search projects",
+    workspaceProject: "Workspace project",
+    noHostsFound: "No matching hosts",
+    foldSteps: "Fold completed steps",
+    showSteps: "Show all steps",
+    restoreGrouped: "Restore grouped steps",
+    connectHost: "Connect to the computer running Oh My Paseo to pick up your conversations.",
+    focusMode: "Focus mode",
+    splitPane: "Split pane",
+    launchOptions: "Launch options",
+    recentTab: "Recent",
+    localPush:
+      "Remote notifications are unavailable in this build. Open the app and check the sidebar’s Status view for updates and approval requests.",
+    minuteShort: "{{count}}m",
+    hourShort: "{{count}}h",
+    dayShort: "{{count}}d",
+    welcome: "Welcome to Oh My Paseo",
+    installPhone:
+      "Install the Oh My Paseo APK from this build on Android. Then open the app and scan the relay QR code. The store app uses a separate profile.",
+    sharedFiles: "Start a separate conversation using the files in this workspace.",
+    localBuild: "Local build · Manual updates",
+    fromGallery: "Choose a photo",
+    scanGuide: "Center the computer’s pairing code in the frame.",
+    photoInvalid: "Choose an image with one clear pairing code.",
+    photoUnavailable: "Couldn’t read the image. Try a different photo.",
+    pairPhone: "Pair phone",
+    findSetting: "Find a setting",
+    recent: "Recent workspaces",
+    active: "In progress",
+    review: "Needs review",
+    explore: "Explore the project",
+    changes: "Review changes",
+    tests: "Check tests",
+    explorePrompt:
+      "Explain this project's structure and main entry points, and suggest where to start reading. Please leave all files untouched.",
+    changesPrompt:
+      "Review the uncommitted changes for possible bugs and missing tests. Report findings without editing files.",
+    testsPrompt:
+      "Identify relevant tests for the current changes and explain how to run them. Please leave all files untouched.",
+    connect: "Connect a computer",
+    connectBody:
+      "Start on a computer and continue on your phone with the same workspaces and conversations.",
+    scanHelp: "On your computer, select “Pair phone” in the Oh My Paseo sidebar.",
+    systemSettings: "Open system settings",
+    newChat: "New chat",
+  },
   newWorkspace: {
     title: "New workspace",
     create: "Create",
@@ -1565,8 +1612,8 @@ export const en = {
         "{{branch}} is checked out in {{path}}. Choose that worktree under Existing worktree, or branch off it.",
     },
     tooltips: {
-      project: "Choose the project",
-      host: "Choose the host",
+      project: "Choose project",
+      host: "Choose host",
       isolation: "Choose the isolation level",
       startingRef: "Choose where to start from",
       worktree: "Choose the worktree to work in",
@@ -1621,7 +1668,7 @@ export const en = {
       close: "Close window",
     },
     quitting: {
-      title: "Quitting Paseo...",
+      title: "Quitting Oh My Paseo...",
       detail: "Stopping the local daemon.",
     },
     daemon: {
@@ -1652,20 +1699,20 @@ export const en = {
       },
       management: {
         title: "Manage built-in daemon",
-        hint: "Let Paseo start and stop the built-in daemon",
+        hint: "Let Oh My Paseo start and stop the built-in daemon",
         pauseTitle: "Pause built-in daemon",
         pauseMessage:
           "This will stop the built-in daemon immediately. Running agents and terminals connected to the built-in daemon will be stopped.",
         pauseAndStop: "Pause and stop",
         registrationFailed:
-          "Built-in daemon started, but Paseo could not save the localhost connection. Toggle daemon management off and on again, or add localhost manually.",
+          "Built-in daemon started, but Oh My Paseo could not save the localhost connection. Toggle daemon management off and on again, or add localhost manually.",
         pausedStopFailed:
-          "Built-in daemon management was paused, but Paseo could not stop the daemon.",
+          "Built-in daemon management was paused, but Oh My Paseo could not stop the daemon.",
         updateFailed: "Unable to update built-in daemon management.",
       },
       keepRunning: {
         title: "Keep daemon running after quit",
-        hint: "Daemon keeps running when you quit Paseo",
+        hint: "Daemon keeps running when you quit Oh My Paseo",
       },
       logs: {
         title: "Log file",
@@ -1749,7 +1796,7 @@ export const en = {
     },
     rosetta: {
       title: "Download the Apple Silicon build",
-      runningIntel: "You're running the Intel build of Paseo under Rosetta on Apple Silicon.",
+      runningIntel: "You're running the Intel build of Oh My Paseo under Rosetta on Apple Silicon.",
       highCpu: "This causes high CPU usage. Download the Apple Silicon build to fix it.",
       download: "Download",
     },
@@ -1791,7 +1838,7 @@ export const en = {
         microphone: "Microphone status has not been checked yet.",
       },
       testNotification: {
-        title: "Paseo notification test",
+        title: "Oh My Paseo notification test",
         body: "If you can see this, desktop notifications work.",
         notDelivered: "Notification was not delivered. Check System Settings > Notifications.",
         failed: "Failed to send notification.",
@@ -1800,15 +1847,15 @@ export const en = {
     integrations: {
       cli: {
         statusFailed: "Unable to check CLI install status.",
-        installFailed: "Unable to install the Paseo CLI.",
-        uninstallFailed: "Unable to uninstall the Paseo CLI.",
+        installFailed: "Unable to install the Oh My Paseo CLI.",
+        uninstallFailed: "Unable to uninstall the Oh My Paseo CLI.",
         keptForeign:
-          "Kept a paseo command that Paseo didn't install. Remove it yourself to uninstall it.",
+          "Kept a paseo command that Oh My Paseo didn't install. Remove it yourself to uninstall it.",
       },
     },
   },
   rootError: {
-    title: "Paseo ran into a problem.",
+    title: "Oh My Paseo ran into a problem.",
     body: "Try again to reload the app. If this keeps happening, include the details below when you report it.",
     details: "Details",
   },
@@ -1891,7 +1938,7 @@ export const en = {
   },
   onboarding: {
     setup: {
-      title: "Paseo",
+      title: "Oh My Paseo",
       stepCounter: "Step {{current}} of {{total}}",
       skip: "Skip setup",
       continue: "Continue",
@@ -1899,13 +1946,13 @@ export const en = {
       steps: {
         appearance: {
           label: "Appearance",
-          title: "Welcome to Paseo",
+          title: "Welcome to Oh My Paseo",
           description: "Let's start by picking a look",
         },
         providers: {
           label: "Providers",
           title: "Your providers",
-          description: "Paseo runs the agent CLIs already on this computer",
+          description: "Oh My Paseo runs the agent CLIs already on this computer",
         },
         projects: {
           label: "Projects",
@@ -1925,20 +1972,20 @@ export const en = {
         },
         orchestration: {
           label: "Orchestration",
-          title: "Let agents use Paseo",
+          title: "Let agents use Oh My Paseo",
           description: "Let your agents create workspaces and talk to other agents",
         },
         phone: {
           label: "Mobile",
           title: "Take your agents with you",
           description:
-            "The fully featured native mobile app allows you to control any Paseo computer from your phone",
+            "The fully featured native mobile app allows you to control any Oh My Paseo computer from your phone",
           appStore: "App Store",
           googlePlay: "Google Play",
         },
       },
     },
-    title: "Welcome to Paseo",
+    title: "Welcome to Oh My Paseo",
     subtitle: "Connect your computer to get started",
     actions: {
       settings: "Settings",
@@ -2185,10 +2232,10 @@ export const en = {
       description: "The saved password was rejected by this host.",
     },
     updateRequired: {
-      title: "Update Paseo to connect",
-      incompatibleDescription: "This host requires a newer version of Paseo.",
+      title: "Update Oh My Paseo to connect",
+      incompatibleDescription: "This host requires a newer version of Oh My Paseo.",
       unsupportedAuthDescription:
-        "This host requires a sign-in method this version of Paseo does not support.",
+        "This host requires a sign-in method this version of Oh My Paseo does not support.",
     },
     pairingRequired: {
       title: "Pairing required",
@@ -2239,7 +2286,7 @@ export const en = {
       keyChanged: {
         title: "Host identity changed",
         description:
-          "This link uses the same host ID as “{{label}}”, but a different encryption key. This happens if you reset Paseo on that machine, or if someone is trying to impersonate your host.",
+          "This link uses the same host ID as “{{label}}”, but a different encryption key. This happens if you reset Oh My Paseo on that machine, or if someone is trying to impersonate your host.",
         passwordNote:
           "Replacing the identity clears any saved password for this host. Only continue if you reset this host yourself.",
         savedKeyLabel: "Saved key",
@@ -2309,7 +2356,7 @@ export const en = {
     },
     remoteSsh: {
       title: "Remote SSH",
-      helper: "Connect to a Paseo daemon running on the remote host.",
+      helper: "Connect to an Oh My Paseo daemon running on the remote host.",
       fields: {
         target: "SSH host",
         password: "Daemon password",
@@ -2371,7 +2418,7 @@ export const en = {
       enableDescription:
         "Relay lets this device connect from anywhere. Pairing traffic is end-to-end encrypted.",
       relayDocs: "How relay works",
-      relayDocsAccessibility: "Read how Paseo relay works",
+      relayDocsAccessibility: "Read how Oh My Paseo relay works",
       enableRelay: "Enable relay",
       enablingRelay: "Enabling...",
       notNow: "Not now",
@@ -2379,9 +2426,9 @@ export const en = {
         "Without relay, connect directly over TCP, Tailscale, or another VPN. No QR code is created.",
       tailscaleDocs: "Set up Tailscale",
       tailscaleDocsAccessibility: "Read how to connect over Tailscale",
-      updateRequired: "Update the host to enable relay from Paseo Desktop.",
+      updateRequired: "Update the host to enable relay from Oh My Paseo Desktop.",
       unavailable: "Pairing offer unavailable.",
-      hint: "Scan this QR code with Paseo on your phone, or copy the link below.",
+      hint: "Scan this QR code with Oh My Paseo on your phone, or copy the link below.",
       securityWarning:
         "Treat this pairing link like a password. Anyone with it can access this daemon.",
       passwordProtected:
@@ -2418,7 +2465,7 @@ export const en = {
   serviceUrl: {
     title: "Open service URL",
     message: "Open {{url}}?",
-    inPaseo: "In Paseo",
+    inPaseo: "In Oh My Paseo",
     externalBrowser: "External browser",
     dontAskAgain: "Don't ask again",
   },
@@ -2476,7 +2523,7 @@ export const en = {
         alwaysUseFilename: "Always use for {{filename}}",
         option: "{{title}} — {{owner}}",
         builtin: {
-          owner: "Paseo",
+          owner: "Oh My Paseo",
           markdown: "Markdown",
           html: "HTML",
           image: "Image",
@@ -2573,8 +2620,8 @@ export const en = {
       other: "used {{count}} other tools",
     },
     paseoCalls: {
-      one: "called Paseo {{count}} time",
-      other: "called Paseo {{count}} times",
+      one: "called Oh My Paseo {{count}} time",
+      other: "called Oh My Paseo {{count}} times",
     },
     and: "and",
   },
@@ -2671,6 +2718,8 @@ export const en = {
       session: "Session",
       weekly: "Weekly",
       monthly: "Monthly",
+      weekShort: "wk",
+      monthShort: "mo",
       codeReview: "Code review",
       credits: "Credits",
       monthlyCredits: "Monthly credits",
@@ -2746,7 +2795,7 @@ export const en = {
       backToHosts: "Back to hosts",
       routesTitle: "How this device connects",
       routesInfo:
-        "Saved routes this device uses to reach this host. Paseo picks the fastest available route.",
+        "Saved routes this device uses to reach this host. Oh My Paseo picks the fastest available route.",
       addRoute: "Add route",
       activeRoute: "Active",
     },
@@ -2856,7 +2905,7 @@ export const en = {
       send: "Send",
       sending: "Sending...",
       sentTitle: "Test notification sent",
-      sentDescription: "Paseo handed the notification to the operating system.",
+      sentDescription: "Oh My Paseo handed the notification to the operating system.",
       sendFailedTitle: "Unable to send test notification",
     },
     hostSections: {
@@ -2888,7 +2937,7 @@ export const en = {
       clientExecution: {
         promptTitle: "Allow plugin in this app?",
         promptDescription:
-          "This plugin runs unsandboxed code in Paseo and can reach your connected hosts. Only allow plugins you trust.",
+          "This plugin runs unsandboxed code in Oh My Paseo and can reach your connected hosts. Only allow plugins you trust.",
         pluginLabel: "Plugin",
         hostLabel: "Host",
         queueProgress: "{{step}} of {{total}}",
@@ -2969,14 +3018,14 @@ export const en = {
     metadataGeneration: {
       title: "Metadata generation",
       description:
-        "Choose the model and instructions Paseo uses for workspace titles, branch names, commit messages, and pull request drafts",
+        "Choose the model and instructions Oh My Paseo uses for workspace titles, branch names, commit messages, and pull request drafts",
       selection: "Model selection",
       automatic: "Automatic",
       preferred: "Manual",
-      automaticHint: "Paseo picks a fast available model",
-      preferredHint: "Choose the model Paseo uses",
+      automaticHint: "Oh My Paseo picks a fast available model",
+      preferredHint: "Choose the model Oh My Paseo uses",
       model: "Model",
-      modelHint: "Only this model is used. If it fails, Paseo does not try another model",
+      modelHint: "Only this model is used. If it fails, Oh My Paseo does not try another model",
       instructions: "Instructions",
       instructionsHint: "Applied to all generated metadata on this host",
       instructionsPlaceholder:
@@ -3058,10 +3107,10 @@ export const en = {
       pluginExecutionBypass: {
         label: "Run plugins without asking",
         description:
-          "Any connected host can run plugin code inside Paseo and reach your other hosts",
+          "Any connected host can run plugin code inside Oh My Paseo and reach your other hosts",
         confirmTitle: "Run plugins without asking?",
         confirmMessage:
-          "Any connected host can run plugin code inside Paseo and reach your other connected hosts. Only turn this on if you trust every host you connect to.",
+          "Any connected host can run plugin code inside Oh My Paseo and reach your other connected hosts. Only turn this on if you trust every host you connect to.",
         confirmAction: "Turn on",
       },
       externalAppLinks: {
@@ -3136,7 +3185,7 @@ export const en = {
       serviceUrls: {
         options: {
           ask: "Ask",
-          inApp: "In Paseo",
+          inApp: "In Oh My Paseo",
           external: "External browser",
         },
       },
@@ -3229,13 +3278,13 @@ export const en = {
         label: "App updates",
         readyToInstall: "Ready to install: {{version}}",
         downloadTitle: "Download desktop update",
-        downloadMessage: "This downloads and installs the Paseo update on this computer",
+        downloadMessage: "This downloads and installs the Oh My Paseo update on this computer",
         downloadConfirm: "Download & install",
         download: "Download",
         downloadTo: "Download {{version}}",
         downloading: "Downloading...",
         installTitle: "Install desktop update",
-        installMessage: "This updates Paseo on this computer",
+        installMessage: "This updates Oh My Paseo on this computer",
         installConfirm: "Install update",
         update: "Update",
         updateTo: "Update to {{version}}",
@@ -3419,7 +3468,7 @@ export const en = {
       commandLine: {
         title: "Command line",
         description: "Control and script agents from your terminal",
-        accessibilityLabel: "Install the Paseo CLI",
+        accessibilityLabel: "Install the Oh My Paseo CLI",
       },
     },
     permissions: {
@@ -3518,7 +3567,7 @@ export const en = {
       },
       skills: {
         sectionTitle: "Skills",
-        title: "Paseo skills",
+        title: "Oh My Paseo skills",
         description: "Install bundled help, plugin, and orchestration skills",
         docs: "Skills",
         openDocs: "Open skills documentation",
@@ -3529,10 +3578,10 @@ export const en = {
         uninstallFailed: "Unable to uninstall orchestration skills.",
         saveSelectionFailed: "Unable to save the orchestration skills selection.",
         updateAvailable: "Update available",
-        updateTitle: "Update Paseo skills?",
-        uninstallTitle: "Uninstall Paseo skills?",
+        updateTitle: "Update Oh My Paseo skills?",
+        uninstallTitle: "Uninstall Oh My Paseo skills?",
         uninstallMessage:
-          "Removes all Paseo orchestration skills from ~/.agents, ~/.claude, ~/.codex, and ~/.gemini/config on this host.",
+          "Removes all Oh My Paseo orchestration skills from ~/.agents, ~/.claude, ~/.codex, and ~/.gemini/config on this host.",
         choose: "Choose skills",
         chooseAll: "All skills",
         chooseAllHint: "Keep every bundled skill installed, including ones added later.",
@@ -3577,7 +3626,7 @@ export const en = {
           },
           browser: {
             title: "Browser",
-            hint: "Control Paseo browser tabs, including logged-in state. Enable only for agents you trust.",
+            hint: "Control Oh My Paseo browser tabs, including logged-in state. Enable only for agents you trust.",
           },
         },
       },
@@ -3586,7 +3635,7 @@ export const en = {
         unavailable: "Connect to this host to manage orchestration",
         enableTools: {
           title: "Enable tools",
-          hint: "Let Paseo and plugins give tools to agents.",
+          hint: "Let Oh My Paseo and plugins give tools to agents.",
           accessibilityLabel: "Enable tools",
           updateFailed: "Unable to update tools.",
         },
@@ -3735,10 +3784,10 @@ export const en = {
             "This host is not connected. Wait for it to come online before restarting.",
           offlineTitle: "Host offline",
           offlineMessage:
-            "This host is offline. Paseo reconnects automatically-wait until it's back online before restarting.",
+            "This host is offline. Oh My Paseo reconnects automatically-wait until it's back online before restarting.",
           requestFailedTitle: "Error",
           requestFailedMessage:
-            "Failed to send the restart request. Paseo reconnects automatically-try again once the host shows as online.",
+            "Failed to send the restart request. Oh My Paseo reconnects automatically-try again once the host shows as online.",
           closeTerminals: "Restart and close terminals",
           closeTerminalsHint: "Restart and also close every terminal running on this host.",
           closeTerminalsConfirmMessage:
@@ -3747,7 +3796,7 @@ export const en = {
         },
         update: {
           desktopManagedHint:
-            "This daemon is managed by Paseo Desktop. Update Paseo Desktop on the host.",
+            "This daemon is managed by Oh My Paseo Desktop. Update Oh My Paseo Desktop on the host.",
           title: "Update daemon",
           hint: "Update the daemon to the latest version and restart it",
           confirm: "Update",
@@ -3953,7 +4002,7 @@ export const en = {
         newScript: "New script",
         editScript: "Edit {{name}}",
         runAsService: "Run as a service",
-        serviceHint: "Paseo supervises the process and assigns a port via $PASEO_PORT",
+        serviceHint: "Oh My Paseo supervises the process and assigns a port via $PASEO_PORT",
         actions: {
           add: "Add script",
           edit: "Edit",
@@ -3962,7 +4011,7 @@ export const en = {
       },
       metadata: {
         title: "Metadata generation",
-        info: "Project-specific instructions injected into the AI prompts Paseo uses to generate metadata - use them to enforce your team's conventions like branch naming, commit style, or PR format",
+        info: "Project-specific instructions injected into the AI prompts Oh My Paseo uses to generate metadata - use them to enforce your team's conventions like branch naming, commit style, or PR format",
         branchName: "Branch names",
         branchNamePlaceholder: "Prefix branches with feat/ or fix/, mb/ for personal branches",
         commitMessage: "Commit messages",
@@ -3985,7 +4034,7 @@ export const en = {
         cancel: "Cancel",
       },
       dangerZone: "Danger zone",
-      removeHint: "Removes this project from Paseo without deleting files on disk",
+      removeHint: "Removes this project from Oh My Paseo without deleting files on disk",
     },
   },
   externalProtocolPrompt: {

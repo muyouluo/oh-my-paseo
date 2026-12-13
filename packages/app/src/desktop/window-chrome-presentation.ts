@@ -20,12 +20,12 @@ const PRESENTATION_BY_MODE: Record<
   DesktopWindowControlsPresentation
 > = {
   "custom-windows": {
-    controlWidth: 46,
+    controlWidth: 40,
     railHeight: DESKTOP_WINDOW_CONTROLS_HEIGHT,
     controlHeight: DESKTOP_WINDOW_CONTROLS_HEIGHT - 1,
-    glyphSize: 16,
-    glyphStrokeWidth: 1,
-    hoverShape: "control",
+    glyphSize: 14,
+    glyphStrokeWidth: 1.15,
+    hoverShape: "circle",
   },
   "custom-linux": {
     controlWidth: 36,

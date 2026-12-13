@@ -230,9 +230,16 @@ describe("model picker layout", () => {
     ]);
   });
 
-  it("keeps a fixed two-pane height whatever the content", () => {
-    const tall = resolveModelPickerHeight(input());
-    expect(resolveModelPickerHeight(input({ providers: [codex, pi] }))).toBe(tall);
+  it("fits a short catalog and caps the largest two-pane catalog at seven rows", () => {
+    const small = input({ providers: [codex, pi] });
+    expect(resolveModelPickerHeight(small)).toBeLessThan(resolveModelPickerHeight(input()));
+    expect(resolveModelPickerHeight(input())).toBe(294);
+    expect(resolveModelPickerHeight(small)).toBe(
+      resolveModelPickerHeight({ ...small, selectedProvider: "pi", selectedModel: "" }),
+    );
+    expect(
+      resolveModelPickerHeight(input({ providers: [opencode, copilot] })),
+    ).toBeGreaterThanOrEqual(174);
   });
 
   it("sizes the single pane from every row, folded or not, so expanding never resizes it", () => {

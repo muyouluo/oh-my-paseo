@@ -346,7 +346,6 @@ function UsageSummaryLine({
   measure: MeasuredSummary;
   line: SummaryLine | null;
 }) {
-  const { t } = useTranslation();
   return (
     <>
       {/* Measures the available width from the first frame, so the first final line is
@@ -360,9 +359,8 @@ function UsageSummaryLine({
       </View>
       {line ? null : (
         <View style={styles.loading} pointerEvents="none" aria-hidden>
-          <Text style={styles.loadingText} numberOfLines={1}>
-            {t("providerUsage.loading")}
-          </Text>
+          {usageMenuLeading}
+          <View style={styles.loadingTrack} />
         </View>
       )}
     </>
@@ -627,12 +625,16 @@ const styles = StyleSheet.create((theme) => ({
     bottom: 0,
     left: 0,
     right: 0,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    paddingHorizontal: theme.spacing[2],
   },
-  loadingText: {
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.sm,
-    lineHeight: SUMMARY_LINE_HEIGHT,
+  loadingTrack: {
+    flex: 1,
+    height: 5,
+    backgroundColor: theme.colors.surfaceSidebarHover,
+    borderRadius: theme.borderRadius.full,
   },
   // Wide enough that nothing inside wraps or shrinks; each child reports its natural width.
   measure: {

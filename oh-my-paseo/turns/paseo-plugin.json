@@ -1,0 +1,4 @@
+{
+  "id": "oh-my-paseo-turns",
+  "requirements": { "paseo": ">=0.21.1" }
+}

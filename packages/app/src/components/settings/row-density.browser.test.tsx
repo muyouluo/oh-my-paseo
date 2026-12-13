@@ -10,6 +10,8 @@ import {
   SettingsSwitch,
 } from "@/components/settings";
 
+const providerIcon = <span>◈</span>;
+
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
@@ -176,6 +178,46 @@ describe("settings row density", () => {
       );
     },
   );
+
+  it("fits a provider icon and the selected model on a phone without moving the chevron", () => {
+    container = document.createElement("div");
+    container.style.width = "320px";
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() =>
+      root?.render(
+        <SettingsCard>
+          <SettingsDetailRow
+            label="Model"
+            summary="Local"
+            onPress={openNothing}
+            testID="baseline"
+          />
+          <SettingsDetailRow
+            label="Model"
+            summary="Ten second stream"
+            summaryLeading={providerIcon}
+            onPress={openNothing}
+            testID="model"
+          />
+          <SettingsDetailRow
+            label="Model"
+            summary={LONG_INSTRUCTIONS}
+            summaryLeading={providerIcon}
+            onPress={openNothing}
+            testID="long-model"
+          />
+        </SettingsCard>,
+      ),
+    );
+
+    const value = textNode("model", "Ten second stream");
+    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+    const rail = chevronOf("baseline").right;
+    expect(chevronOf("model").right).toBeCloseTo(rail, 0);
+    expect(chevronOf("long-model").right).toBeCloseTo(rail, 0);
+    expect(heightOf("long-model")).toBe(heightOf("baseline"));
+  });
 
   it("keeps a short summary beside the chevron on a wide card", () => {
     container = document.createElement("div");

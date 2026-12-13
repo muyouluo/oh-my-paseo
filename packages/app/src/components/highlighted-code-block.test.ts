@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { tokenizeToLines } from "@/utils/highlight-cache";
-import { fenceLanguageToExtension } from "./highlighted-code-block";
+import { fenceLanguageName, fenceLanguageToExtension } from "./highlighted-code-block";
+
+describe("fenceLanguageName", () => {
+  it.each([
+    ["  ts title=test.ts", "TypeScript"],
+    ["C#", "C#"],
+    ["shell", "Shell"],
+    [null, "Text"],
+    ["  ", "Text"],
+    ["GDScript linenos", "GDScript"],
+    ["constructor", "constructor"],
+    ["__proto__", "__proto__"],
+  ])("uses a human readable title for %s", (info, expected) => {
+    expect(fenceLanguageName(info)).toBe(expected);
+  });
+});
 
 describe("fenceLanguageToExtension", () => {
   it.each([

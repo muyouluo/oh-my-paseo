@@ -34,9 +34,16 @@ function run(command, args, options) {
 
 async function exportBrowserWebApp() {
   console.log("Exporting browser web app...");
-  await run("npm", ["run", "build:web", "--workspace=@getpaseo/app"], {
-    cwd: REPO_ROOT,
-  });
+  process.env.APP_VARIANT = "oh-my-paseo";
+  process.env.EXPO_PUBLIC_OH_MY_PASEO_BUILD = "1";
+  const args = ["run", "build:web", "--workspace=@getpaseo/app"];
+  // On Windows npm.cmd cannot be spawned with shell:false. Use npm's own JS entry.
+  const npmCli = process.env.npm_execpath;
+  if (process.platform === "win32" && npmCli) {
+    await run(process.execPath, [npmCli, ...args], { cwd: REPO_ROOT });
+  } else {
+    await run("npm", args, { cwd: REPO_ROOT });
+  }
 }
 
 async function cleanTarget() {
@@ -81,6 +88,9 @@ async function measureBundle(dir) {
 
 async function main() {
   await exportBrowserWebApp();
+  await run(process.execPath, [path.join(__dirname, "oh-my-paseo", "brand-web.mjs"), SOURCE_DIST], {
+    cwd: REPO_ROOT,
+  });
 
   const sourceStat = await stat(SOURCE_DIST).catch(() => null);
   if (!sourceStat?.isDirectory()) {

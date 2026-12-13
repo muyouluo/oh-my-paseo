@@ -1,3 +1,4 @@
+import { sessionSheetSnapPoints } from "./session-tab-layout";
 import { workspaceTabSwitcherPopoverLayout } from "../workspace-tab-layout";
 import { memo, useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
@@ -375,6 +376,10 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
   );
 
   const tabByKey = useMemo(() => new Map(tabs.map((tab) => [tab.key, tab])), [tabs]);
+  const mobileSnapPoints = useCallback(
+    (height: number) => sessionSheetSnapPoints(tabs.length, height),
+    [tabs.length],
+  );
   const triggerStyle = useIconButtonChromeStyle({ size: "large" });
   // The badge stands in for a header glyph, so it outlines at the line those glyphs draw.
   const iconStrokeWidth = useIconStrokeWidth();
@@ -416,7 +421,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
         <Button
           testID="workspace-tab-switcher-new-agent"
           style={styles.tabSwitcherFooterButton}
-          variant="secondary"
+          variant="default"
           leftIcon={SquarePen}
           onPress={handleNewAgent}
         >
@@ -519,6 +524,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
 
       <Combobox
         {...workspaceTabSwitcherPopoverLayout}
+        mobileSnapPoints={mobileSnapPoints}
         options={tabSwitcherOptions}
         value={activeTabKey}
         onSelect={onSelectSwitcherTab}

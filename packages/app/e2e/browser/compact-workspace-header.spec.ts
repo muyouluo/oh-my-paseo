@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import { pauseWorkspaceTerminalWorker } from "../support/helpers/workspace-setup";
+import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
@@ -192,16 +193,29 @@ test("compact header menu runs, shows, and stops workspace scripts", async ({ pa
   }
 });
 
-async function restartScriptAcrossHeaderRemoval(page: Page, terminalId: string) {
+async function restartScriptAcrossHeaderRemoval(
+  page: Page,
+  terminalId: string,
+  gate: Awaited<ReturnType<typeof installDaemonWebSocketGate>> | null,
+) {
   await openRunningScriptPage(page, "lint");
-  const resumeWorker = await pauseWorkspaceTerminalWorker(terminalId);
+  // Windows has no SIGSTOP. Hold the real stop request until the compact
+  // header has unmounted, then let the isolated worker finish the restart.
+  const resumeWorker = gate ? null : await pauseWorkspaceTerminalWorker(terminalId);
+  let held = false;
   try {
+    gate?.holdNextClientRequest("kill_terminal_request");
     await menuRow(page, "Restart").click();
+    if (gate) {
+      await gate.waitForHeldClientRequest();
+      held = true;
+    }
     await page.setViewportSize({ width: 1280, height: 844 });
     await expect(page.getByRole("button", { name: /Switch tabs/ })).toHaveCount(0);
     await expect(page.getByTestId("workspace-scripts-button")).toBeVisible();
   } finally {
-    resumeWorker();
+    if (held) gate?.releaseHeldClientRequest();
+    resumeWorker?.();
   }
 }
 
@@ -224,6 +238,7 @@ async function expectScriptTerminalReplaced(
 
 test("pending script restart survives removal of the compact header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const gate = process.platform === "win32" ? await installDaemonWebSocketGate(page) : null;
   const workspace = await openWorkspaceWithScripts(page);
   try {
     await runScriptFromScriptsPage(page, "lint");
@@ -231,9 +246,10 @@ test("pending script restart survives removal of the compact header", async ({ p
       workspaceId: workspace.workspaceId,
     });
     expect(before.terminals).toHaveLength(1);
-    await restartScriptAcrossHeaderRemoval(page, before.terminals[0]!.id);
+    await restartScriptAcrossHeaderRemoval(page, before.terminals[0]!.id, gate);
     await expectScriptTerminalReplaced(workspace, before.terminals[0]!.id);
   } finally {
+    gate?.restore();
     await workspace.cleanup();
   }
 });

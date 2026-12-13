@@ -5,14 +5,15 @@ import {
   exitComposerFullscreen,
   resizeComposerViewport,
 } from "../support/helpers/composer";
-import { expect, test } from "../support/fixtures";
+import { expect, test, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
-import { getE2EDaemonPort } from "../support/helpers/daemon-port";
+import { daemonWsRoutePattern, getE2EDaemonPort } from "../support/helpers/daemon-port";
 import {
   delayBrowserWorkspaceCreatedResponse,
   expectNewWorkspaceDraft,
   expectNewWorkspaceProjectSelected,
   fillNewWorkspaceDraft,
+  loadSessionMessageReaders,
   openGlobalNewWorkspaceComposer,
   openNewWorkspaceComposer,
   selectNewWorkspaceHost,
@@ -27,8 +28,86 @@ const DRAFT = `Please investigate the workspace startup failure.
 
 Trace the request from the app through the daemon, preserve the existing behavior, and explain the root cause before making changes.`;
 
+async function holdProviderSnapshots(page: Page) {
+  const frames = await loadSessionMessageReaders();
+  const held: Array<() => void> = [];
+  let loaded = false;
+  const release = () => {
+    loaded = true;
+    for (const send of held.splice(0)) send();
+  };
+  await page.routeWebSocket(daemonWsRoutePattern(), (browser) => {
+    const host = browser.connectToServer();
+    host.onMessage((message) => {
+      const frame = frames.server(message);
+      if (!loaded && frame?.type.includes("providers_snapshot")) {
+        held.push(() => browser.send(message));
+        return;
+      }
+      browser.send(message);
+    });
+  });
+  return { held, release };
+}
+
 test.describe("New workspace composer draft", () => {
   test.describe.configure({ timeout: 240_000 });
+
+  test("waits for the remembered model before submitting a fullscreen draft", async ({ page }) => {
+    const { held, release } = await holdProviderSnapshots(page);
+    const project = await seedWorkspace({ repoPrefix: "new-workspace-model-ready-" });
+    try {
+      await gotoAppShell(page);
+      await waitForSidebarHydration(page);
+      await openNewWorkspaceComposer(page, project);
+      await resizeComposerViewport(page, "portrait");
+      const send = page.getByTestId("workspace-create-submit");
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      await expect(send).toBeEnabled();
+      await fillNewWorkspaceDraft(page, DRAFT);
+      await expect(send).toBeDisabled();
+      await enterComposerFullscreen(page);
+      await expect(send).toBeDisabled();
+      await expect(composerLocator(page)).toBeEditable();
+      release();
+      await expect(send).toBeEnabled({ timeout: 30000 });
+      await expectNewWorkspaceDraft(page, DRAFT);
+      await expect(page).toHaveURL(/\/new(?:\?.*)?$/);
+    } finally {
+      release();
+      await project.cleanup();
+    }
+  });
+
+  test("keeps the draft across sidebar views and resumes the selected workspace", async ({
+    page,
+  }) => {
+    const project = await seedWorkspace({
+      repoPrefix: "new-workspace-resume-",
+      title: "Review the sync flow",
+    });
+    try {
+      await gotoAppShell(page);
+      await waitForSidebarHydration(page);
+      await openNewWorkspaceComposer(page, project);
+      await fillNewWorkspaceDraft(page, DRAFT);
+      const row = page.getByTestId(`workbench-resume-${project.workspaceId}`).first();
+      await expect(row).toBeVisible();
+      for (const mode of ["status", "none", "project"]) {
+        const view = page.getByTestId(`sidebar-view-${mode}`).first();
+        await view.click();
+        await expect(view).toHaveAttribute("aria-selected", "true");
+        await expectNewWorkspaceDraft(page, DRAFT);
+        await expectNewWorkspaceProjectSelected(page, project.projectDisplayName);
+      }
+      await row.click();
+      await expect(page).toHaveURL((url) =>
+        url.pathname.includes(`/workspace/${project.workspaceId}`),
+      );
+    } finally {
+      await project.cleanup();
+    }
+  });
 
   test("keeps the draft when the project changes", async ({ page }) => {
     const firstProject: SeededWorkspace = await seedWorkspace({
@@ -88,6 +167,18 @@ test.describe("New workspace composer draft", () => {
       await fillNewWorkspaceDraft(page, DRAFT);
       await selectNewWorkspaceHost(page, "Secondary host");
 
+      await expectNewWorkspaceDraft(page, DRAFT);
+      await expect(page.getByTestId("new-workspace-project-picker-trigger")).toContainText(
+        "Choose project",
+      );
+      // This host is deliberately disconnected. A click must never queue work
+      // against it, but the chooser remains available to recover the draft.
+      await expect(page.getByTestId("workspace-create-submit")).toBeDisabled();
+      await page.getByTestId("new-workspace-project-picker-trigger").click();
+      const addProject = page.getByTestId("new-workspace-project-picker-add-project");
+      await expect(addProject).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(addProject).toBeHidden();
       await expectNewWorkspaceDraft(page, DRAFT);
     } finally {
       await project.cleanup();
@@ -157,14 +248,14 @@ test("fullscreen creation returns inline and keeps submission locked when reopen
     await resizeComposerViewport(page, "portrait");
     await fillNewWorkspaceDraft(page, DRAFT);
     await enterComposerFullscreen(page);
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Send message", exact: true }).click();
     await delay.waitForCreateRequest();
 
     await test.step("submission returns inline with the original draft and spinner", async () => {
       await expect(page.getByTestId("composer-fullscreen")).toHaveCount(0);
       await expect(composerLocator(page)).toHaveValue(DRAFT);
       await expect(composerLocator(page)).not.toBeEditable();
-      await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
       await expect(page.getByRole("progressbar")).toBeVisible();
     });
     await test.step("fullscreen can reopen while pending without unlocking or duplicating submission", async () => {
@@ -172,7 +263,7 @@ test("fullscreen creation returns inline and keeps submission locked when reopen
       await expect(page.getByTestId("composer-fullscreen")).toBeVisible();
       await expect(composerLocator(page)).toHaveValue(DRAFT);
       await expect(composerLocator(page)).not.toBeEditable();
-      await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
       await expect(page.getByRole("progressbar")).toBeVisible();
       await exitComposerFullscreen(page);
     });

@@ -63,7 +63,7 @@ describe("SidebarWorkspaceRowFrame", () => {
           <SafeAreaProvider>
             <CompactViewportContext.Provider value={true}>
               <View testID="frame-host">
-                <SidebarWorkspaceRowFrame workspace={workspace}>
+                <SidebarWorkspaceRowFrame workspace={workspace} selected={false}>
                   {({ isHovered, hoverHandlers }) => {
                     states.push(isHovered);
                     return (

@@ -18,6 +18,7 @@ import {
   type ArchivedWorkspace,
 } from "@/archived-workspaces";
 import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID } from "@/command-center/sublist";
+import { sidebarSectionHeight } from "@/components/sidebar/sidebar-metrics";
 import { SidebarGroupLink } from "@/components/sidebar/sidebar-group-link";
 import { controlSizingForLayout } from "@/components/ui/control-geometry";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -34,7 +35,6 @@ import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { ArchivedRow } from "./row";
 import {
   ARCHIVED_GROUP_LIMIT,
-  closedGroupHeight,
   openGroupHeight,
   recordRowHeight,
   selectArchivedGroup,
@@ -90,12 +90,11 @@ export function SidebarArchivedGroup({
         hasMore,
         open,
         expanded,
-        selection,
         space,
         sizing,
         rowHeight: tallestRow.height,
       }),
-    [expanded, hasMore, open, selection, sizing, space, tallestRow.height, workspaces],
+    [expanded, hasMore, open, sizing, space, tallestRow.height, workspaces],
   );
   const { trackRendered } = tallestRow;
   useLayoutEffect(() => trackRendered(group?.rows ?? []), [group, trackRendered]);
@@ -106,14 +105,7 @@ export function SidebarArchivedGroup({
       .setCommandCenterOpen(true, { sublistId: COMMAND_CENTER_ARCHIVED_SUBLIST_ID });
   }, [onNavigate]);
 
-  const closedRow = group?.closedRow ?? null;
-  const reserved = group
-    ? closedGroupHeight({
-        hasClosedRow: closedRow !== null,
-        closedRowHeight: closedRow ? tallestRow.heightOf(closedRow.key) : null,
-        sizing,
-      })
-    : 0;
+  const reserved = group ? sidebarSectionHeight([], sizing) : 0;
 
   const reservedStyle = useMemo(() => ({ height: reserved }), [reserved]);
   // How far the open group's rows rise above where the closed group's top sits.
@@ -350,11 +342,7 @@ function useTallestRow(latest: readonly ArchivedWorkspace[], open: ArchivedWorks
     const measured = rows.flatMap((row) => heights.get(row.key) ?? []);
     return measured.length > 0 ? Math.max(...measured) : null;
   }, [heights, latest, open]);
-  const heightOf = useCallback(
-    (workspaceKey: string) => heights.get(workspaceKey) ?? null,
-    [heights],
-  );
-  return { height, heightOf, measure, trackRendered };
+  return { height, measure, trackRendered };
 }
 
 const styles = StyleSheet.create((theme) => ({

@@ -39,6 +39,7 @@ import {
 } from "@/styles/theme";
 import { z } from "zod";
 import { APP_SETTINGS_KEY, LEGACY_SETTINGS_KEY } from "./keys";
+import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { migrateAppSettings } from "./migrations";
 
 export { APP_SETTINGS_KEY } from "./keys";
@@ -428,6 +429,7 @@ export async function loadAppSettingsFromStorage(deps: SettingsDeps): Promise<Ap
     const { needsWrite: _needsWrite, ...stored } = read.stored;
     return await migrateAppSettings(read.settings, deps.storage, stored, {
       native: usesMobileContentFontMigration,
+      ohMyPaseo: isOhMyPaseoBuild,
     });
   } catch (error) {
     console.error("[AppSettings] Failed to load settings:", error);

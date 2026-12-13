@@ -1,6 +1,10 @@
 import type { AgentMetric } from "@getpaseo/protocol/agent-types";
 import React, { memo, useCallback, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
+import { useTranslation } from "react-i18next";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import { AppearanceText as Text } from "@/appearance/text";
+import { DensityIcon } from "@/components/ui/density-icon";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { SPACING, type Theme } from "@/styles/theme";
 import type { TurnTiming } from "@/timeline/turn-time";
@@ -22,8 +26,8 @@ import { SyncedLoader } from "@/components/synced-loader";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 
 const ThemedSyncedLoader = withUnistyles(SyncedLoader);
-const workingIndicatorColorMapping = (theme: Theme) => ({ color: theme.colors.foreground });
-export const TURN_FOOTER_BOTTOM_SPACING = SPACING[8];
+const workingIndicatorColorMapping = (theme: Theme) => ({ color: theme.colors.statusDotRunning });
+export const TURN_FOOTER_BOTTOM_SPACING = SPACING[4];
 // Every footer variant (running, completed with Copy, completed with only its duration) gets
 // this content height, so a turn ending swaps the footer's controls without moving the rows
 // above it.
@@ -48,6 +52,7 @@ export type InFlightTurnForkHandler = (target: AssistantForkTarget) => Promise<v
 
 export const TurnFooter = memo(function TurnFooter({
   isRunning,
+  needsInput = false,
   inFlightTurnStartedAt,
   host,
   strategy,
@@ -56,6 +61,7 @@ export const TurnFooter = memo(function TurnFooter({
   onForkInFlightTurn,
 }: {
   isRunning: boolean;
+  needsInput?: boolean;
   inFlightTurnStartedAt: Date | null;
   host: TurnFooterHost | null;
   strategy: TurnContentStrategy;
@@ -67,6 +73,7 @@ export const TurnFooter = memo(function TurnFooter({
     return (
       <TurnFooterRow>
         <RunningTurnFooter
+          needsInput={needsInput}
           inFlightTurnStartedAt={inFlightTurnStartedAt}
           onForkInFlightTurn={onForkInFlightTurn}
         />
@@ -122,20 +129,28 @@ export const CompletedTurnFooterRow = memo(function CompletedTurnFooterRow({
 });
 
 const WorkingIndicator = memo(function WorkingIndicator({
+  needsInput,
   inFlightTurnStartedAt = null,
   onForkInFlightTurn,
 }: {
+  needsInput: boolean;
   inFlightTurnStartedAt?: Date | null;
   onForkInFlightTurn?: InFlightTurnForkHandler;
 }) {
   const active = useRetainedPanelActive();
+  const { t } = useTranslation();
   return (
     <View style={stylesheet.turnFooterContent}>
-      <View style={stylesheet.workingLoader}>
-        <ThemedSyncedLoader size={14} uniProps={workingIndicatorColorMapping} />
+      <View style={stylesheet.workingLoader} testID="turn-working-status">
+        {needsInput ? (
+          <DensityIcon icon={CircleAlert} size="sm" color="statusDotWarning" />
+        ) : (
+          <ThemedSyncedLoader size={14} uniProps={workingIndicatorColorMapping} />
+        )}
+        <Text style={stylesheet.workingText} numberOfLines={1}>
+          {t(needsInput ? "sidebar.statusBucket.needsInput" : "sidebar.statusBucket.working")}
+        </Text>
       </View>
-      {/* Match the completed-turn footer: actions precede timing metadata. */}
-      {onForkInFlightTurn ? <AssistantForkMenu onFork={onForkInFlightTurn} /> : null}
       {inFlightTurnStartedAt ? (
         <LiveElapsed
           startedAt={inFlightTurnStartedAt}
@@ -144,20 +159,24 @@ const WorkingIndicator = memo(function WorkingIndicator({
           testID="turn-working-elapsed"
         />
       ) : null}
+      {onForkInFlightTurn ? <AssistantForkMenu onFork={onForkInFlightTurn} /> : null}
     </View>
   );
 });
 
 function RunningTurnFooter({
+  needsInput,
   inFlightTurnStartedAt,
   onForkInFlightTurn,
 }: {
+  needsInput: boolean;
   inFlightTurnStartedAt: Date | null;
   onForkInFlightTurn?: InFlightTurnForkHandler;
 }) {
   return (
     <View style={stylesheet.turnFooterSlot} testID="turn-working-indicator">
       <WorkingIndicator
+        needsInput={needsInput}
         inFlightTurnStartedAt={inFlightTurnStartedAt}
         onForkInFlightTurn={onForkInFlightTurn}
       />
@@ -234,12 +253,9 @@ const stylesheet = StyleSheet.create((theme) => ({
     alignSelf: "center",
     paddingHorizontal: theme.spacing[2],
   },
-  // The message above drops its bottom padding for the footer (compactBottom), so this margin
-  // alone sets the gap. 20 puts the footer as far below the text as the text sits below a
-  // tool row: 12 message padding + 4 stream gap + 5 badge padding/border, less the footer's
-  // 1px taller row.
+  // Keep the controls closer to their answer than to the next prompt.
   turnFooterRow: {
-    marginTop: theme.spacing[4] + theme.spacing[1],
+    marginTop: theme.spacing[3],
   },
   turnFooterSlot: {
     flexDirection: "row",
@@ -261,6 +277,15 @@ const stylesheet = StyleSheet.create((theme) => ({
     fontVariant: ["tabular-nums"],
   },
   workingLoader: {
-    marginLeft: -2,
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1.5],
+  },
+  workingText: {
+    flexShrink: 1,
+    color: theme.colors.foreground,
+    fontSize: STREAM_METADATA_FONT_SIZE,
+    fontWeight: theme.fontWeight.medium,
   },
 }));

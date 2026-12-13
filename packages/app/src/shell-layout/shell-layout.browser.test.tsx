@@ -654,18 +654,18 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
         '[data-testid="sidebar-project-workspace-list-scroll"]',
       );
       const topScrim = container.querySelector<HTMLElement>('[data-testid="sidebar-top-scrim"]');
-      const firstHeaderTitle = container.querySelector<HTMLElement>(
-        '[data-testid="sidebar-workspaces-section-header-title"]',
+      const firstHeaderChevron = container.querySelector<HTMLElement>(
+        '[data-testid="sidebar-workspaces-section-header-chevron"]',
       );
       expect(slot).not.toBeNull();
       expect(footer).not.toBeNull();
       expect(listScroll).not.toBeNull();
       expect(topScrim).not.toBeNull();
-      expect(firstHeaderTitle).not.toBeNull();
+      expect(firstHeaderChevron).not.toBeNull();
       expect(topScrim!.getBoundingClientRect().height).toBe(16);
       expect(getComputedStyle(topScrim!).pointerEvents).toBe("none");
       // Resting section header sits completely clear of the top dissolve scrim at scroll y = 0.
-      expect(firstHeaderTitle!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      expect(firstHeaderChevron!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         topScrim!.getBoundingClientRect().bottom,
       );
       expect(getComputedStyle(slot!).position).toBe("relative");

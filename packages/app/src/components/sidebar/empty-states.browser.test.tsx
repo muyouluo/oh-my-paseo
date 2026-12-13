@@ -81,6 +81,7 @@ async function mountInSidebar(
       <>
         <SidebarSectionHeader
           title="Workspaces"
+          chevron="only"
           collapsed={false}
           onToggle={noop}
           ruled={false}
@@ -167,20 +168,20 @@ describe("SidebarProjectEmptyState", () => {
     },
   );
 
-  it("matches the 21pt desktop lead from Workspaces title line to first icon glyph", async () => {
+  it("matches the 21pt desktop lead from the fold icon to the first icon glyph", async () => {
     const { container, rootEl } = await mountInSidebar(
       "en",
       DEFAULT_SIDEBAR_WIDTH,
       <SidebarProjectEmptyState />,
       "sidebar-project-empty-state",
     );
-    const headerTitle = container.querySelector(
-      '[data-testid="sidebar-workspaces-section-header-title"]',
+    const headerChevron = container.querySelector(
+      '[data-testid="sidebar-workspaces-section-header-chevron"]',
     ) as HTMLElement;
     const firstIconSlot = rootEl.querySelector("[data-icon]")!.parentElement!;
     // Icon is 16pt centered vertically inside the 20pt iconSlot -> +2pt from slot top.
     const iconGlyphTop = firstIconSlot.getBoundingClientRect().top + 2;
-    const lead = iconGlyphTop - headerTitle.getBoundingClientRect().bottom;
+    const lead = iconGlyphTop - headerChevron.getBoundingClientRect().bottom;
     expect(lead).toBeCloseTo(21, 0);
   });
 
@@ -224,19 +225,19 @@ describe("SidebarFilterEmptyState", () => {
     },
   );
 
-  it("matches the 21pt desktop lead from Workspaces title line to Clear filters icon glyph", async () => {
+  it("matches the 21pt desktop lead from the fold icon to the Clear filters icon glyph", async () => {
     const { container, rootEl } = await mountInSidebar(
       "en",
       DEFAULT_SIDEBAR_WIDTH,
       <SidebarFilterEmptyState />,
       "sidebar-filter-empty-state",
     );
-    const headerTitle = container.querySelector(
-      '[data-testid="sidebar-workspaces-section-header-title"]',
+    const headerChevron = container.querySelector(
+      '[data-testid="sidebar-workspaces-section-header-chevron"]',
     ) as HTMLElement;
     const firstIconSlot = rootEl.querySelector("[data-icon]")!.parentElement!;
     const iconGlyphTop = firstIconSlot.getBoundingClientRect().top + 2;
-    const lead = iconGlyphTop - headerTitle.getBoundingClientRect().bottom;
+    const lead = iconGlyphTop - headerChevron.getBoundingClientRect().bottom;
     expect(lead).toBeCloseTo(21, 0);
   });
 

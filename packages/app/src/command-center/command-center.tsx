@@ -71,7 +71,7 @@ import { isNative, isWeb } from "@/constants/platform";
 import { usesCompactBottomSheet } from "@/constants/presentation";
 import { useAggregatedAgents, type AggregatedAgent } from "@/hooks/use-aggregated-agents";
 import { useProjects } from "@/hooks/use-projects";
-import { useTimeAgo } from "@/hooks/use-time-ago";
+import { useCompactTimeAgo } from "@/hooks/use-time-ago";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useProjectIcons } from "@/projects/icons";
 import { OverlayLayerProvider, useGlobalOverlayLayer } from "@/lib/overlay-root";
@@ -854,7 +854,7 @@ function SubtitleWithTimestamp({
   activityAt: Date | null;
   testID: string;
 }) {
-  const timeAgo = useTimeAgo(activityAt);
+  const timeAgo = useCompactTimeAgo(activityAt);
   return (
     <View style={styles.subtitleLine}>
       <QueryHighlightedText

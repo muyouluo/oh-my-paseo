@@ -6,6 +6,7 @@ import { connectDaemonClient } from "./daemon-client-loader";
 import { getServerId } from "./server-id";
 import { expectAppRoute } from "./route-assertions";
 import { openSettingsHost } from "./settings";
+import { waitForSettledPosition } from "./sheet-layout";
 
 // ─── Daemon-side seeding ───────────────────────────────────────────────────
 
@@ -743,7 +744,10 @@ export async function expectCreateProfileFromModelRow(
   );
   // Until its row is hovered the plus is invisible, so a tap on its spot reaches the row.
   await expect(action).toHaveCSS("pointer-events", "none");
-  await modelRow(page, input).hover();
+  // Opening above the composer can move the row while the picker finishes measuring.
+  const row = modelRow(page, input);
+  await waitForSettledPosition(row);
+  await row.hover();
   await expect(action).toHaveCSS("pointer-events", "auto");
   await action.click();
 

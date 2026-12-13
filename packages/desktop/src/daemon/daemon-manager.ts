@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { isOhMyPaseoDesktop } from "../distribution.js";
 import { app, ipcMain, powerMonitor } from "electron";
 import log from "electron-log/main";
 import {
@@ -273,6 +274,8 @@ function normalizeVersion(version: string | null): string | null {
 
 function shouldRestartForVersion(current: DesktopDaemonStatus): boolean {
   if (!current.desktopManaged) return false;
+  // An existing instance can belong to the installed Paseo client. Attach without taking it over.
+  if (isOhMyPaseoDesktop && !current.ownedByDesktop) return false;
   const appVersion = normalizeVersion(resolveDesktopAppVersion());
   const daemonVersion = normalizeVersion(current.version);
   return Boolean(appVersion && daemonVersion && appVersion !== daemonVersion);
@@ -383,7 +386,8 @@ async function replacesDesktopDaemon(
   reason: DesktopDaemonStopReason,
   instance: DaemonInstance | null,
 ): Promise<boolean> {
-  if (!isReplacement(reason) || instance?.desktopManaged !== true) return false;
+  if (isOhMyPaseoDesktop || !isReplacement(reason) || instance?.desktopManaged !== true)
+    return false;
   return (await getDesktopSettingsStore().get()).daemon.manageBuiltInDaemon;
 }
 

@@ -18,6 +18,7 @@ import {
   MobileModelPageView,
   SheetSearchDock,
   useMobileModelPage,
+  useModelSheetSnapPoints,
 } from "@/components/mobile-model-page";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import type { ProviderSelectorProvider } from "@/provider-selection/provider-selection";
@@ -35,7 +36,6 @@ import {
 } from "@/hooks/use-keyboard-toggle";
 
 const DEFAULT_TRIGGER_DECORATION = { showCaret: true, tooltip: undefined };
-const SHEET_SNAP_POINTS = ["80%", "90%"];
 const ESCAPE_KEYS = ["Escape"] as const;
 
 interface CombinedModelSelectorProps {
@@ -210,6 +210,7 @@ function CompactCombinedModelSelector({
   const anchorRef = useRef<View>(null);
   const [isOpen, setIsOpen] = useState(false);
   const labels = useSelectedModelLabels({ providers, selectedProvider, selectedModel, isLoading });
+  const snapPoints = useModelSheetSnapPoints();
   const page = useMobileModelPage({
     providers,
     profiles: profiles?.rows ?? null,
@@ -316,7 +317,8 @@ function CompactCombinedModelSelector({
         header={header}
         visible={isOpen}
         onClose={handleClose}
-        snapPoints={SHEET_SNAP_POINTS}
+        snapPoints={snapPoints}
+        panFromHeaderOnly
         scrollable={false}
         footer={footer}
         footerContainerStyle={getSheetSearchFooterStyle()}

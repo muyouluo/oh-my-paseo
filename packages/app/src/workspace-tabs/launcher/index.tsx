@@ -131,7 +131,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
     const builtIns: Record<BuiltInLaunchItemId, WorkspaceTabLaunchItem & { hidden?: boolean }> = {
       agent: {
         id: "agent",
-        label: t("workspace.tabs.fallback.agent"),
+        label: t("workspace.tabs.actions.newAgent"),
         Icon: SquarePen,
         shortcutActionId: "paseo/workspace.tab.target.agent",
         disabled: false,
@@ -140,7 +140,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
       },
       terminal: {
         id: "terminal",
-        label: t("workspace.tabs.fallback.terminal"),
+        label: t("workspace.tabs.actions.newTerminal"),
         Icon: SquareTerminal,
         shortcutActionId: "paseo/workspace.terminal.new",
         disabled: launcher.terminalDisabled,
@@ -178,7 +178,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
       },
       browser: {
         id: "browser",
-        label: t("workspace.tabs.fallback.browser"),
+        label: t("workspace.tabs.actions.newBrowser"),
         Icon: Globe,
         shortcutActionId: "paseo/workspace.tab.target.browser",
         disabled: false,

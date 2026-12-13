@@ -1,12 +1,10 @@
 import type { ArchivedWorkspace } from "@/archived-workspaces";
-import { selectCollapsedRow } from "@/components/sidebar/sidebar-group-visibility";
 import {
   sidebarItemHeight,
   sidebarSectionHeight,
   type SidebarItemKind,
 } from "@/components/sidebar/sidebar-metrics";
 import type { ControlSizing } from "@/components/ui/control-geometry";
-import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 
 /** Rows the group shows before "Show all" takes over. */
 export const ARCHIVED_GROUP_LIMIT = 7;
@@ -14,14 +12,11 @@ export const ARCHIVED_GROUP_LIMIT = 7;
 export interface ArchivedGroup {
   rows: ArchivedWorkspace[];
   showMore: boolean;
-  /** The row the group shows while closed, whether it is closed now or not. */
-  closedRow: ArchivedWorkspace | null;
 }
 
 /**
  * What the Archived group shows, or null when it is absent. `open` is the workspace on screen
- * when that one is archived: its row stays visible under a closed header, as in every sidebar
- * container, and takes the last row of an open group when it is older than the rows above it.
+ * when it is archived. In an expanded group it takes the last slot if it falls below the limit.
  *
  * Open, the group takes at most half of `space`, the height it shares with the list above it,
  * so a short sidebar shows fewer rows and "Show all" offers the rest. It never scrolls. A row
@@ -34,7 +29,6 @@ export function selectArchivedGroup(input: {
   hasMore: boolean;
   open: ArchivedWorkspace | null;
   expanded: boolean;
-  selection: ActiveWorkspaceSelection | null;
   /** Null until the sidebar has been measured. */
   space: number | null;
   sizing: ControlSizing;
@@ -43,9 +37,7 @@ export function selectArchivedGroup(input: {
 }): ArchivedGroup | null {
   const { latest, open } = input;
   if (latest.length === 0 && !open) return null;
-  // An open workspace older than the latest is still one of Archived's.
-  const closedRow = selectCollapsedRow(open ? [open, ...latest] : latest, input.selection);
-  if (!input.expanded) return { rows: closedRow ? [closedRow] : [], showMore: false, closedRow };
+  if (!input.expanded) return { rows: [], showMore: false };
 
   const maxHeight = input.space === null ? null : input.space / 2;
   const fit = (withShowAll: boolean) =>
@@ -56,31 +48,13 @@ export function selectArchivedGroup(input: {
       withShowAll,
     });
   const everything = arrange(input, fit(false));
-  const arranged = everything.showMore ? arrange(input, fit(true)) : everything;
-  return { ...arranged, closedRow };
-}
-
-/**
- * How tall the group is while closed: its bar, and the row it keeps in sight, at that row's
- * measured height once it has one. The list above keeps this much room whether the group is
- * open or not, and an open group draws over the list's bottom, so a toggle moves no row.
- */
-export function closedGroupHeight(input: {
-  hasClosedRow: boolean;
-  /** Null until that row has been measured. */
-  closedRowHeight: number | null;
-  sizing: ControlSizing;
-}): number {
-  if (!input.hasClosedRow) return sidebarSectionHeight([], input.sizing);
-  return (
-    sidebarSectionHeight(["row"], input.sizing) + measuredExtra(input.closedRowHeight, input.sizing)
-  );
+  return everything.showMore ? arrange(input, fit(true)) : everything;
 }
 
 function arrange(
   input: { latest: readonly ArchivedWorkspace[]; hasMore: boolean; open: ArchivedWorkspace | null },
   limit: number,
-): Omit<ArchivedGroup, "closedRow"> {
+): ArchivedGroup {
   const { latest, open } = input;
   let rows = latest.slice(0, limit);
   let leftOut = latest.length - rows.length;

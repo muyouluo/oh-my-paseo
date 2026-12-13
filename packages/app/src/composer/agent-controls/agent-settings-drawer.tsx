@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import { StyleSheet } from "react-native-unistyles";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { AgentProfile, AgentProfilePicker, AgentProfileSeed } from "@/agent-profiles";
 import {
   AdaptiveModalSheet,
+  SheetHeaderIconButton,
   type SheetHeader,
   type SheetKeyboard,
 } from "@/components/adaptive-modal-sheet";
@@ -17,6 +19,7 @@ import {
   MobileModelPageView,
   SheetSearchDock,
   useMobileModelPage,
+  useModelSheetSnapPoints,
 } from "@/components/mobile-model-page";
 import { SettingsCard, SettingsDetailRow } from "@/components/settings";
 import type { ContextBridge } from "@/components/ui/isolated-bottom-sheet-modal";
@@ -24,7 +27,12 @@ import type { KeyboardInputEvent } from "@/keyboard";
 import type { ProviderSelectorProvider } from "@/provider-selection/provider-selection";
 import { ICON_SIZE } from "@/styles/theme";
 import { KeyboardToggleClose } from "@/hooks/use-keyboard-toggle";
-import { AGENT_SHEET_HOME, resolveAgentSheetEscape, type AgentSheetPage } from "./model-sheet-flow";
+import {
+  AGENT_SHEET_HOME,
+  initialAgentSheetPage,
+  resolveAgentSheetEscape,
+  type AgentSheetPage,
+} from "./model-sheet-flow";
 import {
   AgentSheetHome,
   AgentSheetSelectPage,
@@ -33,7 +41,6 @@ import {
   type AgentSheetControls,
 } from "./sheet-home";
 
-const SNAP_POINTS = ["80%", "90%"];
 const ESCAPE_KEYS = ["Escape"] as const;
 
 export interface AgentSettingsDrawerProps {
@@ -91,7 +98,9 @@ export function AgentSettingsDrawer({
   isRetryingProvider,
 }: AgentSettingsDrawerProps) {
   const { t } = useTranslation();
-  const [page, setPage] = useState<AgentSheetPage>(AGENT_SHEET_HOME);
+  const snapPoints = useModelSheetSnapPoints();
+  const [openedPage, setPage] = useState<AgentSheetPage | null>(null);
+  const page = openedPage ?? initialAgentSheetPage(selectedProvider, profiles?.rows.length ?? 0);
   // Profiles open on Home for a new agent, where a profile is the quickest way to configure it.
   // `null` until the user toggles the card in this opening.
   const [profilesToggled, setProfilesToggled] = useState<boolean | null>(null);
@@ -132,7 +141,7 @@ export function AgentSettingsDrawer({
 
   const close = useCallback(() => {
     Keyboard.dismiss();
-    setPage(AGENT_SHEET_HOME);
+    setPage(null);
     setProfilesToggled(null);
     setPageQuery("");
     modelPage.reset();
@@ -150,7 +159,7 @@ export function AgentSettingsDrawer({
       onKeyDown: (event: KeyboardInputEvent) => {
         if (event.key !== "Escape") return false;
         const query = page.kind === "model" ? modelPage.query : pageQuery;
-        const step = resolveAgentSheetEscape({ page, query });
+        const step = resolveAgentSheetEscape({ page, query, directlyOpened: openedPage === null });
         if (step === "close") return false;
         if (step === "home") goHome();
         else if (page.kind === "model") modelPage.clearQuery();
@@ -158,15 +167,16 @@ export function AgentSettingsDrawer({
         return true;
       },
     }),
-    [clearPageQuery, goHome, modelPage, page, pageQuery],
+    [clearPageQuery, goHome, modelPage, page, pageQuery, openedPage],
   );
 
   const handlePickModel = useCallback(
     (provider: string, modelId: string) => {
       onSelect(provider, modelId);
-      goHome();
+      if (openedPage === null) close();
+      else goHome();
     },
-    [goHome, onSelect],
+    [close, goHome, onSelect, openedPage],
   );
   const handleApplyProfile = useCallback(
     (profileId: string) => {
@@ -224,14 +234,26 @@ export function AgentSettingsDrawer({
       case "home":
         return { title: t("agentControls.sheet.title") };
       case "model":
-        return { title: t("modelSelector.model"), back };
+        return openedPage === null
+          ? {
+              title: t("modelSelector.model"),
+              actions: (
+                <SheetHeaderIconButton
+                  icon={SlidersHorizontal}
+                  label={t("agentControls.sheet.title")}
+                  testID="agent-controls-settings"
+                  onPress={goHome}
+                />
+              ),
+            }
+          : { title: t("modelSelector.model"), back };
       case "select":
         return {
           title: selectPageTitle(page.controlId, controls, t("agentControls.mode.title")),
           back,
         };
     }
-  }, [controls, goHome, page, t]);
+  }, [controls, goHome, page, t, openedPage]);
 
   const footer = useMemo(() => {
     switch (page.kind) {
@@ -358,7 +380,8 @@ export function AgentSettingsDrawer({
       header={header}
       visible={visible}
       onClose={close}
-      snapPoints={SNAP_POINTS}
+      snapPoints={snapPoints}
+      panFromHeaderOnly={page.kind === "model"}
       scrollable={false}
       footer={footer}
       footerContainerStyle={getSheetSearchFooterStyle()}

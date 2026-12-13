@@ -75,10 +75,7 @@ import {
 import { SidebarShowMoreLink } from "@/components/sidebar/sidebar-group-link";
 import { SidebarGroupChevron, sidebarGroupStyles } from "@/components/sidebar/sidebar-group-header";
 import { WorkspacesSectionHeader } from "@/components/sidebar/workspaces-section-header";
-import {
-  selectCollapsedRow,
-  selectSidebarGroupVisibility,
-} from "@/components/sidebar/sidebar-group-visibility";
+import { selectSidebarGroupVisibility } from "@/components/sidebar/sidebar-group-visibility";
 import { useLimitedSidebarGroup } from "@/components/sidebar/use-limited-sidebar-group";
 import {
   registerSidebarVisibleWorkspaceKeysReader,
@@ -166,7 +163,6 @@ export function SidebarStatusWorkspaceList({
   leading,
 }: StatusWorkspaceListProps) {
   const { t } = useTranslation();
-  const activeWorkspaceSelection = useSidebarSelectedWorkspace();
   const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaceGroupKeys,
   );
@@ -191,73 +187,46 @@ export function SidebarStatusWorkspaceList({
     });
   }, []);
   const {
-    leadingItem: leadingPinnedWorkspace,
     visibleItems: visiblePinnedWorkspaces,
     canToggle: canTogglePinnedWorkspaces,
     hiddenCount: hiddenPinnedWorkspaceCount,
   } = useLimitedSidebarGroup({
     items: pinnedWorkspaces,
-    selection: activeWorkspaceSelection,
     expanded: pinnedWorkspacesExpanded,
     collapsed: pinnedCollapsed,
   });
-  const workspacesPeek = useMemo(
-    () =>
-      workspacesCollapsed
-        ? selectCollapsedRow(
-            groups.flatMap((group) => group.rows),
-            activeWorkspaceSelection,
-          )
-        : null,
-    [activeWorkspaceSelection, groups, workspacesCollapsed],
-  );
 
   const visibleOrderInputRef = useRef({
     workspacesCollapsed,
-    workspacesPeek,
-    leadingPinnedWorkspace,
     visiblePinnedWorkspaces,
     groups,
     collapsedWorkspaceGroupKeys,
     expandedGroupKeys,
-    activeWorkspaceSelection,
   });
   visibleOrderInputRef.current = {
     workspacesCollapsed,
-    workspacesPeek,
-    leadingPinnedWorkspace,
     visiblePinnedWorkspaces,
     groups,
     collapsedWorkspaceGroupKeys,
     expandedGroupKeys,
-    activeWorkspaceSelection,
   };
 
   useEffect(() => {
     return registerSidebarVisibleWorkspaceKeysReader(() => {
       const current = visibleOrderInputRef.current;
       const keys: string[] = [];
-      if (current.leadingPinnedWorkspace) {
-        keys.push(current.leadingPinnedWorkspace.workspaceKey);
-      }
       for (const item of current.visiblePinnedWorkspaces) {
         keys.push(item.workspaceKey);
       }
-      if (current.workspacesPeek) {
-        keys.push(current.workspacesPeek.workspaceKey);
-        return keys;
-      }
       if (current.workspacesCollapsed) return keys;
       for (const group of current.groups) {
-        const { leadingItem, visibleItems } = selectSidebarGroupVisibility({
+        const { visibleItems } = selectSidebarGroupVisibility({
           items: group.rows,
-          selection: current.activeWorkspaceSelection,
           expanded: current.expandedGroupKeys.has(group.key),
           // A group with no header has nothing to collapse it with.
           collapsed: group.leading !== null && current.collapsedWorkspaceGroupKeys.has(group.key),
           policy: STATUS_GROUP_VISIBILITY,
         });
-        if (leadingItem) keys.push(leadingItem.workspaceKey);
         for (const item of visibleItems) {
           keys.push(item.workspaceKey);
         }
@@ -337,11 +306,6 @@ export function SidebarStatusWorkspaceList({
       onToggleWorkspacePin={onToggleWorkspacePin}
     />
   );
-  const workspacesPeekBody = workspacesPeek ? (
-    <SidebarSectionBody first="row" last="row">
-      {renderPinnedWorkspaceRow(workspacesPeek)}
-    </SidebarSectionBody>
-  ) : null;
   const content = (
     <>
       {pinnedWorkspaces.length > 0 ? (
@@ -351,26 +315,22 @@ export function SidebarStatusWorkspaceList({
             collapsed={pinnedCollapsed}
             onToggle={togglePinnedCollapsed}
             ruled={false}
-            peek={leadingPinnedWorkspace !== null}
             testID="sidebar-pinned-section-header"
           />
-          {pinnedCollapsed && !leadingPinnedWorkspace ? null : (
+          {pinnedCollapsed ? null : (
             <SidebarSectionBody first="row" last={canTogglePinnedWorkspaces ? "link" : "row"}>
-              {leadingPinnedWorkspace ? renderPinnedWorkspaceRow(leadingPinnedWorkspace) : null}
-              {pinnedCollapsed ? null : (
-                <DraggableList
-                  testID="sidebar-pinned-list"
-                  data={visiblePinnedWorkspaces}
-                  keyExtractor={statusWorkspaceKeyExtractor}
-                  renderItem={renderPinnedWorkspace}
-                  onDragEnd={onPinnedWorkspaceReorder}
-                  scrollEnabled={false}
-                  useDragHandle
-                  nestable={platformIsNative}
-                  simultaneousGestureRef={parentGestureRef}
-                  gestureHostPresented={dragGestureHostActive}
-                />
-              )}
+              <DraggableList
+                testID="sidebar-pinned-list"
+                data={visiblePinnedWorkspaces}
+                keyExtractor={statusWorkspaceKeyExtractor}
+                renderItem={renderPinnedWorkspace}
+                onDragEnd={onPinnedWorkspaceReorder}
+                scrollEnabled={false}
+                useDragHandle
+                nestable={platformIsNative}
+                simultaneousGestureRef={parentGestureRef}
+                gestureHostPresented={dragGestureHostActive}
+              />
               {canTogglePinnedWorkspaces ? (
                 <SidebarShowMoreLink
                   expanded={pinnedWorkspacesExpanded}
@@ -383,10 +343,8 @@ export function SidebarStatusWorkspaceList({
           )}
         </View>
       ) : null}
-      <WorkspacesSectionHeader ruled={pinnedWorkspaces.length > 0} peek={workspacesPeek !== null} />
-      {workspacesCollapsed ? (
-        workspacesPeekBody
-      ) : (
+      <WorkspacesSectionHeader ruled={pinnedWorkspaces.length > 0} />
+      {workspacesCollapsed ? null : (
         <SidebarSectionBody
           first={sidebarFilterEmpty || !groups[0]?.leading ? "row" : "groupHeader"}
         >
@@ -482,7 +440,6 @@ function StatusGroupRows({
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
 }) {
-  const activeWorkspaceSelection = useSidebarSelectedWorkspace();
   // A group with no header has nothing to collapse it with.
   const hasHeader = group.leading !== null;
   const collapsed = hasHeader && collapsedByHeader;
@@ -492,13 +449,11 @@ function StatusGroupRows({
     [group.key, onToggleWorkspacesExpanded],
   );
   const {
-    leadingItem: leadingWorkspace,
     visibleItems: visibleWorkspaces,
     canToggle: canToggleWorkspaces,
     hiddenCount: hiddenWorkspaceCount,
   } = useLimitedSidebarGroup({
     items: group.rows,
-    selection: activeWorkspaceSelection,
     expanded: workspacesExpanded,
     collapsed,
     policy: STATUS_GROUP_VISIBILITY,
@@ -538,12 +493,11 @@ function StatusGroupRows({
           onExpand={groupReveal.expanding}
         />
       ) : null}
-      {!collapsed || leadingWorkspace ? (
+      {!collapsed ? (
         <View
-          style={styles.statusWorkspaceListContainer}
+          style={hasHeader ? sidebarGroupStyles.children : undefined}
           testID={`sidebar-status-group-rows-${group.key}`}
         >
-          {leadingWorkspace ? renderWorkspaceRow(leadingWorkspace) : null}
           {visibleWorkspaces.map(renderWorkspaceRow)}
           {canToggleWorkspaces ? (
             <SidebarShowMoreLink
@@ -981,6 +935,7 @@ function StatusWorkspaceRowInnerContent({
   return (
     <SidebarWorkspaceRowFrame
       workspace={workspace}
+      selected={selected}
       isDragging={isDragging}
       isEditingTitle={isEditingTitle}
       isSelectionMode={isSelectionMode}
@@ -1228,7 +1183,6 @@ const styles = StyleSheet.create((theme) => ({
   container: {
     flex: 1,
   },
-  statusWorkspaceListContainer: {},
   statusGroupLeadingVisualSlot: {
     position: "relative",
     width: densityIconBox("md"),

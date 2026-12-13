@@ -1,4 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from "react";
+import { SessionTitle } from "./session-tabs";
+import type { WorkspaceCompactHeaderTabs } from "../adaptive-workspace-chrome";
 import { usePanelStore } from "@/stores/panel-store";
 import { CompactHeader } from "@/components/headers/compact-header";
 import { WorkspaceHeaderProjectRow } from "@/screens/workspace/workspace-header-project-row";
@@ -17,6 +19,8 @@ interface CompactWorkspaceHeaderProps {
   serverId: string;
   isLoading: boolean;
   title: string;
+  workspaceId: string;
+  paneTabs?: WorkspaceCompactHeaderTabs | null;
   subtitle: string;
   isSubtitleDistinct: boolean;
   explorerAction: ReactNode;
@@ -33,6 +37,8 @@ interface CompactWorkspaceHeaderProps {
 export function CompactWorkspaceHeader({
   isLoading,
   title,
+  workspaceId,
+  paneTabs,
   subtitle,
   isSubtitleDistinct,
   explorerAction,
@@ -45,9 +51,24 @@ export function CompactWorkspaceHeader({
   isCompact,
 }: CompactWorkspaceHeaderProps) {
   const actionsInBar = resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
+  const sessionTitle = useMemo(
+    () =>
+      paneTabs && paneTabs.tabs.length > 1 ? (
+        <SessionTitle
+          pane={paneTabs}
+          serverId={serverId}
+          workspaceId={workspaceId}
+          fallback={title}
+        />
+      ) : (
+        title
+      ),
+    [paneTabs, serverId, workspaceId, title],
+  );
   const projectRow = useMemo(
     () => (
       <WorkspaceHeaderProjectRow
+        variant="subtitle"
         subtitle={subtitle}
         isSubtitleDistinct={isSubtitleDistinct}
         serverId={serverId}
@@ -73,7 +94,7 @@ export function CompactWorkspaceHeader({
         <CompactHeader
           navigation="menu"
           inDesktopTitlebar={inDesktopTitlebar}
-          title={title}
+          title={sessionTitle}
           titleTestID="workspace-header-title"
           subtitle={projectRow}
           loading={isLoading}

@@ -317,7 +317,7 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
 
     destructive: tint.destructive,
     destructiveForeground: tint.surface0,
-    success: tint.accent,
+    success: lightStatusColors.statusSuccess,
 
     background: tint.surface0,
     popover: tint.surface0,
@@ -348,16 +348,20 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
 
 const lightSemanticColors = buildLightSemanticColors({
   surface0: "#ffffff",
-  surface1: "#fafafa",
-  surface2: "#f4f4f5",
-  surface3: "#e4e4e7",
-  surface4: "#d4d4d8",
-  surfaceSidebar: "#f4f4f5",
-  foreground: "#1a1a1e",
-  foregroundMuted: "#71717a",
-  foregroundExtraMuted: "#a1a1aa",
-  accent: "#20744A",
-  accentBright: "#239956",
+  surface1: "#f7f7f8",
+  surface2: "#f0f0f2",
+  surface3: "#e6e6e9",
+  surface4: "#cacace",
+  surfaceSidebar: "#f5f5f6",
+  surfaceSidebarHover: "#ebebed",
+  surfaceSidebarSelected: "#e0e0e3",
+  foregroundSidebarHover: "#1d1d1f",
+  foregroundSidebarSelected: "#171719",
+  foreground: "#1d1d1f",
+  foregroundMuted: "#616167",
+  foregroundExtraMuted: "#737378",
+  accent: "#0068d5",
+  accentBright: "#0064cc",
   accentForeground: "#ffffff",
   primary: "#18181b",
   primaryForeground: "#fafafa",
@@ -463,7 +467,7 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
 
     destructive: tint.destructive,
     destructiveForeground: "#ffffff",
-    success: tint.accent,
+    success: darkStatusColors.statusSuccess,
 
     // Legacy aliases (for gradual migration)
     background: tint.surface0,
@@ -497,21 +501,27 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
 // Dark tint definitions
 // ---------------------------------------------------------------------------
 
-// Paseo — subtle teal-green tint (default)
+// Keep the writing surface and selection neutral. Blue identifies an action, not a panel.
 const paseoDarkColors = buildDarkSemanticColors({
-  surface0: "#181B1A",
-  surface1: "#1E2120",
-  surface2: "#272A29",
-  surface3: "#434645",
-  surface4: "#595B5B",
-  surfaceSidebar: "#141716",
-  foregroundMuted: "#A1A5A4",
-  foregroundExtraMuted: "#717574",
-  accent: "#20744A",
-  accentBright: "#7ccba0",
-  destructive: "#c64f43", // warm red, hue ~7 — reads as red (not pink) against the green tint
-  terminalBlack: "#141716",
-  terminalBrightBlack: "#434645",
+  surface0: "#1c1c1e",
+  surface1: "#28282a",
+  surface2: "#313133",
+  surface3: "#3d3d40",
+  surface4: "#56565a",
+  surfaceSidebar: "#242426",
+  surfaceSidebarHover: "#303032",
+  surfaceSidebarSelected: "#3c3c3f",
+  foregroundSidebarHover: "#f5f5f7",
+  foregroundSidebarSelected: "#ffffff",
+  foreground: "#f2f2f4",
+  foregroundMuted: "#b4b4b9",
+  foregroundExtraMuted: "#96969c",
+  accent: "#0a69d5",
+  accentBright: "#64aeff",
+  ring: "#4a9df7",
+  destructive: "#c64f43",
+  terminalBlack: "#18181a",
+  terminalBrightBlack: "#6c6c70",
 });
 
 // Zinc — neutral gray, no tint
@@ -687,7 +697,7 @@ export const DEFAULT_UI_FONT_STACK: string = Platform.select({
   ios: "system-ui",
   macos: ".SystemUIFont",
   default: "normal",
-  web: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+  web: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, Roboto, 'Noto Sans CJK SC', sans-serif",
 });
 
 export const DEFAULT_MONO_FONT_STACK: string = Platform.select({
@@ -697,7 +707,7 @@ export const DEFAULT_MONO_FONT_STACK: string = Platform.select({
 });
 
 // Chat and markdown content column; the appearance updater patches the user's width in.
-export const DEFAULT_CONTENT_MAX_WIDTH = 820;
+export const DEFAULT_CONTENT_MAX_WIDTH = 944;
 
 // On web Unistyles puts string tokens in CSS variables, so mounted content
 // receives width changes without regenerating its classes. The px string is
@@ -854,7 +864,7 @@ export const THEME_OPTIONS = [
     group: "primary",
     unistylesName: "dark",
     theme: darkTheme,
-    swatch: "#2D8B62",
+    swatch: "#28282a",
   },
   { name: "auto", group: "primary" },
   {

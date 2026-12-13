@@ -1,17 +1,29 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-async function loadModuleForPlatform(platform: "web" | "ios" | "android") {
+async function loadModuleForPlatform(platform: "web" | "ios" | "android", ohMyPaseoBuild = false) {
   vi.resetModules();
   vi.doMock("react-native", () => ({ Platform: { OS: platform } }));
+  vi.doMock("expo-constants", () => ({ default: { expoConfig: { extra: { ohMyPaseoBuild } } } }));
   return import("./desktop-updates");
 }
 
 describe("desktop-updates helpers", () => {
   afterEach(() => {
     vi.doUnmock("react-native");
+    vi.doUnmock("expo-constants");
+    vi.doUnmock("@/desktop/host");
     vi.restoreAllMocks();
     vi.resetModules();
   });
+
+  it.each([true, false])(
+    "respects the packaged update policy (ohMyPaseo=%s)",
+    async (ohMyPaseo) => {
+      vi.doMock("@/desktop/host", () => ({ isElectronRuntime: () => true }));
+      const { shouldShowDesktopUpdateSection } = await loadModuleForPlatform("web", ohMyPaseo);
+      expect(shouldShowDesktopUpdateSection()).toBe(!ohMyPaseo);
+    },
+  );
 
   it("normalizes versions for app-daemon comparisons", async () => {
     const { normalizeVersionForComparison } = await loadModuleForPlatform("web");

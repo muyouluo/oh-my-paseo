@@ -125,6 +125,8 @@ export interface ComboboxProps {
    * and any leading icon at the sheet's shared indent.
    */
   header?: SheetHeader;
+  /** Initial height and optional expansion points for short, fixed lists on a phone. */
+  mobileSnapPoints?: (windowHeight: number) => string[];
   mobileChildrenScrollEnabled?: boolean;
   /** Let custom desktop children own scrolling, for example a virtualized list. */
   desktopChildrenScrollEnabled?: boolean;
@@ -1640,6 +1642,7 @@ export function Combobox({
   optionsPosition = "below-search",
   title,
   header,
+  mobileSnapPoints,
   mobileChildrenScrollEnabled = true,
   desktopChildrenScrollEnabled = true,
   mobileChildrenContentContainerStyle,
@@ -1672,7 +1675,10 @@ export function Combobox({
   const effectiveOptionsPosition = resolveEffectiveOptionsPosition(isMobile, optionsPosition);
   const isDesktopAboveSearch = resolveIsDesktopAboveSearch(isMobile, effectiveOptionsPosition);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const snapPoints = useMemo(() => ["60%", "90%"], []);
+  const snapPoints = useMemo(
+    () => mobileSnapPoints?.(windowHeight) ?? ["60%", "90%"],
+    [mobileSnapPoints, windowHeight],
+  );
   const [availableSize, setAvailableSize] = useState<{ width?: number; height?: number } | null>(
     null,
   );

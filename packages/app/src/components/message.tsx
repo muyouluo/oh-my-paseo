@@ -278,9 +278,11 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
   },
   content: {
     alignItems: "flex-end",
-    maxWidth: "100%",
+    minWidth: 0,
+    maxWidth: "88%",
     cursor: "auto",
   },
+  compactContent: { maxWidth: "96%" },
   containerSpacing: {
     marginBottom: theme.spacing[1],
   },
@@ -291,23 +293,19 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
     marginBottom: theme.spacing[4],
   },
   bubble: {
-    backgroundColor: theme.colors.surface3,
+    backgroundColor: theme.colors.surface2,
     borderRadius: theme.borderRadius["2xl"],
-    borderTopRightRadius: theme.borderRadius.sm,
     paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[4],
+    paddingVertical: theme.spacing[3],
     minWidth: 0,
+    maxWidth: "100%",
     flexShrink: 1,
   },
   text: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.content,
-    ...(isWeb
-      ? {
-          lineHeight: Math.round(theme.fontSize.content * 1.4),
-          overflowWrap: "anywhere" as const,
-        }
-      : {}),
+    lineHeight: Math.round(theme.fontSize.content * 1.55),
+    ...(isWeb ? { overflowWrap: "anywhere" as const } : {}),
   },
   imagePreviewContainer: {
     flexDirection: "row",
@@ -340,7 +338,7 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
     alignItems: "center",
     height: 24,
     gap: theme.spacing[2],
-    marginTop: theme.spacing[2],
+    marginTop: theme.spacing[1],
   },
   trailingRowHidden: {
     opacity: 0,
@@ -464,6 +462,7 @@ export const UserMessage = memo(function UserMessage({
   isPending = false,
   disableOuterSpacing,
 }: UserMessageProps) {
+  const compact = useIsCompactFormFactor();
   const revealsWithoutHover = useRevealsWithoutHover();
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
@@ -532,7 +531,7 @@ export const UserMessage = memo(function UserMessage({
   return (
     <View style={containerStyle} testID="user-message" aria-busy={isPending}>
       <View
-        style={userMessageStylesheet.content}
+        style={[userMessageStylesheet.content, compact && userMessageStylesheet.compactContent]}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
       >
@@ -634,7 +633,7 @@ const assistantTurnFooterStylesheet = StyleSheet.create((theme) => ({
     height: 24,
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[2],
+    gap: theme.spacing[1.5],
   },
   copyButton: {
     alignSelf: "center",
@@ -752,7 +751,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           onHoverIn={handleHoverIn}
           onHoverOut={handleHoverOut}
           accessibilityRole={canSwap ? "button" : undefined}
-          accessibilityLabel={canSwap ? `${durationLabel}, ended ${timestampLabel}` : primaryLabel}
+          accessibilityLabel={canSwap ? `${durationLabel} · ${timestampLabel}` : primaryLabel}
         >
           {/* Both labels participate in layout at the available width. Overlapping their
               columns reserves the taller wrapped height without measuring text or characters. */}
@@ -838,7 +837,7 @@ interface AssistantMessageProps {
 
 export const assistantMessageStylesheet = StyleSheet.create((theme) => ({
   container: {
-    paddingVertical: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
     ...(isWeb ? { userSelect: "text" as const } : {}),
   },
   containerCompactTop: {
@@ -1020,11 +1019,11 @@ const expandableBadgeStylesheet = StyleSheet.create((theme) => ({
   iconBadge: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: theme.borderRadius.md,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: theme.spacing[1],
-    backgroundColor: "transparent",
+    marginRight: theme.spacing[2],
+    backgroundColor: theme.colors.surface1,
   },
   label: {
     color: theme.colors.foregroundMuted,
@@ -1074,7 +1073,7 @@ const expandableBadgeStylesheet = StyleSheet.create((theme) => ({
     ...(isWeb ? { cursor: "auto" as const, userSelect: "text" as const } : {}),
   },
   pressableExpanded: {
-    backgroundColor: theme.colors.surfaceHover,
+    backgroundColor: theme.colors.surface1,
   },
   pressableExpandedAttached: {
     borderColor: theme.colors.border,

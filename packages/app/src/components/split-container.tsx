@@ -50,6 +50,7 @@ import {
   WorkspaceDesktopTabsRow,
   useWorkspaceNewTabKeyboardAction,
   type WorkspaceDesktopTabRowItem,
+  type TabHeaderSlot,
 } from "@/screens/workspace/workspace-desktop-tabs-row";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
 import {
@@ -71,7 +72,7 @@ import { useCenterChromeLayout } from "@/shell-layout/provider";
 interface SplitContainerProps {
   layout: WorkspaceLayout;
   /** The full workspace header: title, project row and workspace actions. */
-  renderMainHeader?: () => ReactNode;
+  renderMainHeader?: (single?: TabHeaderSlot) => ReactNode;
   /**
    * The compact workspace header. With one presented pane it carries that pane's tab switcher in
    * place of its tab rail; above a split it carries workspace controls only.
@@ -856,6 +857,33 @@ const SplitPaneView = memo(function SplitPaneView({
       compactHeaderActions,
     ],
   );
+  const renderFrame = useCallback(
+    (row: ReactNode, single?: TabHeaderSlot) => {
+      if (
+        single &&
+        ownsWorkspaceHeader &&
+        !compact &&
+        !focusModeEnabled &&
+        !workspaceHasMultiplePanes
+      ) {
+        const shared = renderMainHeader?.(single);
+        if (shared) return shared;
+      }
+      return (
+        <>
+          {ownsWorkspaceHeader ? renderMainHeader?.() : null}
+          <WindowChromeRegion corners={focusModeEnabled ? "both" : "none"}>
+            <TitlebarDragSurface style={styles.paneTabsDragSurface}>
+              <WindowChromeSafeArea placement="inline" style={styles.paneTabs}>
+                {row}
+              </WindowChromeSafeArea>
+            </TitlebarDragSurface>
+          </WindowChromeRegion>
+        </>
+      );
+    },
+    [ownsWorkspaceHeader, compact, focusModeEnabled, workspaceHasMultiplePanes, renderMainHeader],
+  );
   return (
     <RenderProfile id={`SplitPaneView:${pane.id}`}>
       <View
@@ -866,48 +894,42 @@ const SplitPaneView = memo(function SplitPaneView({
       >
         {compact && hideCompactHeader ? null : (
           <AdaptiveWorkspaceChrome compactHeader={compactHeader}>
-            {ownsWorkspaceHeader ? renderMainHeader?.() : null}
-            <WindowChromeRegion corners={focusModeEnabled ? "both" : "none"}>
-              <TitlebarDragSurface style={styles.paneTabsDragSurface}>
-                <WindowChromeSafeArea placement="inline" style={styles.paneTabs}>
-                  <WorkspaceDesktopTabsRow
-                    paneId={pane.id}
-                    isFocused={isFocused && isWorkspaceFocused}
-                    tabs={desktopTabRowItems}
-                    normalizedServerId={normalizedServerId}
-                    normalizedWorkspaceId={normalizedWorkspaceId}
-                    setHoveredCloseTabKey={setHoveredCloseTabKey}
-                    onNavigateTab={onNavigateTab}
-                    onCloseTab={onCloseTab}
-                    onCopyResumeCommand={onCopyResumeCommand}
-                    onCopyAgentId={onCopyAgentId}
-                    onCopyTerminalId={onCopyTerminalId}
-                    onReloadAgent={onReloadAgent}
-                    onRenameTab={onRenameTab}
-                    onCloseTabsToLeft={handleCloseTabsToLeft}
-                    onCloseTabsToRight={handleCloseTabsToRight}
-                    onCloseOtherTabs={handleCloseOtherTabs}
-                    onCreateNewTab={onCreateNewTab}
-                    onReorderTabs={handleReorderTabs}
-                    ownsKeyboardShortcuts={false}
-                    externalDndContext
-                    activeDragTabId={activeDragTabId}
-                    tabDropPreviewIndex={
-                      tabDropPreview?.paneId === pane.id ? tabDropPreview.indicatorIndex : null
-                    }
-                    showPaneSplitActions={!focusModeEnabled}
-                    showPaneMaximizeAction={workspaceHasMultiplePanes && !focusModeEnabled}
-                    paneMaximized={paneId === maximizedPaneId}
-                    onTogglePaneMaximized={handleTogglePaneMaximized}
-                    onSplitRight={handleSplitRight}
-                    onSplitDown={handleSplitDown}
-                    focusModeEnabled={Boolean(focusModeEnabled)}
-                    onExitFocusMode={onExitFocusMode}
-                    availableWidth={availableWidth}
-                  />
-                </WindowChromeSafeArea>
-              </TitlebarDragSurface>
-            </WindowChromeRegion>
+            <WorkspaceDesktopTabsRow
+              renderFrame={renderFrame}
+              paneId={pane.id}
+              isFocused={isFocused && isWorkspaceFocused}
+              tabs={desktopTabRowItems}
+              normalizedServerId={normalizedServerId}
+              normalizedWorkspaceId={normalizedWorkspaceId}
+              setHoveredCloseTabKey={setHoveredCloseTabKey}
+              onNavigateTab={onNavigateTab}
+              onCloseTab={onCloseTab}
+              onCopyResumeCommand={onCopyResumeCommand}
+              onCopyAgentId={onCopyAgentId}
+              onCopyTerminalId={onCopyTerminalId}
+              onReloadAgent={onReloadAgent}
+              onRenameTab={onRenameTab}
+              onCloseTabsToLeft={handleCloseTabsToLeft}
+              onCloseTabsToRight={handleCloseTabsToRight}
+              onCloseOtherTabs={handleCloseOtherTabs}
+              onCreateNewTab={onCreateNewTab}
+              onReorderTabs={handleReorderTabs}
+              ownsKeyboardShortcuts={false}
+              externalDndContext
+              activeDragTabId={activeDragTabId}
+              tabDropPreviewIndex={
+                tabDropPreview?.paneId === pane.id ? tabDropPreview.indicatorIndex : null
+              }
+              showPaneSplitActions={!focusModeEnabled}
+              showPaneMaximizeAction={workspaceHasMultiplePanes && !focusModeEnabled}
+              paneMaximized={paneId === maximizedPaneId}
+              onTogglePaneMaximized={handleTogglePaneMaximized}
+              onSplitRight={handleSplitRight}
+              onSplitDown={handleSplitDown}
+              focusModeEnabled={Boolean(focusModeEnabled)}
+              onExitFocusMode={onExitFocusMode}
+              availableWidth={availableWidth}
+            />
           </AdaptiveWorkspaceChrome>
         )}
 

@@ -13,6 +13,7 @@ const withAndroidScroll = require("./modules/paseo-scroll/app.plugin");
 const withAndroidDisplayMetrics = require("./modules/paseo-display-metrics/app.plugin");
 const { getNativeReleaseVersion } = require("./native-release-version");
 const appVariant = process.env.APP_VARIANT ?? "production";
+const isOhMyPaseo = appVariant === "oh-my-paseo";
 const isFdroidBuild = process.env.PASEO_FDROID_BUILD === "1";
 const isWatchdogBuild = process.env.PASEO_WATCHDOG_BUILD === "1";
 const isProfileBuild = process.env.PASEO_PROFILE_BUILD === "1";
@@ -50,8 +51,10 @@ const buildProfile = isFdroidBuild
         [
           "expo-notifications",
           {
-            icon: "./assets/images/notification-icon.png",
-            color: "#20744A",
+            icon: isOhMyPaseo
+              ? "./assets/images/oh-my-paseo/notification.png"
+              : "./assets/images/notification-icon.png",
+            color: isOhMyPaseo ? "#5175EC" : "#20744A",
           },
         ],
       ],
@@ -72,6 +75,11 @@ function resolveSecretFile(params) {
 }
 
 const variants = {
+  "oh-my-paseo": {
+    name: "Oh My Paseo",
+    packageId: "io.github.muyouluo.ohmypaseo",
+    scheme: "oh-my-paseo",
+  },
   production: {
     name: "Paseo",
     packageId: "sh.paseo",
@@ -104,15 +112,15 @@ const nativeReleaseVersion = getNativeReleaseVersion(pkg.version);
 export default {
   expo: {
     name: variant.name,
-    slug: "voice-mobile",
+    slug: isOhMyPaseo ? "oh-my-paseo" : "voice-mobile",
     version: nativeReleaseVersion.appVersion,
     orientation: "default",
-    icon: "./assets/images/icon.png",
-    scheme: "paseo",
+    icon: isOhMyPaseo ? "./assets/images/oh-my-paseo/icon.png" : "./assets/images/icon.png",
+    scheme: variant.scheme ?? "paseo",
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
     ios: {
-      icon: "./assets/images/Paseo.icon",
+      icon: isOhMyPaseo ? "./assets/images/oh-my-paseo/icon.png" : "./assets/images/Paseo.icon",
       supportsTablet: true,
       infoPlist: {
         NSMicrophoneUsageDescription: "This app needs access to the microphone for voice commands.",
@@ -126,9 +134,13 @@ export default {
     },
     android: {
       adaptiveIcon: {
-        backgroundColor: "#000000",
-        foregroundImage: "./assets/images/android-icon-foreground.png",
-        monochromeImage: "./assets/images/android-icon-monochrome.png",
+        backgroundColor: isOhMyPaseo ? "#202024" : "#000000",
+        foregroundImage: isOhMyPaseo
+          ? "./assets/images/oh-my-paseo/foreground.png"
+          : "./assets/images/android-icon-foreground.png",
+        monochromeImage: isOhMyPaseo
+          ? "./assets/images/oh-my-paseo/monochrome.png"
+          : "./assets/images/android-icon-monochrome.png",
       },
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
@@ -142,7 +154,9 @@ export default {
     },
     web: {
       output: "single",
-      favicon: "./assets/images/favicon.png",
+      favicon: isOhMyPaseo
+        ? "./assets/images/oh-my-paseo/favicon.png"
+        : "./assets/images/favicon.png",
     },
     autolinking: {
       searchPaths: ["../../node_modules", "./node_modules"],
@@ -160,12 +174,14 @@ export default {
       [
         "expo-splash-screen",
         {
-          image: "./assets/images/splash-icon.png",
-          imageWidth: 200,
+          image: isOhMyPaseo
+            ? "./assets/images/oh-my-paseo/splash.png"
+            : "./assets/images/splash-icon.png",
+          imageWidth: isOhMyPaseo ? 88 : 200,
           resizeMode: "contain",
           backgroundColor: "#ffffff",
           dark: {
-            backgroundColor: "#000000",
+            backgroundColor: isOhMyPaseo ? "#1c1c1e" : "#000000",
           },
         },
       ],
@@ -201,16 +217,19 @@ export default {
       autolinkingModuleResolution: true,
     },
     extra: {
+      ohMyPaseoBuild: isOhMyPaseo,
       fdroidBuild: isFdroidBuild,
       profileBuild: isProfileBuild,
       watchdogBuild: isWatchdogBuild,
       diagnosticRevision: process.env.PASEO_DIAGNOSTIC_REVISION,
       diagnosticBuildTime: process.env.PASEO_DIAGNOSTIC_BUILD_TIME,
       router: {},
-      eas: {
-        projectId: "0e7f65ce-0367-46c8-a238-2b65963d235a",
-      },
+      ...(isOhMyPaseo
+        ? {}
+        : {
+            eas: { projectId: "0e7f65ce-0367-46c8-a238-2b65963d235a" },
+          }),
     },
-    owner: "getpaseo",
+    ...(isOhMyPaseo ? {} : { owner: "getpaseo" }),
   },
 };

@@ -35,6 +35,35 @@ afterEach(() => {
 });
 
 const statusBarInsets = { top: 24, left: 0, right: 0, bottom: 20 };
+const landscapeInsets = { ...statusBarInsets, left: 40, right: 18 };
+it("consumes landscape side insets only once, even with a compact header in a wide window", () => {
+  function Header() {
+    const { left, right, bottom } = useSafeAreaInsets();
+    const style = useMemo(
+      () => ({ paddingLeft: left, paddingRight: right, paddingBottom: bottom }),
+      [left, right, bottom],
+    );
+    return <div style={style} />;
+  }
+  for (const compact of [false, true]) {
+    act(() =>
+      root.render(
+        <SafeAreaInsetsContext.Provider value={landscapeInsets}>
+          <WindowLayoutSurface compact={compact} style={statusBarSurfaceStyle}>
+            <Header />
+          </WindowLayoutSurface>
+        </SafeAreaInsetsContext.Provider>,
+      ),
+    );
+    const surface = container.firstElementChild as HTMLElement;
+    const header = surface.firstElementChild as HTMLElement;
+    expect(getComputedStyle(surface).paddingLeft).toBe(compact ? "0px" : "40px");
+    expect(getComputedStyle(surface).paddingRight).toBe(compact ? "0px" : "18px");
+    expect(getComputedStyle(header).paddingLeft).toBe(compact ? "40px" : "0px");
+    expect(getComputedStyle(header).paddingRight).toBe(compact ? "18px" : "0px");
+    expect(getComputedStyle(header).paddingBottom).toBe("20px");
+  }
+});
 const statusBarSurfaceStyle = { height: 200 };
 it("clears the status bar in wide layouts without applying the top inset twice", () => {
   function Header() {

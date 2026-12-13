@@ -152,7 +152,9 @@ export function createGatedTeardown(): GatedTeardown {
   const gateDir = mkdtempSync(path.join(tmpdir(), "archive-undo-gate-"));
   const startedPath = path.join(gateDir, "started");
   const releasePath = path.join(gateDir, "release");
-  const teardown = `node -e "const fs=require('fs');fs.writeFileSync('${startedPath}','started');const timer=setInterval(()=>{if(fs.existsSync('${releasePath}'))clearInterval(timer)},20)"`;
+  // Windows paths contain backslashes. Pass the markers as arguments so node -e cannot
+  // reinterpret them as escapes in JavaScript source and wait forever on a different path.
+  const teardown = `node -e "const fs=require('fs');fs.writeFileSync(process.argv[1],'started');const timer=setInterval(()=>{if(fs.existsSync(process.argv[2]))clearInterval(timer)},20)" "${startedPath}" "${releasePath}"`;
   return {
     paseoConfig: { worktree: { teardown: [teardown] } },
     expectStarted: () => expectDirectoryPresence(startedPath, true),

@@ -1,8 +1,10 @@
-# CLAUDE.md
+# Oh My Paseo
 
-Paseo is a mobile app for monitoring and controlling your local AI coding agents from anywhere. Your dev environment, in your pocket. Connects directly to your actual development environment — your code stays on your machine.
+Oh My Paseo is a local customization of Paseo 0.21.1. It is a mobile app for monitoring and controlling your local AI coding agents from anywhere. Your dev environment, in your pocket. Connects directly to your actual development environment — your code stays on your machine.
 
 **Supported agents:** Claude Code, Codex, GitHub Copilot, OpenCode, Pi, Antigravity, and Muse Code.
+
+Use [the local build guide](scripts/oh-my-paseo/README.md) and the [web service guide](oh-my-paseo/README.md) for this fork. The commands below describe upstream development. The signed-in desktop can pass a live `PASEO_HOME` to a shell. Use an isolated home, profile, project and port for tests. Do not stop or replace live services from a development session. Never publish from these workspaces or run upstream deployment workflows.
 
 ## Repository map
 

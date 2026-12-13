@@ -196,7 +196,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[2],
+    paddingVertical: theme.spacing[1],
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
@@ -622,6 +622,8 @@ export interface AdaptiveModalSheetProps {
   desktopHeight?: DimensionValue;
   /** Whether the host supplies the scroll container. Caller-owned lists still share sheet gestures. */
   scrollable?: boolean;
+  /** Let a caller-owned list scroll at the first detent. The header and handle still drag. */
+  panFromHeaderOnly?: boolean;
   presentation?: "push" | "replace";
   /** Full body viewport below the header, including space beyond the content. */
   bodyStyle?: StyleProp<ViewStyle>;
@@ -653,6 +655,7 @@ function CompactSheetBody({
   testID,
   footer,
   scrollable,
+  panFromHeaderOnly,
   bodyStyle,
   contentStyle,
   children,
@@ -663,6 +666,7 @@ function CompactSheetBody({
   testID?: string;
   footer: ReactNode;
   scrollable: boolean;
+  panFromHeaderOnly?: boolean;
   bodyStyle?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -672,16 +676,17 @@ function CompactSheetBody({
   // while a scrollable body without a footer pads its scroll content so items scroll behind the
   // system bar and still clear it at rest.
   const bodyClearanceStyle = useBottomSheetSafeAreaPaddingStyle(scrollable && !footer);
+  const heading = header ? (
+    <SheetHeaderView
+      header={header}
+      onClose={onClose}
+      showCloseButton={showCloseButton}
+      testID={testID}
+    />
+  ) : null;
   return (
     <SheetVisibleFrame footer={footer} safeAreaInset={scrollable ? "footer" : "frame"}>
-      {header ? (
-        <SheetHeaderView
-          header={header}
-          onClose={onClose}
-          showCloseButton={showCloseButton}
-          testID={testID}
-        />
-      ) : null}
+      {panFromHeaderOnly && heading ? <SheetDragArea>{heading}</SheetDragArea> : heading}
       <View style={[styles.compactStaticContent, bodyStyle]}>
         {scrollable ? (
           <ScrollView
@@ -767,6 +772,7 @@ function AdaptiveModalSheetPresentation({
   desktopMaxWidth,
   desktopHeight,
   scrollable = true,
+  panFromHeaderOnly,
   presentation,
   contentStyle,
   bodyStyle,
@@ -903,6 +909,7 @@ function AdaptiveModalSheetPresentation({
         onDismiss={handleDismiss}
         backdropOpacity={0.45}
         enablePanDownToClose
+        enableContentPanningGesture={!panFromHeaderOnly}
         backgroundComponent={SheetBackground}
         handleComponent={SheetHandle}
         keyboardBehavior="extend"
@@ -919,6 +926,7 @@ function AdaptiveModalSheetPresentation({
               testID={testID}
               footer={footerView}
               scrollable={scrollable}
+              panFromHeaderOnly={panFromHeaderOnly}
               bodyStyle={bodyStyle}
               contentStyle={contentStyle}
             >

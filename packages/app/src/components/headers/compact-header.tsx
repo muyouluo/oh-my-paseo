@@ -32,7 +32,7 @@ interface CompactHeaderProps {
   inDesktopTitlebar?: boolean;
   /** Back button action. Defaults to navigating back. */
   onBack?: () => void;
-  title?: string;
+  title?: ReactNode;
   titleTestID?: string;
   /** A line under the title. */
   subtitle?: ReactNode;
@@ -160,9 +160,12 @@ function BackButton({ onBack }: { onBack?: () => void }) {
 const styles = StyleSheet.create((theme) => ({
   chromeContainer: {
     position: "relative",
+    backgroundColor: theme.colors.surface0,
   },
   root: {
     paddingHorizontal: theme.spacing[3],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.border,
   },
   row: {
     height: HEADER_INNER_HEIGHT_MOBILE,
@@ -197,15 +200,15 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
   },
   title: {
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.medium,
+    fontSize: theme.fontSize.lg,
+    fontWeight: theme.fontWeight.semibold,
     color: theme.colors.foreground,
     textAlign: "left",
   },
   // A title without a subtitle has the header to itself, so it reads one step larger.
   singleLineTitle: {
     fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.medium,
+    fontWeight: theme.fontWeight.semibold,
     color: theme.colors.foreground,
     textAlign: "left",
   },

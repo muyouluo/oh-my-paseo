@@ -81,6 +81,8 @@ async function openTabSwitcher(page: Page) {
 async function openModelSelector(page: Page) {
   await page.getByRole("button", { name: /Select model/ }).click();
   await expectBottomSheetOpen(page);
+  await expect(page.getByTestId("mobile-model-page")).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("agent-controls-settings").click();
   await expect(page.getByTestId("agent-controls-settings-list")).toBeVisible({ timeout: 10_000 });
 }
 

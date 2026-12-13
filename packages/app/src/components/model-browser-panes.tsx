@@ -47,6 +47,8 @@ import {
   createModelPickerState,
   projectModelPicker,
   reduceModelPicker,
+  MODEL_SEARCH_HEIGHT,
+  MODEL_SECTION_HEIGHT,
   resolveModelPickerHeight,
   resolveModelPickerKey,
   resolveModelPickerLayout,
@@ -75,9 +77,9 @@ import type { ProviderSelectorProvider } from "@/provider-selection/provider-sel
 import { useProviderSettingsStore } from "@/stores/provider-settings-store";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
-const TWO_PANE_WIDTH = 560;
-const SINGLE_PANE_WIDTH = 360;
-const RAIL_WIDTH = 192;
+const TWO_PANE_WIDTH = 448;
+const SINGLE_PANE_WIDTH = 310;
+const RAIL_WIDTH = 140;
 const PICKER_KEYS = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter"] as const;
 const NO_OPTIONS: never[] = [];
 
@@ -447,7 +449,6 @@ function RailRow({
       // The open entry stays highlighted while the list has focus, like a list+detail sidebar.
       active={selected}
       tone={focused ? "elevated" : "default"}
-      spacing="provider"
       activeItemRef={activeItemRef}
       onActiveLayout={onActiveLayout}
       onPress={handlePress}
@@ -460,8 +461,8 @@ function RailRow({
   );
 }
 
-const INLINE_HEADER_HEIGHT = 56;
-const PANE_HEADER_HEIGHT = 36;
+const INLINE_HEADER_HEIGHT = MODEL_SEARCH_HEIGHT;
+const PANE_HEADER_HEIGHT = MODEL_SECTION_HEIGHT;
 
 function RailRowStatus({ item }: { item: ModelPickerRailItem }) {
   if (item.kind === "provider" && item.status === "loading") {
@@ -1023,6 +1024,7 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 0,
     borderRightWidth: 1,
     borderRightColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSidebar,
   },
   railContent: {
     paddingVertical: theme.spacing[1],
@@ -1060,6 +1062,6 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
     fontSize: theme.fontSize.sm,
     fontWeight: theme.fontWeight.medium,
-    color: theme.colors.foreground,
+    color: theme.colors.foregroundMuted,
   },
 }));

@@ -2147,7 +2147,8 @@ export class HostRuntimeStore {
 
     if (override) {
       this.bootstrapConfiguredOverride(override);
-    } else {
+    } else if (typeof window === "undefined" || window.location?.protocol !== "https:") {
+      // A hosted HTTPS client should only use explicit connections and paired hosts.
       await this.bootstrapDefaultLocalhost();
     }
   }

@@ -36,9 +36,9 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
   },
   textCompact: {
-    fontWeight: "400",
+    fontWeight: theme.fontWeight.semibold,
   },
   textWide: {
-    fontWeight: "300",
+    fontWeight: theme.fontWeight.medium,
   },
 }));

@@ -25,7 +25,8 @@ export function getStatusDotColor(input: {
     return theme.colors.statusDotRunning;
   }
   if (bucket === "attention") {
-    return theme.colors.statusDotSuccess;
+    // Unread results use a solid blue dot. Active jobs have a distinct animated indicator.
+    return theme.colors.statusDotRunning;
   }
   if (bucket === "done") {
     return showDoneAsInactive ? theme.colors.border : null;

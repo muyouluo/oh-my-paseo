@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -50,6 +51,46 @@ async function resolveAndroidAppThemeItems(): Promise<Record<string, string>> {
 }
 
 describe("Android app config", () => {
+  it.each([
+    ["oh-my-paseo", "Oh My Paseo", "io.github.muyouluo.ohmypaseo", "oh-my-paseo"],
+    ["production", "Paseo", "sh.paseo", "paseo"],
+  ])(
+    "keeps the %s app and its deep links separate",
+    (variant, name, packageId, scheme) => {
+      // Expo caches the evaluated config for the process. Each build uses its own environment.
+      const output = execFileSync(
+        process.execPath,
+        [require.resolve("expo/bin/cli"), "config", "--json", "--type", "public"],
+        {
+          cwd: __dirname,
+          env: { ...process.env, APP_VARIANT: variant, EXPO_NO_TELEMETRY: "1" },
+          encoding: "utf8",
+        },
+      );
+      const ohMyPaseo = variant === "oh-my-paseo";
+      const config = JSON.parse(output);
+      if (ohMyPaseo) {
+        expect(config.owner).toBeUndefined();
+        expect(config.slug).toBe("oh-my-paseo");
+        expect(config.ios.bundleIdentifier).toBe(packageId);
+        expect(config.extra.eas).toBeUndefined();
+        expect(config.android.googleServicesFile).toBeUndefined();
+        expect(config.ios.googleServicesFile).toBeUndefined();
+      } else {
+        expect(config.owner).toBe("getpaseo");
+        expect(config.extra.eas.projectId).toBeTruthy();
+      }
+      expect(config).toMatchObject({
+        name,
+        android: { package: packageId },
+        scheme,
+        extra: { ohMyPaseoBuild: ohMyPaseo },
+        icon: ohMyPaseo ? "./assets/images/oh-my-paseo/icon.png" : "./assets/images/icon.png",
+      });
+    },
+    20_000,
+  );
+
   afterEach(() => {
     if (originalFdroidFlag === undefined) {
       delete process.env.PASEO_FDROID_BUILD;

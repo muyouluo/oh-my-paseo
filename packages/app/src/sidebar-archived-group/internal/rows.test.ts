@@ -36,7 +36,6 @@ describe("selectArchivedGroup", () => {
         open: null,
         expanded: true,
         ...ON_A_TALL_SIDEBAR,
-        selection: null,
       }),
     ).toBe(null);
   });
@@ -48,36 +47,21 @@ describe("selectArchivedGroup", () => {
       open: null,
       expanded: false,
       ...ON_A_TALL_SIDEBAR,
-      selection: null,
     });
 
-    expect(group).toEqual({ rows: [], showMore: false, closedRow: null });
+    expect(group).toEqual({ rows: [], showMore: false });
   });
 
-  it("keeps the open archived workspace under the collapsed header", () => {
+  it("hides the open archived workspace under the collapsed header", () => {
     const group = selectArchivedGroup({
       latest: LATEST,
       hasMore: false,
       open: LATEST[3],
       expanded: false,
       ...ON_A_TALL_SIDEBAR,
-      selection: { serverId: "host", workspaceId: "4" },
     });
 
-    expect(names(group)).toEqual(["4"]);
-  });
-
-  it("keeps an open workspace from the latest under the collapsed header before its lookup answers", () => {
-    const group = selectArchivedGroup({
-      latest: LATEST,
-      hasMore: false,
-      open: null,
-      expanded: false,
-      ...ON_A_TALL_SIDEBAR,
-      selection: { serverId: "host", workspaceId: "3" },
-    });
-
-    expect(names(group)).toEqual(["3"]);
+    expect(group).toEqual({ rows: [], showMore: false });
   });
 
   it("shows seven rows and offers the rest", () => {
@@ -88,7 +72,6 @@ describe("selectArchivedGroup", () => {
       open: null,
       expanded: true,
       ...ON_A_TALL_SIDEBAR,
-      selection: null,
     });
 
     expect(names(group)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
@@ -102,7 +85,6 @@ describe("selectArchivedGroup", () => {
       open: null,
       expanded: true,
       ...ON_A_TALL_SIDEBAR,
-      selection: null,
     });
 
     expect(group?.showMore).toBe(false);
@@ -115,7 +97,6 @@ describe("selectArchivedGroup", () => {
       open: archived("older"),
       expanded: true,
       ...ON_A_TALL_SIDEBAR,
-      selection: null,
     });
 
     expect(names(group)).toEqual(["1", "2", "3", "4", "5", "6", "older"]);
@@ -130,7 +111,6 @@ describe("selectArchivedGroup", () => {
       open: archived("background"),
       expanded: true,
       ...ON_A_TALL_SIDEBAR,
-      selection: null,
     });
 
     expect(group?.showMore).toBe(true);
@@ -148,7 +128,6 @@ describe("selectArchivedGroup", () => {
         hasMore: true,
         open: null,
         expanded: true,
-        selection: null,
         space: spaceFor(["row", "row", "row", "link"]),
         sizing: "touch",
         rowHeight: null,
@@ -164,7 +143,6 @@ describe("selectArchivedGroup", () => {
         hasMore: false,
         open: null,
         expanded: true,
-        selection: null,
         space: spaceFor(["row", "row", "row", "row"]),
         sizing: "touch",
         rowHeight: null,
@@ -180,7 +158,6 @@ describe("selectArchivedGroup", () => {
         hasMore: false,
         open: archived("older"),
         expanded: true,
-        selection: null,
         space: spaceFor(["row", "row", "row", "link"]),
         sizing: "touch",
         rowHeight: null,
@@ -198,7 +175,6 @@ describe("selectArchivedGroup", () => {
         hasMore: true,
         open: null,
         expanded: true,
-        selection: null,
         space: spaceFor(["row", "row", "row", "link"]),
         sizing: "touch",
         rowHeight: twoLineRow,
@@ -214,7 +190,6 @@ describe("selectArchivedGroup", () => {
         hasMore: true,
         open: null,
         expanded: true,
-        selection: null,
         space: spaceFor(["row", "row", "row", "link"]) + 2 * ROW_HEIGHTS.touch,
         sizing: "touch",
         rowHeight: ROW_HEIGHTS.touch,
@@ -230,7 +205,6 @@ describe("selectArchivedGroup", () => {
         hasMore: false,
         open: null,
         expanded: true,
-        selection: null,
         space: 0,
         sizing: "touch",
         rowHeight: null,

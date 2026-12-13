@@ -143,6 +143,16 @@ describe("NewTabPanel spacing and plugin panel grouping", () => {
       "workspace-new-tab-plugin:launcher-plugin:decision",
     ]);
 
+    for (const [id, label] of [
+      ["agent", "New agent"],
+      ["terminal", "New terminal"],
+      ["browser", "New browser"],
+    ]) {
+      const row = host.querySelector(`[data-testid="workspace-new-tab-${id}"]`);
+      expect(row?.textContent).toContain(label);
+      expect(row?.getAttribute("aria-label")).toBe(label);
+    }
+
     const box = (selector: string) => {
       const node = host.querySelector(selector);
       expect(node).not.toBeNull();

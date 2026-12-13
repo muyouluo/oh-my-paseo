@@ -287,7 +287,8 @@ async function mountCompactSidebar(): Promise<HTMLDivElement> {
     .poll(
       () =>
         container.querySelector('[data-testid="sidebar-phone-logo"]') !== null &&
-        container.querySelector('[data-testid="sidebar-workspaces-section-header-title"]') !== null,
+        container.querySelector('[data-testid="sidebar-workspaces-section-header-chevron"]') !==
+          null,
     )
     .toBe(true);
   return container;
@@ -312,8 +313,8 @@ describe("Phone sidebar top line", () => {
     const workspacesHeader = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-workspaces-section-header"]',
     )!;
-    const workspacesTitle = container.querySelector<HTMLElement>(
-      '[data-testid="sidebar-workspaces-section-header-title"]',
+    const workspacesChevron = container.querySelector<HTMLElement>(
+      '[data-testid="sidebar-workspaces-section-header-chevron"]',
     )!;
 
     expect(topCapsule).not.toBeNull();
@@ -343,7 +344,7 @@ describe("Phone sidebar top line", () => {
     const pointerFilterRect = filterButton.getBoundingClientRect();
     const pointerHostsRect = hostsButton.getBoundingClientRect();
     const pointerCloseRect = pointerClose!.getBoundingClientRect();
-    const pointerTitleRect = workspacesTitle.getBoundingClientRect();
+    const pointerChevronRect = workspacesChevron.getBoundingClientRect();
     expect(pointerLeadingLineRect.top).toBe(0);
     expect(pointerTopLineRect.top).toBe(8);
     expect(pointerTopLineRect.height).toBe(48);
@@ -354,10 +355,11 @@ describe("Phone sidebar top line", () => {
     expect(pointerCloseRect.height).toBeCloseTo(40, 1);
     expect(pointerFilterRect.right).toBeCloseTo(pointerHostsRect.left, 0.5);
     expect(pointerHostsRect.right).toBeCloseTo(pointerCloseRect.left, 0.5);
-    expect(pointerTitleRect.left).toBeCloseTo(16, 1);
+    expect(pointerChevronRect.left).toBeCloseTo(16, 1);
 
-    // Optical left ink edge (minX 13.29 minus half-stroke 12.49/2, scaled to 22/144) lands on x=16pt.
-    const expectedInkLeftX = pointerLogoSlotRect.left + ((13.29 - 12.49 / 2) * 22) / 144;
+    // The visible orbit begins at x=4 in the 40-unit viewBox of a 25pt mark.
+    expect(logoSlot.textContent).toContain("Oh My Paseo");
+    const expectedInkLeftX = pointerLogoSlotRect.left + (4 * 25) / 40;
     expect(expectedInkLeftX).toBeCloseTo(16, 1);
 
     // Lockup and inline capsule share the same horizontal midline with zero floating shadow.
@@ -376,11 +378,11 @@ describe("Phone sidebar top line", () => {
     const touchLogoSlotRect = logoSlot.getBoundingClientRect();
     const touchTopLineRect = closeLine.getBoundingClientRect();
     const touchCapsuleRect = topCapsule.getBoundingClientRect();
-    const touchTitleRect = workspacesTitle.getBoundingClientRect();
+    const touchChevronRect = workspacesChevron.getBoundingClientRect();
     expect(touchTopLineRect.top).toBe(8);
     expect(touchTopLineRect.height).toBe(48);
     expect(touchLogoSlotRect.left).toBe(pointerLogoSlotRect.left);
-    expect(touchTitleRect.top).toBe(pointerTitleRect.top);
+    expect(touchChevronRect.top).toBe(pointerChevronRect.top);
     expect(touchCapsuleRect.right).toBeCloseTo(390 - 16, 1);
     expect(touchCapsuleRect.width).toBeCloseTo(88, 1);
     expect(touchCapsuleRect.height).toBeCloseTo(48, 1);

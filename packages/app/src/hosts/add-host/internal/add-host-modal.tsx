@@ -18,7 +18,11 @@ import Form from "lucide-react-native/icons/form";
 import Link from "lucide-react-native/icons/link";
 import Link2 from "lucide-react-native/icons/link-2";
 import type { HostProfile } from "@/types/host-connection";
-import { useHosts, useHostMutations } from "@/runtime/host-runtime";
+import {
+  readInitialDaemonConnectionHint,
+  useHosts,
+  useHostMutations,
+} from "@/runtime/host-runtime";
 import { buildConnectionFailureCopy } from "@/components/connection-failure-copy";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
@@ -155,7 +159,16 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
   const isMobile = useIsCompactFormFactor();
   const keyboardPresent = useHardwareKeyboardPresent();
 
-  const [input, setInput] = useState<DirectConnectionInput>(openDirectConnection);
+  const [input, setInput] = useState<DirectConnectionInput>(() => {
+    const form = openDirectConnection();
+    if (daemons.length > 0 || typeof window === "undefined") return form;
+    // Only prefill the first connection from the daemon serving this loopback page.
+    const hint = readInitialDaemonConnectionHint();
+    if (!hint || hint.listen !== window.location?.host) return form;
+    const local = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(hint.listen);
+    if (!local) return form;
+    return { ...form, host: local[1], port: local[2], useTls: hint.useTls ?? false };
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [refusalPresentation, setRefusalPresentation] = useState<HostRefusalPresentation | null>(

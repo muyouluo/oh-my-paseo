@@ -56,6 +56,7 @@ test("compact tab switcher renames an agent session, creates tabs, and returns t
     await expect(page.getByRole("button", { name: /Switch tabs/ })).toHaveText("1");
 
     const renamed = "Renamed from the dropdown";
+    const renamedRow = page.getByRole("tab", { name: renamed, exact: true });
     await test.step("rename the agent session from the per-session actions sheet", async () => {
       await openTabSwitcher(page);
       await expect(page.getByRole("button", { name: "Bottom sheet backdrop" }).first()).toBeVisible(
@@ -80,7 +81,7 @@ test("compact tab switcher renames an agent session, creates tabs, and returns t
       await renameModalSubmit(page, modalPrefix).click();
 
       await expect(input).toHaveCount(0, { timeout: 15_000 });
-      await expect(page.getByText(renamed, { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(renamedRow).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: /Switch tabs/ })).toHaveText("1");
       await expect.poll(() => fetchAgentTitle(session.client, session.agentId)).toBe(renamed);
       await expect(page.getByRole("button", { name: "Bottom sheet backdrop" })).toHaveCount(1);
@@ -101,13 +102,15 @@ test("compact tab switcher renames an agent session, creates tabs, and returns t
       ).toHaveCount(1);
 
       await openTabSwitcher(page);
-      await expect(page.getByText(renamed, { exact: true })).toBeVisible();
-      await page.getByText(renamed, { exact: true }).click();
+      await expect(renamedRow).toBeVisible();
+      await renamedRow.click();
       await expect(page.getByRole("button", { name: "Bottom sheet backdrop" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: /Switch tabs/ })).toHaveText("3");
 
+      await expect(page.getByTestId("workspace-header-title")).toHaveText(renamed);
       await openTabSwitcher(page);
-      await expect(page.getByText(renamed, { exact: true })).toBeVisible();
+      await expect(renamedRow).toBeVisible();
+      await expect(renamedRow).toHaveAttribute("aria-selected", "true");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "Bottom sheet backdrop" })).toHaveCount(0);
     });

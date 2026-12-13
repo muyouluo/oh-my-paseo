@@ -85,8 +85,7 @@ describe("Nikus theme", () => {
   });
 });
 
-// Hover and selected are derived from the sidebar color. The values the default themes had when
-// they were picked by eye are the reference: derivation lands within a few RGB units of them.
+// A selected row keeps its own tint even when the pointer moves to a different item.
 describe("Sidebar interaction surfaces", () => {
   function expectWithin(actual: string, expected: string, units: number) {
     const channels = (hex: string) =>
@@ -97,21 +96,21 @@ describe("Sidebar interaction surfaces", () => {
     });
   }
 
-  it("keeps Light hover and selection where they were", () => {
-    expectWithin(lightTheme.colors.surfaceSidebarHover, "#e4e4e7", 3);
-    expectWithin(lightTheme.colors.surfaceSidebarSelected, "#d4d4d8", 3);
+  it("separates hover and selection without tinting the light rail", () => {
+    expectWithin(lightTheme.colors.surfaceSidebarHover, "#ebebed", 2);
+    expectWithin(lightTheme.colors.surfaceSidebarSelected, "#e0e0e3", 2);
   });
 
-  it("keeps Dark hover and selection where they were", () => {
-    expectWithin(darkTheme.colors.surfaceSidebarHover, "#1e2120", 2);
-    expectWithin(darkTheme.colors.surfaceSidebarSelected, "#272a29", 2);
+  it("separates hover and selection without tinting the dark rail", () => {
+    expectWithin(darkTheme.colors.surfaceSidebarHover, "#303032", 2);
+    expectWithin(darkTheme.colors.surfaceSidebarSelected, "#3c3c3f", 2);
   });
 
   it("derives Light and Dark page hover and selection states", () => {
     expectWithin(lightTheme.colors.surfaceHover, "#f3f3f4", 2);
     expectWithin(lightTheme.colors.surfaceSelected, "#e9e9eb", 2);
-    expectWithin(darkTheme.colors.surfaceHover, "#222423", 1);
-    expectWithin(darkTheme.colors.surfaceSelected, "#2b2d2c", 1);
+    expectWithin(darkTheme.colors.surfaceHover, "#252527", 2);
+    expectWithin(darkTheme.colors.surfaceSelected, "#2d2d2f", 2);
   });
 });
 

@@ -96,10 +96,10 @@ export function SettingsRowHeader({
     () => [styles.chevron, expanded && styles.chevronExpanded],
     [expanded],
   );
-  // A hint can be a sentence, so a hinted row gives the room to the label column and caps the
-  // summary. A label alone keeps its one-line width and the summary truncates in what is left.
-  const hinted = Boolean(hint || hintStatus);
-  const contentStyle = hinted ? styles.contentRow : styles.labelContent;
+  const { contentStyle, trailingStyle } = rowColumnStyles(
+    Boolean(hint || hintStatus),
+    Boolean(summaryLeading && summary),
+  );
   const controlSlot = useMemo(
     () =>
       control ? (
@@ -149,7 +149,7 @@ export function SettingsRowHeader({
           )}
         </>
       }
-      trailingStyle={hinted ? styles.hintedTrailingRow : styles.trailingRow}
+      trailingStyle={trailingStyle}
     >
       {leading ? (
         <View style={styles.leading} {...HIDDEN_FROM_ASSISTIVE_TECH}>
@@ -167,6 +167,20 @@ export function SettingsRowHeader({
       </View>
     </PressRow>
   );
+}
+
+function rowColumnStyles(hinted: boolean, iconValue: boolean) {
+  // A sentence below the label needs at least half the row.
+  if (hinted) {
+    return { contentStyle: styles.contentRow, trailingStyle: styles.hintedTrailingRow };
+  }
+  // On native the auto-sized label can expand to its 75% cap before Yoga
+  // measures a provider icon and model name. Reserve the value's natural
+  // width first while leaving room for the translated label.
+  if (iconValue) {
+    return { contentStyle: styles.contentRow, trailingStyle: styles.iconValueTrailingRow };
+  }
+  return { contentStyle: styles.labelContent, trailingStyle: styles.trailingRow };
 }
 
 const HIDDEN_FROM_ASSISTIVE_TECH = {
@@ -311,6 +325,13 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 1,
     minWidth: 0,
     maxWidth: "50%",
+  },
+  iconValueTrailingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: "72%",
   },
   summaryLine: {
     flexDirection: "row",

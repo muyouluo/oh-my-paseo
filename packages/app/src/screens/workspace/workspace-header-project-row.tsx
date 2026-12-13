@@ -1,6 +1,9 @@
+import GitBranch from "lucide-react-native/icons/git-branch";
+import Folder from "lucide-react-native/icons/folder";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { DensityIcon } from "@/components/ui/density-icon";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { useIsCompactFormFactor } from "@/constants/layout";
 import { HostBadge } from "@/hosts/host-badge";
 import { useHostBadges } from "@/hosts/use-host-badges";
 
@@ -17,19 +20,27 @@ export function WorkspaceHeaderProjectRow({
   subtitle,
   isSubtitleDistinct,
   serverId,
+  variant,
+  showSeparator = false,
 }: {
+  variant: "breadcrumb" | "subtitle";
+  showSeparator?: boolean;
   subtitle: string;
   isSubtitleDistinct: boolean;
   serverId: string;
 }) {
-  const isCompact = useIsCompactFormFactor();
+  // A compact header is also used in a narrow pane on a wide device.
+  const isCompact = variant === "subtitle";
   const hostBadge = useHostBadges({ enabled: isCompact }).get(serverId) ?? null;
   const showProject = isSubtitleDistinct || isCompact;
   if (!showProject && !hostBadge) {
     return null;
   }
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, !isCompact && styles.breadcrumb]}>
+      {!isCompact && showProject ? (
+        <DensityIcon icon={Folder} color="foregroundExtraMuted" size="sm" />
+      ) : null}
       {showProject ? (
         <Text
           testID="workspace-header-subtitle"
@@ -39,13 +50,40 @@ export function WorkspaceHeaderProjectRow({
           {subtitle}
         </Text>
       ) : null}
+      {!isCompact && showProject && showSeparator ? (
+        <DensityIcon icon={ChevronRight} color="foregroundExtraMuted" size="sm" />
+      ) : null}
       {showProject && hostBadge ? <Text style={styles.separator}>·</Text> : null}
       {hostBadge ? <HostBadge badge={hostBadge} /> : null}
     </View>
   );
 }
 
+export function WorkspaceHeaderBranch({ name }: { name: string }) {
+  return (
+    <View style={styles.branch} testID="workspace-header-branch">
+      <DensityIcon icon={GitBranch} color="foregroundMuted" size="xs" />
+      <Text numberOfLines={1} style={styles.branchText}>
+        {name}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create((theme) => ({
+  breadcrumb: { maxWidth: 220 },
+  branch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    minWidth: 0,
+    flexShrink: 2,
+    maxWidth: 180,
+    paddingHorizontal: theme.spacing[0.5],
+    paddingVertical: theme.spacing[1],
+    borderRadius: theme.borderRadius.md,
+  },
+  branchText: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted, flexShrink: 1 },
   // The compact header stretches this row to its available title width. Within that width,
   // the project truncates and HostBadge yields its label while retaining its fixed icon.
   row: {

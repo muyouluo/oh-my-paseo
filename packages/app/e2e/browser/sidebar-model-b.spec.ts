@@ -8,10 +8,7 @@ import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 
-// Model B sidebar shape: every project — git or non-git, single- or
-// multi-workspace — renders as the same expandable parent, the deepest sidebar
-// level is the workspace row, and tabs/agents/terminals NEVER appear in the
-// sidebar. These specs prove all three invariants end to end.
+// Each workspace owns its conversation fold. Terminals stay in the main tab bar.
 
 function workspaceRow(page: Page, workspaceId: string) {
   return page.getByTestId(`sidebar-workspace-row-${getServerId()}:${workspaceId}`);
@@ -86,7 +83,7 @@ test.describe("Model B sidebar shape", () => {
     }
   });
 
-  test("no tab, agent, or terminal ever renders as a sidebar row", async ({ page }) => {
+  test("a single conversation and a terminal expose no nested chat list", async ({ page }) => {
     const mock = await seedMockAgentWorkspace({
       repoPrefix: "model-b-leaf-",
       title: "Leaf workspace",
@@ -104,22 +101,142 @@ test.describe("Model B sidebar shape", () => {
         page.locator('[data-testid^="workspace-tab-terminal_"]').filter({ visible: true }).first(),
       ).toBeVisible({ timeout: 30_000 });
 
-      // The deepest level inside the sidebar is the workspace row: no tab,
-      // agent, or terminal element appears as a sidebar descendant.
       const sidebar = page
         .getByTestId("sidebar-project-workspace-list-scroll")
         .filter({ visible: true })
         .first();
       await expect(workspaceRow(page, mock.workspaceId).first()).toBeVisible({ timeout: 30_000 });
       await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
-      await expect(sidebar.locator('[data-testid^="sidebar-agent-row-"]')).toHaveCount(0);
+      await expect(sidebar.getByTestId("sidebar-open-chats")).toHaveCount(0);
       await expect(sidebar.locator('[data-testid^="sidebar-terminal-row-"]')).toHaveCount(0);
     } finally {
       await mock.cleanup();
     }
   });
 
-  test("status grouping shows only workspace rows and moves a single row when its status changes", async ({
+  test("the workspace conversation tree follows the parent section in every grouping", async ({
+    page,
+  }) => {
+    const mock = await seedMockAgentWorkspace({
+      repoPrefix: "sidebar-chat-tree-",
+      title: "First chat",
+    });
+    try {
+      const other = await mock.client.createAgent({
+        provider: "mock",
+        cwd: mock.cwd,
+        workspaceId: mock.workspaceId,
+        title: "Second chat",
+        modeId: "load-test",
+        model: "e2e-fast-stream",
+      });
+      await gotoWorkspace(page, mock.workspaceId);
+      const row = workspaceRow(page, mock.workspaceId).first();
+      const tree = page.getByTestId("sidebar-open-chats");
+      const first = page.getByTestId(`sidebar-chat-agent_${mock.agentId}`);
+      const second = page.getByTestId(`sidebar-chat-agent_${other.id}`);
+      const section = page.getByTestId("sidebar-workspaces-section-header");
+
+      for (const mode of ["project", "status", "none"]) {
+        const view = page.getByTestId(`sidebar-view-${mode}`);
+        await view.click();
+        await expect(view).toHaveAttribute("aria-selected", "true");
+        await expect(tree).toHaveCount(1);
+        await expect(first).toBeVisible();
+        await expect(second).toBeVisible();
+        expect((await second.boundingBox())!.x).toBeGreaterThan((await row.boundingBox())!.x);
+        await second.click();
+        await expect(second).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByTestId(`workspace-tab-agent_${other.id}`)).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await expect(page.getByTestId("workspace-hover-card")).toHaveCount(0);
+        await section.click();
+        await expect(row).toHaveCount(0);
+        await expect(tree).toHaveCount(0);
+        await view.click();
+        await expect(section).toHaveAttribute("aria-expanded", "true");
+        await expect(second).toHaveAttribute("aria-selected", "true");
+        await first.click();
+        await expect(first).toHaveAttribute("aria-selected", "true");
+      }
+    } finally {
+      await mock.cleanup();
+    }
+  });
+
+  test("multiple workspaces keep independent manual folds, including on first visit and reload", async ({
+    page,
+  }) => {
+    const seeded = await seedWorkspace({ repoPrefix: "sidebar-multiple-chats-" });
+    try {
+      const a = seeded.workspaceId;
+      const b = await seedSecondWorkspace(seeded, "Other workspace");
+      const chat = async (workspaceId: string, title: string) => {
+        const created = await seeded.client.createAgent({
+          provider: "mock",
+          workspaceId,
+          cwd: seeded.repoPath,
+          title,
+          modeId: "load-test",
+          model: "e2e-fast-stream",
+        });
+        return page.getByTestId(`sidebar-chat-agent_${created.id}`);
+      };
+      const a1 = await chat(a, "First");
+      const a2 = await chat(a, "Shared title");
+      const b1 = await chat(b, "Other");
+      const b2 = await chat(b, "Shared title");
+      const fold = (id: string) => page.getByTestId(`sidebar-chats-toggle-${getServerId()}:${id}`);
+      await gotoWorkspace(page, a);
+      await expect(page.getByTestId("sidebar-workspaces-section-header-title")).toHaveCount(0);
+      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(2);
+      await expect(b1).toBeVisible();
+      await expect(b2).toHaveAttribute("aria-selected", "false");
+      await b2.click();
+      await expect(workspaceRow(page, b)).toHaveAttribute("aria-selected", "true");
+      await expect(b2).toHaveAttribute("aria-selected", "true");
+      await expect(a1).toHaveAttribute("aria-selected", "false");
+      await expect(a2).toBeVisible();
+      await a2.click();
+      await expect(a2).toHaveAttribute("aria-selected", "true");
+      await expect(b2).toHaveAttribute("aria-selected", "false");
+      const route = page.url();
+      await fold(b).click();
+      await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+      await expect(b1).toHaveCount(0);
+      await expect(a2).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(route);
+      await workspaceRow(page, b).click();
+      await expect(workspaceRow(page, b)).toHaveAttribute("aria-selected", "true");
+      await expect(b2).toHaveCount(0);
+      await expect(a1).toBeVisible();
+      for (const mode of ["status", "none", "project"]) {
+        await page.getByTestId(`sidebar-view-${mode}`).click();
+        await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+        await expect(a2).toBeVisible();
+        await expect(b2).toHaveCount(0);
+      }
+      await fold(a).click();
+      await page.reload();
+      await expect(fold(a)).toHaveAttribute("aria-expanded", "false");
+      await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
+      await fold(b).focus();
+      await page.keyboard.press("Enter");
+      await expect(b2).toHaveAttribute("aria-selected", "true");
+      await fold(b).press("Space");
+      await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+      await expect(b2).toHaveCount(0);
+      await expect(a1).toHaveCount(0);
+      await expect(page.getByTestId("workspace-hover-card")).toHaveCount(0);
+    } finally {
+      await seeded.cleanup();
+    }
+  });
+
+  test("a running chat and a done chat share one workspace row in the running group", async ({
     page,
   }) => {
     const idleProject = await seedWorkspace({ repoPrefix: "model-b-status-idle-" });
@@ -131,7 +248,15 @@ test.describe("Model B sidebar shape", () => {
     });
 
     try {
-      await gotoAppShell(page);
+      const finished = await activeMock.client.createAgent({
+        provider: "mock",
+        workspaceId: activeMock.workspaceId,
+        cwd: activeMock.cwd,
+        title: "Idle chat",
+        modeId: "load-test",
+        model: "e2e-fast-stream",
+      });
+      await gotoWorkspace(page, activeMock.workspaceId);
       await waitForSidebarHydration(page);
       await expect(workspaceRow(page, idleProject.workspaceId)).toBeVisible({ timeout: 30_000 });
 
@@ -162,22 +287,26 @@ test.describe("Model B sidebar shape", () => {
         /Working$/,
       );
 
-      // Only workspace rows are shown — no tab/agent/terminal leaves leak into
-      // the status view.
+      // The workspace owns the status glyph. Its project belongs in the subtitle.
       await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
-
-      // Status mode drops the project grouping, so each row leads its subtitle
-      // with the project's icon to keep projects distinguishable.
-      for (const workspaceId of [idleProject.workspaceId, activeMock.workspaceId]) {
-        await expect(
-          page.getByTestId(`sidebar-row-project-icon-${getServerId()}:${workspaceId}`).first(),
-        ).toBeVisible({ timeout: 60_000 });
-      }
+      await expect(
+        workspaceRow(page, idleProject.workspaceId)
+          .first()
+          .getByTestId("sidebar-workspace-project"),
+      ).toHaveText(idleProject.projectDisplayName);
+      await expect(
+        workspaceRow(page, activeMock.workspaceId).first().getByTestId("sidebar-workspace-project"),
+      ).not.toBeEmpty();
 
       // The busy workspace is grouped under Working, the idle one under Done:
       // changing one workspace's status moved only that row.
       const workingRows = page.getByTestId("sidebar-status-group-rows-running");
       const doneRows = page.getByTestId("sidebar-status-group-rows-done");
+      await expect(
+        workingRows.getByTestId(`sidebar-chat-agent_${activeMock.agentId}`),
+      ).toBeVisible();
+      await expect(workingRows.getByTestId(`sidebar-chat-agent_${finished.id}`)).toBeVisible();
+      await expect(doneRows.getByTestId(`sidebar-chat-agent_${finished.id}`)).toHaveCount(0);
       await expect(
         workingRows.getByTestId(`sidebar-workspace-row-${getServerId()}:${activeMock.workspaceId}`),
       ).toBeVisible({ timeout: 60_000 });

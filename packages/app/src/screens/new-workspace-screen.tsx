@@ -3,12 +3,21 @@ import type { CreateWorkspaceRequestOptions } from "@getpaseo/client/internal/da
 import type { AgentSnapshotPayload, CreationSnapshot } from "@getpaseo/protocol/messages";
 import { prepareImageAttachmentsForSend } from "@/attachments/service";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ReactNode } from "react";
 import { useIsFocused } from "expo-router/react-navigation";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Text, View } from "react-native";
+import { Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { ScrollView } from "@/components/ui/scroll-view";
 import { StyleSheet } from "react-native-unistyles";
 import { createNameId } from "mnemonic-id";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,6 +41,7 @@ import { useCheckoutPrStatusQuery } from "@/git/use-pr-status-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { ensureCheckoutStatus } from "@/git/checkout-status-cache";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
+import { useActiveRefusalHost } from "@/hosts/host-refusal-sheet-state";
 import { resolveTerminalProfiles } from "@getpaseo/protocol/terminal-profiles";
 import type { TerminalProfile } from "@getpaseo/protocol/messages";
 import { resolveLaunchTarget, type LaunchTarget } from "@/new-workspace-launch/target";
@@ -128,6 +138,10 @@ import {
 } from "./new-workspace/existing-worktrees";
 import { useNewWorkspaceForm } from "./new-workspace/form";
 import { ImportSessionButton } from "./new-workspace/import-session-button";
+import { activityLayout } from "./new-workspace/activity";
+import { WorkspaceActivity } from "./new-workspace/workspace-activity";
+import { isNative } from "@/constants/platform";
+import { KeyboardReservation } from "@/keyboard/shift";
 import { useImportSession } from "@/hooks/use-import-session";
 import {
   buildTerminalsQueryKey,
@@ -933,6 +947,56 @@ function useNewWorkspaceInitialContext({
   };
 }
 
+/** Choose a destination before a submit can publish a request or clear the draft. */
+function useWorkspaceLaunchAction({
+  draft,
+  hasProject,
+  hasDirectory,
+  openProjectPicker,
+  openHostPicker,
+  leaveFullscreen,
+  onChat,
+  onTerminal,
+  terminalLabel,
+}: {
+  draft: ReturnType<typeof useAgentInputDraft>;
+  hasProject: boolean;
+  hasDirectory: boolean;
+  openProjectPicker: () => void;
+  openHostPicker: () => void;
+  leaveFullscreen: () => void;
+  onChat: (payload: MessagePayload) => Promise<void>;
+  onTerminal: () => Promise<void>;
+  terminalLabel?: string;
+}) {
+  const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
+  const hasText = useSyncExternalStore(
+    draft.textSource.subscribe,
+    () => Boolean(draft.textSource.getSnapshot().trim()),
+    () => false,
+  );
+  const empty = !hasText && draft.attachments.length === 0;
+  const choose = useCallback(async () => {
+    leaveFullscreen();
+    if (!hasProject) openProjectPicker();
+    else openHostPicker();
+  }, [hasProject, leaveFullscreen, openProjectPicker, openHostPicker]);
+  let missing: string | undefined;
+  if (!hasProject) missing = t("newWorkspace.tooltips.project");
+  else if (!hasDirectory) missing = t("newWorkspace.tooltips.host");
+  const label = missing ?? (empty ? t("newWorkspace.create") : undefined);
+  return {
+    submitChat: missing ? choose : onChat,
+    submitTerminal: missing ? choose : onTerminal,
+    // Keep the control from crowding out the model selector on narrow translations.
+    chatLabel: compact && label && label.length > 7 ? undefined : label,
+    chatAccessibleLabel: label,
+    terminalLabel: missing && !compact ? missing : terminalLabel,
+    terminalAccessibleLabel: missing ?? t("newWorkspace.launch.submit"),
+  };
+}
+
 export function NewWorkspaceScreen({
   serverId,
   sourceDirectory: sourceDirectoryProp,
@@ -994,6 +1058,8 @@ export function NewWorkspaceScreen({
   const isDraftHandoffActive = useIsNewWorkspaceDraftHandoffActive({ draftId, selectedServerId });
   const isStillOnCreateScreen = useNewWorkspaceScreenPresence();
   const isScreenFocused = useIsFocused();
+  // The first route after pairing can be this form, before any workspace exists.
+  useActiveRefusalHost(selectedServerId, isScreenFocused && !hostPickerOpen);
 
   // Launch target: what the composer submits to (chat agent, or a terminal
   // profile). Mirrors useWorkspaceIsolation's pattern below: the derived
@@ -1653,6 +1719,17 @@ export function NewWorkspaceScreen({
 
   const importSession = useImportSession({ serverId: selectedServerId, newWorkspace: true });
 
+  const launchAction = useWorkspaceLaunchAction({
+    draft: chatDraft,
+    hasProject: Boolean(workspace || selectedProject),
+    hasDirectory: Boolean(workspace || selectedSourceDirectory),
+    openProjectPicker,
+    openHostPicker,
+    leaveFullscreen,
+    onChat: handleSubmitNewWorkspace,
+    onTerminal: handleSubmitTerminalLaunch,
+    terminalLabel: terminalSubmitLabel,
+  });
   const isComposerFullscreen = composerEditing.isFullscreen(isTerminalLaunch);
   const composer = isTerminalLaunch ? (
     <Composer
@@ -1661,13 +1738,13 @@ export function NewWorkspaceScreen({
       editingSession={composerEditing.terminal}
       readOnly={!terminalTakesPrompt}
       placeholder={terminalPlaceholder}
-      submitLabel={terminalSubmitLabel}
+      submitLabel={launchAction.terminalLabel}
       agentId={draftKey}
       serverId={selectedServerId}
       isPaneFocused={isScreenFocused}
-      onSubmitMessage={handleSubmitTerminalLaunch}
+      onSubmitMessage={launchAction.submitTerminal}
       allowEmptySubmit={true}
-      submitButtonAccessibilityLabel={t("newWorkspace.launch.submit")}
+      submitButtonAccessibilityLabel={launchAction.terminalAccessibleLabel}
       submitButtonTestID="new-workspace-launch-submit"
       isSubmitLoading={isPending}
       submitBehavior="preserve-and-lock"
@@ -1692,11 +1769,12 @@ export function NewWorkspaceScreen({
       agentId={draftKey}
       serverId={selectedServerId}
       isPaneFocused={isScreenFocused}
-      onSubmitMessage={handleSubmitNewWorkspace}
+      onSubmitMessage={launchAction.submitChat}
+      submitLabel={launchAction.chatLabel}
       allowEmptySubmit={true}
-      submitButtonAccessibilityLabel={t("newWorkspace.create")}
+      submitButtonAccessibilityLabel={launchAction.chatAccessibleLabel}
       submitButtonTestID="workspace-create-submit"
-      submitIcon="return"
+      submitIcon="arrow"
       isSubmitLoading={isPending}
       waitForForgeAutoAttachOnSubmit
       submitBehavior="preserve-and-lock"
@@ -1720,12 +1798,28 @@ export function NewWorkspaceScreen({
       error={errorMessage}
     />
   );
+  const activity = useMemo(
+    () =>
+      isScreenFocused && !isPending && !forkDraftSetup
+        ? { serverId: selectedServerId, projects, draft: isTerminalLaunch ? null : chatDraft }
+        : null,
+    [
+      isScreenFocused,
+      isPending,
+      forkDraftSetup,
+      selectedServerId,
+      projects,
+      isTerminalLaunch,
+      chatDraft,
+    ],
+  );
   return (
     <FileDropZone style={styles.container}>
       <NewWorkspaceLayout
         isCompact={isCompact}
         fullscreen={isComposerFullscreen}
-        title={t("newWorkspace.title")}
+        title={isCompact ? t("shell.commandCenter.workspaces") : t("newWorkspace.title")}
+        activity={activity}
         formStack={formStack}
         onImportSession={importSession.open}
       >
@@ -1820,6 +1914,7 @@ function NewWorkspaceLayout({
   isCompact,
   fullscreen,
   title,
+  activity,
   formStack,
   onImportSession,
   children,
@@ -1828,24 +1923,56 @@ function NewWorkspaceLayout({
   /** The composer covers the screen; the header leaves and the dock fills the content. */
   fullscreen: boolean;
   title: string;
+  activity: Pick<
+    React.ComponentProps<typeof WorkspaceActivity>,
+    "projects" | "serverId" | "draft"
+  > | null;
   formStack: ReactNode;
   onImportSession: () => void;
   children: ReactNode;
 }) {
-  // In the header on compact layouts, under the composer otherwise.
-  const importSessionButton = <ImportSessionButton compact={isCompact} onPress={onImportSession} />;
-  // Compact has no title: the fields name themselves. The free space above pushes them down onto
-  // the composer, where the thumb is.
+  const { height } = useWindowDimensions();
+  const [editorHeight, setEditorHeight] = useState(0);
+  const measureEditor = useCallback((event: LayoutChangeEvent) => {
+    setEditorHeight(Math.round(event.nativeEvent.layout.height));
+  }, []);
+  const { limit, collapseHeading } = activityLayout(isCompact, height, editorHeight);
+  const importSessionButton = (
+    <ImportSessionButton compact={isCompact || collapseHeading} onPress={onImportSession} />
+  );
+  const recent =
+    activity && !fullscreen && limit > 0 ? (
+      <WorkspaceActivity key={activity.serverId} {...activity} compact={isCompact} limit={limit} />
+    ) : null;
+  const heading = (
+    <View style={styles.composerTitleContainer}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={2}
+        style={[styles.composerTitle, isCompact && styles.compactTitle]}
+      >
+        {title}
+      </Text>
+      {!isCompact && !fullscreen ? importSessionButton : null}
+    </View>
+  );
   const setupFields = isCompact ? (
     <>
-      <View style={styles.compactSetupSpace} pointerEvents="none" />
+      {/* The native dock lifts the entire setup viewport. Keep its scroll origin in view. */}
+      {isNative ? <KeyboardReservation /> : null}
+      <ScrollView
+        style={styles.compactSetupSpace}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {heading}
+        {recent}
+      </ScrollView>
       {formStack}
     </>
   ) : (
     <>
-      <View style={styles.composerTitleContainer} pointerEvents="none">
-        <Text style={styles.composerTitle}>{title}</Text>
-      </View>
+      {collapseHeading ? null : heading}
       {formStack}
     </>
   );
@@ -1855,7 +1982,8 @@ function NewWorkspaceLayout({
         <MenuHeader
           borderless
           testID="new-workspace-header"
-          rightContent={isCompact ? importSessionButton : undefined}
+          title={collapseHeading ? title : undefined}
+          rightContent={isCompact || collapseHeading ? importSessionButton : undefined}
         />
       )}
       <View style={styles.content}>
@@ -1863,8 +1991,13 @@ function NewWorkspaceLayout({
         <ComposerDock centered={!isCompact} fullscreen={fullscreen}>
           {setupFields}
           <>
-            {children}
-            {isCompact || fullscreen ? null : importSessionButton}
+            <View
+              style={styles.editor}
+              onLayout={isCompact || fullscreen ? undefined : measureEditor}
+            >
+              {children}
+            </View>
+            {isCompact ? null : recent}
           </>
         </ComposerDock>
       </View>
@@ -1882,19 +2015,27 @@ const styles = StyleSheet.create((theme) => ({
     position: "relative",
     flex: 1,
   },
+  editor: { width: "100%", flexShrink: 1, flexGrow: 1 },
   compactSetupSpace: {
     flex: 1,
+    marginBottom: theme.spacing[3],
   },
   composerTitleContainer: {
-    marginBottom: theme.spacing[8],
-    paddingLeft: theme.spacing[6],
-    paddingRight: theme.spacing[4],
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
+    paddingTop: theme.spacing[4],
+    paddingBottom: theme.spacing[4],
   },
   composerTitle: {
-    fontSize: theme.fontSize["2xl"],
-    fontWeight: theme.fontWeight.normal,
+    flex: 1,
+    fontSize: theme.fontSize["3xl"],
+    letterSpacing: -0.25,
+    fontWeight: theme.fontWeight.semibold,
     color: theme.colors.foreground,
   },
+  compactTitle: { fontSize: theme.fontSize["4xl"] },
 }));
 
 /**

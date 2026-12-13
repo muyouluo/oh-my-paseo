@@ -5,6 +5,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { ScreenTitle } from "@/components/headers/screen-title";
+import { FONT_WEIGHT } from "@/styles/theme";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { HEADER_INNER_HEIGHT, HEADER_INNER_HEIGHT_MOBILE } from "@/constants/layout";
 import { AdaptiveWorkspaceChrome } from "@/screens/workspace/adaptive-workspace-chrome";
@@ -121,23 +122,23 @@ describe("ViewportProvider (web)", () => {
       );
     });
 
-    expect(screenTitleFontWeight()).toBe("300");
+    expect(screenTitleFontWeight()).toBe(FONT_WEIGHT.medium);
     const settledCommits = headerCommits;
 
     // Resizing width and height while staying on the wide side of 600px triggers zero rerenders.
     await page.viewport(900, 620);
     await expect.poll(() => Dimensions.get("window").width).toBe(900);
     expect(headerCommits).toBe(settledCommits);
-    expect(screenTitleFontWeight()).toBe("300");
+    expect(screenTitleFontWeight()).toBe(FONT_WEIGHT.medium);
 
-    // Crossing below 600px updates ScreenTitle weight to 400 in one commit.
+    // On a phone, the title gets a stronger weight in a single commit.
     await page.viewport(480, 620);
-    await expect.poll(() => screenTitleFontWeight()).toBe("400");
+    await expect.poll(() => screenTitleFontWeight()).toBe(FONT_WEIGHT.semibold);
     expect(headerCommits).toBe(settledCommits + 1);
 
     // Crossing back to 600px returns to wide weight immediately.
     await page.viewport(600, 720);
-    await expect.poll(() => screenTitleFontWeight()).toBe("300");
+    await expect.poll(() => screenTitleFontWeight()).toBe(FONT_WEIGHT.medium);
   });
 
   it("reacts to window resizes outside ViewportProvider (error-boundary fallback)", async () => {

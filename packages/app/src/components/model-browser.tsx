@@ -60,6 +60,7 @@ import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProviderIcon } from "@/components/provider-icons";
 import { isNative } from "@/constants/platform";
+import { POINTER_MODEL_ROW_HEIGHT } from "@/components/model-browser-panes-view";
 import { usesDesktopPopoverSpacing } from "@/constants/presentation";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
@@ -69,7 +70,7 @@ import {
   type KeyboardInputEvent,
 } from "@/keyboard";
 import {
-  buildProviderQualifiedDescription,
+  modelDetail,
   buildSelectedTriggerLabel,
   getAllProviderModelRows,
   getProviderModelRows,
@@ -110,7 +111,10 @@ const DESKTOP_PROVIDER_VIEW_BASE_HEIGHT = 80;
 const DESKTOP_MODEL_ROW_HEIGHT = 40;
 
 /** Fixed picker row heights so virtualized lists can mount directly at the selected row via `getItemLayout`. */
-export const MODEL_PICKER_ROW_HEIGHT = usesDesktopPopoverSpacing ? 36 : 44;
+export const MODEL_SHEET_ROW_HEIGHT = 44;
+export const MODEL_PICKER_ROW_HEIGHT = usesDesktopPopoverSpacing
+  ? POINTER_MODEL_ROW_HEIGHT
+  : MODEL_SHEET_ROW_HEIGHT;
 export const MODEL_PICKER_HEADING_HEIGHT = 32;
 
 const ThemedAlertTriangle = withUnistyles(AlertTriangle);
@@ -230,6 +234,7 @@ const ModelBrowserNavContext = createContext<ModelBrowserNavContextValue>({
   onActivateKey: () => {},
 });
 
+const selectedMapping = (theme: Theme) => ({ color: theme.colors.accentBright });
 const foregroundMutedMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
@@ -728,7 +733,6 @@ export function ModelBrowserRow({
   selectionIndicator = false,
   tone = "default",
   labelMuted = false,
-  spacing = "model",
   onPress,
   onFocus,
   activeItemRef,
@@ -745,28 +749,27 @@ export function ModelBrowserRow({
   tone?: ModelBrowserRowTone;
   /** For rows that offer an action rather than name a thing you can pick. */
   labelMuted?: boolean;
-  spacing?: "model" | "provider";
   onPress: () => void;
   onFocus?: () => void;
   activeItemRef?: RefObject<View | null>;
   onActiveLayout?: () => void;
   testID?: string;
 }) {
+  const isCompact = useIsCompactFormFactor();
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.browserRow,
-      spacing === "model" && styles.browserModelRow,
+      isCompact && styles.sheetRow,
       (Boolean(hovered) || active) &&
         (tone === "elevated" ? styles.browserRowHoveredElevated : styles.browserRowHovered),
       pressed && (tone === "default" ? styles.browserRowPressed : styles.browserRowPressedElevated),
     ],
-    [active, spacing, tone],
+    [active, isCompact, tone],
   );
   const contentStyle = useMemo(
     () => [styles.browserRowText, description && styles.browserRowTextInline],
     [description],
   );
-  const isCompact = useIsCompactFormFactor();
   const hasTrailing = selected || trailingSlot;
 
   return (
@@ -895,7 +898,7 @@ export function ModelRow({
     [row.provider, serverId],
   );
 
-  const description = showProviderLabel ? buildProviderQualifiedDescription(row) : row.description;
+  const description = showProviderLabel ? row.providerLabel : modelDetail(row);
   const primary = profiledRows[profiledRows.length - 1];
 
   const handleCreateProfile = useCallback(() => {
@@ -992,19 +995,20 @@ export function ModelRow({
     t,
   ]);
 
+  const isCompact = useIsCompactFormFactor();
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.browserRow,
+      isCompact && styles.sheetRow,
       (Boolean(hovered) || isActive) && styles.browserRowHovered,
       pressed && styles.browserRowPressed,
     ],
-    [isActive],
+    [isActive, isCompact],
   );
 
-  const isCompact = useIsCompactFormFactor();
   return (
     <View
-      style={[styles.modelRowHoverBoundary, styles.browserModelRow]}
+      style={styles.modelRowHoverBoundary}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
@@ -1025,9 +1029,13 @@ export function ModelRow({
             isCompact ? styles.browserRowContentCompact : styles.browserRowContentWide,
           ]}
         >
-          <View style={styles.browserRowLeading}>{leadingSlot}</View>
+          {showProviderLabel ? <View style={styles.browserRowLeading}>{leadingSlot}</View> : null}
           <View style={[styles.browserRowText, description && styles.browserRowTextInline]}>
-            <Text numberOfLines={1} style={styles.browserRowLabel}>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="middle"
+              style={[styles.browserRowLabel, isSelected && styles.chosenLabel]}
+            >
               {row.modelLabel}
             </Text>
             {tag ? (
@@ -1044,11 +1052,11 @@ export function ModelRow({
             ) : null}
           </View>
           <View style={styles.browserRowTrailing}>
-            <View style={styles.browserRowSelection}>
-              {isSelected ? (
-                <ThemedCheck size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
-              ) : null}
-            </View>
+            {isSelected ? (
+              <View style={styles.browserRowSelection}>
+                <ThemedCheck size={ICON_SIZE.sm} uniProps={selectedMapping} />
+              </View>
+            ) : null}
             {profileAction ? <View style={styles.rowIconButton} /> : null}
           </View>
         </View>
@@ -1386,7 +1394,6 @@ function GroupProviderButton({
       leadingSlot={leadingSlot}
       trailingSlot={trailingSlot}
       tone="drillDown"
-      spacing="provider"
       active={activeKey === rowKey}
       activeItemRef={activeItemRef}
       onActiveLayout={onActiveLayout}
@@ -2093,6 +2100,8 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     height: MODEL_PICKER_ROW_HEIGHT,
+    borderRadius: theme.borderRadius.md,
+    marginHorizontal: theme.spacing[1],
   },
   modelRowHoverBoundary: {
     position: "relative",
@@ -2109,7 +2118,7 @@ const styles = StyleSheet.create((theme) => ({
   modelRowProfileActionSlotWide: {
     right: theme.spacing[3],
   },
-  browserModelRow: {},
+  sheetRow: { height: MODEL_SHEET_ROW_HEIGHT },
   browserRowHovered: {
     backgroundColor: theme.colors.surfaceSelected,
   },
@@ -2129,10 +2138,10 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
   },
   browserRowContentCompact: {
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: theme.spacing[3],
   },
   browserRowContentWide: {
-    paddingHorizontal: theme.spacing[3],
+    paddingHorizontal: theme.spacing[2],
   },
   browserRowLeading: {
     width: 16,
@@ -2141,6 +2150,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   browserRowText: {
     flex: 1,
+    minWidth: 0,
     flexShrink: 1,
   },
   browserRowTextInline: {
@@ -2149,14 +2159,21 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
   },
   browserRowLabel: {
-    fontSize: theme.fontSize.base,
+    fontSize: usesDesktopPopoverSpacing
+      ? (theme.fontSize.sm + theme.fontSize.base) / 2
+      : theme.fontSize.base,
     color: theme.colors.foreground,
+    maxWidth: "100%",
     flexShrink: 0,
   },
+  chosenLabel: { fontWeight: theme.fontWeight.semibold },
   browserRowLabelMuted: {
-    fontSize: theme.fontSize.base,
+    fontSize: usesDesktopPopoverSpacing
+      ? (theme.fontSize.sm + theme.fontSize.base) / 2
+      : theme.fontSize.base,
     color: theme.colors.foregroundMuted,
-    flexShrink: 0,
+    maxWidth: "100%",
+    flexShrink: 1,
   },
   browserRowTag: {
     alignSelf: "center",
@@ -2170,6 +2187,7 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
   },
   browserRowDescription: {
+    minWidth: 0,
     fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
     flexShrink: 1,

@@ -68,7 +68,7 @@ test.describe("Sidebar Archived group", () => {
     for (const repo of repos.splice(0)) await repo.cleanup();
   });
 
-  test("lists what was archived, keeps the open one in sight, and unarchives", async ({ page }) => {
+  test("lists archived workspaces, folds the selected row and unarchives", async ({ page }) => {
     const repo = await seedCleanRepo("Still working");
     const billing = await repo.addWorkspace("Billing cleanup", { agentTitle: "Audit invoices" });
     const receipts = await repo.addWorkspace("Receipt export");
@@ -108,11 +108,12 @@ test.describe("Sidebar Archived group", () => {
       await expectArchivedGroup(page, "open", ["Receipt export", "Billing cleanup"]);
     });
 
-    await test.step("closed, it keeps only the archived workspace on screen", async () => {
+    await test.step("folding the group hides every row without navigating away", async () => {
       await archivedRow(page, billing).click();
       await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), billing));
       await toggleArchivedGroup(page);
-      await expectArchivedGroup(page, "closed", ["Billing cleanup"]);
+      await expectArchivedGroup(page, "closed", []);
+      await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), billing));
 
       await liveRow(page, repo.workspaceId).click();
       await expectArchivedGroup(page, "closed", []);

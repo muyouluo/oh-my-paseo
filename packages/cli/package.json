@@ -1,14 +1,15 @@
 {
   "name": "@getpaseo/cli",
   "version": "0.21.1",
-  "description": "Paseo CLI - control your AI coding agents from the command line",
+  "description": "Oh My Paseo CLI - control your AI coding agents from the command line",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/getpaseo/paseo.git",
+    "url": "git+https://github.com/muyouluo/oh-my-paseo.git",
     "directory": "packages/cli"
   },
   "bin": {
+    "ompaseo": "bin/paseo",
     "paseo": "bin/paseo"
   },
   "files": [

@@ -2,9 +2,29 @@ import { resolveKeyboardFocusScope } from "../../focus-scope";
 import { setCommandCenterFocusRestoreElement } from "@/utils/command-center-focus-restore";
 import { keyBelongsToDomPopover } from "../dom-popover";
 import type { KeyboardSourceHandlers } from "./contract";
+
+// The global voice shortcut captures Space before it reaches a focused disclosure
+// button. Leave the native button activation intact, including keyup handling.
+function isSidebarDisclosurePress(event: KeyboardEvent): boolean {
+  return (
+    event.key === " " &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    event.target instanceof HTMLButtonElement &&
+    event.target.matches('button[aria-expanded][data-testid^="sidebar-"]')
+  );
+}
+
 export function attachDomKeyboardSource(handlers: KeyboardSourceHandlers): () => void {
   const down = (event: KeyboardEvent) => {
-    if (document.visibilityState !== "visible" || keyBelongsToDomPopover(event)) return;
+    if (
+      document.visibilityState !== "visible" ||
+      keyBelongsToDomPopover(event) ||
+      isSidebarDisclosurePress(event)
+    )
+      return;
     handlers.keyDown({
       event: {
         key: event.key,

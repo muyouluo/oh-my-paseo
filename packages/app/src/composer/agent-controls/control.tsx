@@ -107,7 +107,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[1],
     ...toolbarContentSlot(),
-    borderRadius: theme.borderRadius.full,
+    borderRadius: theme.borderRadius.lg,
     backgroundColor: "transparent",
   },
   toolbarIconOnly: {
@@ -119,9 +119,9 @@ const styles = StyleSheet.create((theme) => ({
   toolbarValue: {
     minWidth: 0,
     flexShrink: 1,
-    color: theme.colors.foregroundMuted,
+    color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.normal,
+    fontWeight: theme.fontWeight.medium,
   },
   sheetRow: {
     minHeight: 44,
@@ -163,7 +163,7 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface2,
   },
   pressed: {
-    backgroundColor: theme.colors.surface2,
+    backgroundColor: theme.colors.surface3,
   },
   disabled: {
     opacity: 0.5,

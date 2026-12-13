@@ -38,12 +38,34 @@ class WindowLayoutView(
   private var previousPayload: WindowGeometryPayload? = null
   private var windowInfoScope: CoroutineScope? = null
 
+  // Insets, the React layout pass and the folding tracker can all run before
+  // the first frame. Read bounds once on the animation frame after those
+  // callbacks, so React sees a coherent set of dimensions and insets.
+  private var queued = false
+  private var confirmOnFocus = false
+  private var pendingInsets: WindowInsetsCompat? = null
+  private val publishFrame = Runnable {
+    queued = false
+    val insets = pendingInsets
+    pendingInsets = null
+    val confirm = confirmOnFocus && hasWindowFocus()
+    if (confirm) confirmOnFocus = false
+    publish(insets, force = confirm)
+  }
+
+  private fun requestPublish() {
+    if (!isAttachedToWindow || queued) return
+    queued = true
+    postOnAnimation(publishFrame)
+  }
+
   init {
     isClickable = false
     isFocusable = false
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-      publish(insets)
+      pendingInsets = insets
+      requestPublish()
       insets
     }
   }
@@ -51,12 +73,16 @@ class WindowLayoutView(
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     previousPayload = null
+    confirmOnFocus = !hasWindowFocus()
     startWindowInfoCollection()
     ViewCompat.requestApplyInsets(this)
-    publish()
+    requestPublish()
   }
 
   override fun onDetachedFromWindow() {
+    removeCallbacks(publishFrame)
+    queued = false
+    pendingInsets = null
     stopWindowInfoCollection()
     previousPayload = null
     super.onDetachedFromWindow()
@@ -64,7 +90,14 @@ class WindowLayoutView(
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     super.onLayout(changed, left, top, right, bottom)
-    publish()
+    requestPublish()
+  }
+
+  override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+    super.onWindowFocusChanged(hasWindowFocus)
+    // Startup events can race the first React commit. At initial focus
+    // confirm the settled size, even if an earlier frame sent it already.
+    if (hasWindowFocus) requestPublish()
   }
 
   override fun onConfigurationChanged(newConfig: Configuration?) {
@@ -90,7 +123,7 @@ class WindowLayoutView(
               val rect = feature.bounds
               RectPx(rect.left, rect.top, rect.right, rect.bottom)
             }
-          publish()
+          requestPublish()
         }
     }
   }
@@ -110,7 +143,9 @@ class WindowLayoutView(
     return null
   }
 
-  private fun readWindowBoundsAndInsetsPx(dispatchedInsets: WindowInsetsCompat?): Pair<RectPx, InsetsPx>? {
+  private fun readWindowBoundsAndInsetsPx(
+    dispatchedInsets: WindowInsetsCompat?,
+  ): Pair<RectPx, WindowInsetsCompat>? {
     val activity = resolveActivity()
     val windowBoundsPx = if (activity != null) {
       val metricsBounds = WindowMetricsCalculator.getOrCreate()
@@ -139,20 +174,24 @@ class WindowLayoutView(
         ?: dispatchedInsets
         ?: return null
 
-    return Pair(windowBoundsPx, extractSafeAreaInsetsPx(rootInsets))
+    return Pair(windowBoundsPx, rootInsets)
   }
 
-  private fun publish(dispatchedInsets: WindowInsetsCompat? = null) {
-    if (!isAttachedToWindow) return
-    val (windowBoundsPx, insetsPx) = readWindowBoundsAndInsetsPx(dispatchedInsets) ?: return
+  private fun publish(dispatchedInsets: WindowInsetsCompat?, force: Boolean) {
+    if (!isAttachedToWindow || width <= 0 || height <= 0) return
+    val (windowBoundsPx, rootInsets) = readWindowBoundsAndInsetsPx(dispatchedInsets) ?: return
+    val navigation = rootInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
     val payload = buildWindowGeometryPayload(
       windowBoundsPx = windowBoundsPx,
-      insetsPx = insetsPx,
+      insetsPx = extractSafeAreaInsetsPx(rootInsets),
+      contentWidthPx = width,
+      navigationLeftPx = navigation.left,
+      navigationRightPx = navigation.right,
       separatingFoldBoundsPx = separatingFoldBoundsPx,
       density = resources.displayMetrics.density,
       fontScale = resources.configuration.fontScale,
     ) ?: return
-    if (payload == previousPayload) return
+    if (!force && payload == previousPayload) return
     previousPayload = payload
     onGeometryChange(payload.toEventMap())
   }

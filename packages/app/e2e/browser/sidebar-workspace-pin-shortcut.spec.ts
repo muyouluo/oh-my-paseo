@@ -33,7 +33,7 @@ async function openWorkspace(page: Page, workspaceId: string) {
 
 // The project key is host-scoped and not exposed by the seed helper, so the header is addressed by
 // its display name, scoped to project rows so a workspace row can never match. Pressing the header
-// folds the section down to the open workspace's row.
+// folds the section down to its header.
 async function collapseProjectSection(page: Page, project: SeededWorkspace): Promise<void> {
   const header = page
     .locator('[data-testid^="sidebar-project-row-"]')
@@ -42,8 +42,7 @@ async function collapseProjectSection(page: Page, project: SeededWorkspace): Pro
 
   await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "false", { timeout: 10_000 });
-  // The open workspace's row stays under the folded header; nothing else does.
-  await expect(workspaceRow(page, project.workspaceId)).toHaveCount(1);
+  await expect(workspaceRow(page, project.workspaceId)).toHaveCount(0);
 }
 
 async function switchToStatusGrouping(page: Page): Promise<void> {
@@ -66,7 +65,7 @@ async function collapseStatusGroupContaining(page: Page, workspaceId: string): P
   const header = page.getByTestId(`sidebar-status-group-${bucket}`);
   await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "false", { timeout: 10_000 });
-  await expect(workspaceRow(page, workspaceId)).toHaveCount(1);
+  await expect(workspaceRow(page, workspaceId)).toHaveCount(0);
 }
 
 function readSessionMessage(
@@ -179,6 +178,7 @@ test.describe("Pin workspace shortcut", () => {
         const header = page.getByTestId("sidebar-pinned-section-header");
         await header.click();
         await expect(header).toHaveAttribute("aria-expanded", "false", { timeout: 10_000 });
+        await expect(workspaceRow(page, workspace.workspaceId)).toHaveCount(0);
 
         await page.keyboard.press(PIN_SHORTCUT);
         await expect(pinnedSection(page)).toHaveCount(0, { timeout: 10_000 });

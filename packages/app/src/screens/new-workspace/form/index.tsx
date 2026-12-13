@@ -8,6 +8,10 @@ import {
   type RefObject,
 } from "react";
 import { View } from "react-native";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { DensityIcon } from "@/components/ui/density-icon";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import type { CheckoutWorktree, TerminalProfile } from "@getpaseo/protocol/messages";
@@ -28,7 +32,6 @@ import type { ExistingWorktree } from "../existing-worktrees";
 import { worktreeHoldingBranch } from "../setup-model";
 import {
   FIELD_BADGE_HEIGHT,
-  FIELD_HEIGHT,
   FieldTrigger,
   type FieldTriggerInteractionState,
   type FieldTriggerVariant,
@@ -381,9 +384,87 @@ function useRefPicker(base: NewWorkspaceFormProps["base"], isPending: boolean) {
   };
 }
 
+function useDestinationPresentation({ isCompact, isolation, launch, base }: NewWorkspaceFormProps) {
+  // Keep the chosen project and host visible while writing. A separate checkout or
+  // terminal changes what Send does, so those choices must never hide behind a disclosure.
+  const [expanded, setExpanded] = useState(false);
+  const toggleDetails = useCallback(() => setExpanded((value) => !value), []);
+  const required =
+    isolation.choice !== "local" ||
+    launch.target.kind === "terminal" ||
+    Boolean(base.showRefPicker && base.selectedSourceDirectory);
+  const showDetails = required || expanded || isolation.openState || base.openState;
+  const detailsState = useMemo(() => ({ expanded: showDetails }), [showDetails]);
+  const variant: FieldTriggerVariant = isCompact ? "field" : "badge";
+  const destination = isCompact && !showDetails ? "inline" : variant;
+  return { required, showDetails, detailsState, toggleDetails, variant, destination } as const;
+}
+
+interface PhoneFormProps {
+  optionsLabel: string;
+  presentation: ReturnType<typeof useDestinationPresentation>;
+  isPending: boolean;
+  projectField: ReactNode;
+  hostField: ReactNode;
+  isolationField: ReactNode;
+  launchField: ReactNode;
+  baseField: ReactNode;
+  pluginItems: ReactNode;
+  pickers: ReactNode;
+}
+
+function renderPhoneForm({
+  optionsLabel,
+  presentation,
+  isPending,
+  projectField,
+  hostField,
+  isolationField,
+  launchField,
+  baseField,
+  pluginItems,
+  pickers,
+}: PhoneFormProps) {
+  const { required, showDetails, detailsState, toggleDetails } = presentation;
+  return (
+    <View testID="new-workspace-ref-picker-row" style={styles.compactStack}>
+      <View style={styles.compactRow}>
+        <View style={styles.compactField}>{projectField}</View>
+        <View style={styles.compactField}>{hostField}</View>
+        {!required ? (
+          <ToolbarButton
+            label={optionsLabel}
+            testID="new-workspace-options"
+            size="large"
+            accessibilityState={detailsState}
+            onPress={toggleDetails}
+            disabled={isPending}
+            round
+          >
+            <DensityIcon
+              icon={showDetails ? ChevronUp : SlidersHorizontal}
+              size="md"
+              color="foregroundMuted"
+            />
+          </ToolbarButton>
+        ) : null}
+      </View>
+      {showDetails ? (
+        <View style={styles.compactRow}>
+          {isolationField ? <View style={styles.compactField}>{isolationField}</View> : null}
+          <View style={styles.compactField}>{launchField}</View>
+        </View>
+      ) : null}
+      {showDetails ? baseField : null}
+      {pluginItems}
+      {pickers}
+    </View>
+  );
+}
+
 /**
- * The New workspace setup fields, one trigger per field, each opening its picker. Compact: a stack
- * of full-width fields with the label inside. Desktop: one meta row of badges. Either way, a field
+ * The New workspace setup fields, one trigger per field, each opening its picker. Compact shows
+ * a destination row and discloses launch options. Desktop uses one row. Either way, a field
  * that does not apply to the selected project is left out. Host always shows, even with one host, so
  * its Add host action keeps multi-host discoverable.
  */
@@ -400,7 +481,8 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     base,
     launch,
   } = props;
-  const variant: FieldTriggerVariant = isCompact ? "field" : "badge";
+  const presentation = useDestinationPresentation(props);
+  const { variant, destination } = presentation;
   const projectPicker = useProjectPicker(project, isPending);
   const isolationPicker = useIsolationPicker({
     isolation,
@@ -418,7 +500,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     : null;
   const projectIcon = useMemo(
     () =>
-      selectedProject ? (
+      selectedProject && selectedProjectIconUri ? (
         <ProjectIcon
           projectViewKey={selectedProject.viewKey}
           projectName={selectedProject.projectName}
@@ -440,9 +522,9 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
   const projectField = (
     <FieldTrigger
       ref={project.anchorRef}
-      variant={variant}
+      variant={destination}
       label={t("newWorkspace.fields.project")}
-      accessibilityLabel="Workspace project"
+      accessibilityLabel={t("workbench.workspaceProject")}
       tooltip={t("newWorkspace.tooltips.project")}
       shortcutAction="paseo/workspace.new"
       icon={projectIcon}
@@ -472,7 +554,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     >
       <FieldTrigger
         ref={host.anchorRef}
-        variant={variant}
+        variant={destination}
         label={t("newWorkspace.fields.host")}
         tooltip={t("newWorkspace.tooltips.host")}
         icon={hostIcon}
@@ -547,7 +629,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         value={project.selectedOptionId}
         onSelect={project.onSelect}
         searchable
-        searchPlaceholder="Search projects"
+        searchPlaceholder={t("workbench.projectSearch")}
         title={t("newWorkspace.fields.project")}
         open={project.openState}
         onOpenChange={project.onOpenChange}
@@ -555,7 +637,11 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         desktopMinWidth={360}
         anchorRef={project.anchorRef}
         restoreFocusRef={restoreFocusRef}
-        emptyText="No projects available."
+        emptyText={
+          project.options.length
+            ? t("shell.commandCenter.noMatches")
+            : t("sidebar.project.empty.title")
+        }
         renderOption={projectPicker.renderOption}
         footer={projectPicker.footer}
       />
@@ -611,23 +697,19 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     </>
   );
 
-  if (isCompact) {
-    return (
-      <View testID="new-workspace-ref-picker-row" style={styles.compactStack}>
-        {projectField}
-        {hostField}
-        {isolationField}
-        {baseField}
-        {pluginItems}
-        {launchField}
-        {/* Isolation and Base come and go with the project; their rows stay reserved so the
-            stack keeps one height and nothing above the composer jumps. */}
-        {isolationField ? null : <View style={styles.reservedField} pointerEvents="none" />}
-        {baseField ? null : <View style={styles.reservedField} pointerEvents="none" />}
-        {pickers}
-      </View>
-    );
-  }
+  if (isCompact)
+    return renderPhoneForm({
+      presentation,
+      optionsLabel: t("workbench.launchOptions"),
+      isPending,
+      projectField,
+      hostField,
+      isolationField,
+      launchField,
+      baseField,
+      pluginItems,
+      pickers,
+    });
 
   return (
     <View testID="new-workspace-ref-picker-row" style={styles.desktopRow} pointerEvents="box-none">
@@ -645,25 +727,26 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
 
 const styles = StyleSheet.create((theme) => ({
   compactStack: {
-    marginBottom: theme.spacing[4],
+    marginBottom: theme.spacing[1],
     paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[2],
+    gap: theme.spacing[1],
   },
-  reservedField: {
-    height: FIELD_HEIGHT,
+  compactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+  },
+  compactField: {
+    minWidth: 0,
+    flex: 1,
   },
   desktopRow: {
     flexDirection: "row",
     alignItems: "center",
     minHeight: FIELD_BADGE_HEIGHT,
-    // Matches the gap between the composer and the Import session pill below it.
-    marginBottom: theme.spacing[4],
-    // The badge adds its own left padding; offset it so the project icon's left
-    // edge lands exactly on the "New workspace" title's left edge. The trailing
-    // inset mirrors it so the launch chip stops on the composer's inner content
-    // rather than running out to the composer's border.
-    paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[2],
+    marginBottom: theme.spacing[2],
+    paddingHorizontal: theme.spacing[3],
+    gap: theme.spacing[1],
   },
   desktopControl: {
     minWidth: 0,

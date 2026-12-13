@@ -4,6 +4,11 @@ import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import type { HighlightToken } from "@getpaseo/highlight";
 import { BlockCopyButton } from "@/components/markdown/block-copy-button";
+import { StyleSheet } from "react-native-unistyles";
+import TextWrap from "lucide-react-native/icons/text-wrap";
+import { DensityIcon } from "@/components/ui/density-icon";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { syntaxTokenStyleFor } from "@/styles/syntax-token-styles";
@@ -20,6 +25,7 @@ interface HighlightedCodeBlockProps {
   language: string | null | undefined;
   inheritedStyles: TextStyle;
   textStyle: TextStyle;
+  toolbar?: boolean;
 }
 
 // Fence info strings ("```ts", "```typescript", "```ts {1,3}") map to the
@@ -55,7 +61,39 @@ export function fenceLanguageToExtension(info: string | null | undefined): strin
   const first = info.trim().split(/\s+/)[0]?.toLowerCase();
   if (!first) return null;
   const normalized = first.replace(/^\./, "");
-  return LANGUAGE_ALIASES[normalized] ?? normalized;
+  return Object.hasOwn(LANGUAGE_ALIASES, normalized) ? LANGUAGE_ALIASES[normalized] : normalized;
+}
+
+const languageNames: Record<string, string> = {
+  ts: "TypeScript",
+  js: "JavaScript",
+  tsx: "TSX",
+  jsx: "JSX",
+  py: "Python",
+  cs: "C#",
+  cpp: "C++",
+  rs: "Rust",
+  sh: "Shell",
+  bash: "Bash",
+  ps1: "PowerShell",
+  go: "Go",
+  css: "CSS",
+  json: "JSON",
+  yaml: "YAML",
+  html: "HTML",
+  sql: "SQL",
+  md: "Markdown",
+  rb: "Ruby",
+  kt: "Kotlin",
+  swift: "Swift",
+  java: "Java",
+  c: "C",
+};
+
+export function fenceLanguageName(info: string | null | undefined): string {
+  const extension = fenceLanguageToExtension(info);
+  if (extension && Object.hasOwn(languageNames, extension)) return languageNames[extension];
+  return info?.trim().split(/\s+/)[0] || "Text";
 }
 
 function stripTerminalFenceNewline(code: string): string {
@@ -67,6 +105,7 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
   language,
   inheritedStyles,
   textStyle,
+  toolbar = false,
 }: HighlightedCodeBlockProps) {
   // Box styles (bg / padding / border / radius / margin) go on the wrapper View
   // so the absolute copy button positions relative to the visible code area,
@@ -92,6 +131,8 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
   const controlsVisible = isHovered || revealsWithoutHover;
+  const [wrap, setWrap] = useState(true);
+  const toggleWrap = useCallback(() => setWrap((current) => !current), []);
   // Copy the code without its trailing blank lines. A fence body ends in a newline,
   // and ends in more than one when the author left a blank line before the closing
   // fence; pasting any of them into a terminal runs the last line.
@@ -101,6 +142,22 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
     return Clipboard.setStringAsync(content);
   }, [code]);
 
+  if (toolbar) {
+    return (
+      <View style={[containerStyle, styles.frame]} testID="chat-code-block">
+        <FenceHeader language={language} wrap={wrap} toggleWrap={toggleWrap} copy={copyCode} />
+        <View
+          style={[styles.body, !wrap && WEB_SCROLL]}
+          dataSet={copyDataSet}
+          testID="chat-code-body"
+        >
+          <Text style={[innerTextStyle, !wrap && WEB_UNWRAPPED]} dataSet={markdownCopyDataSet.code}>
+            {keyedLines ? renderCodeSegments(keyedLines) : renderedCode}
+          </Text>
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       style={containerStyle}
@@ -125,6 +182,72 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
     </View>
   );
 });
+
+interface FenceHeaderProps {
+  language: HighlightedCodeBlockProps["language"];
+  wrap: boolean;
+  toggleWrap: () => void;
+  copy: () => Promise<boolean>;
+}
+
+const FenceHeader = React.memo(function FenceHeader({
+  language,
+  wrap,
+  toggleWrap,
+  copy,
+}: FenceHeaderProps) {
+  const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
+  const wrapLabel = wrap
+    ? t("workspace.git.diff.scrollLongLines")
+    : t("workspace.git.diff.wrapLongLines");
+  return (
+    <View style={styles.toolbar} dataSet={markdownCopyDataSet.ignore}>
+      <Text style={styles.language} numberOfLines={1} selectable={false}>
+        {fenceLanguageName(language)}
+      </Text>
+      <ToolbarButton
+        label={wrapLabel}
+        compact={compact}
+        onPress={toggleWrap}
+        testID="chat-code-wrap"
+      >
+        <DensityIcon icon={TextWrap} size="sm" color={wrap ? "foreground" : "foregroundMuted"} />
+      </ToolbarButton>
+      <BlockCopyButton onCopy={copy} visible inline label={t("message.actions.copyCode")} />
+    </View>
+  );
+});
+
+const styles = StyleSheet.create((theme) => ({
+  frame: {
+    overflow: "hidden",
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    minWidth: 0,
+  },
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    paddingLeft: theme.spacing[3],
+    paddingRight: theme.spacing[1.5],
+    paddingVertical: theme.spacing[0.5],
+    borderBottomColor: theme.colors.border,
+    borderBottomWidth: 1,
+    backgroundColor: theme.colors.surface1,
+  },
+  language: {
+    flex: 1,
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.medium,
+  },
+  body: { padding: theme.spacing[3], minWidth: 0 },
+}));
+
+const WEB_SCROLL = { overflowX: "auto" } as ViewStyle;
+const WEB_UNWRAPPED = { whiteSpace: "pre", minWidth: "max-content" } as unknown as TextStyle;
 
 function renderCodeSegments(keyedLines: KeyedLine[]): React.ReactNode[] {
   const segments: React.ReactNode[] = [];
@@ -171,7 +294,8 @@ function splitFenceStyle(inheritedStyles: TextStyle, textStyle: TextStyle): Spli
   const textOnly: TextStyle = { ...WEB_SELECTABLE };
   if (fontFamily !== undefined) textOnly.fontFamily = fontFamily;
   if (fontSize !== undefined) textOnly.fontSize = fontSize;
-  if (fontSize !== undefined) textOnly.lineHeight = Math.round(fontSize * 1.45);
+  const effectiveFontSize = fontSize ?? inheritedStyles.fontSize;
+  if (effectiveFontSize !== undefined) textOnly.lineHeight = Math.round(effectiveFontSize * 1.55);
   if (color !== undefined) textOnly.color = color;
   return {
     containerStyle: [box as ViewStyle, CONTAINER_BASE],

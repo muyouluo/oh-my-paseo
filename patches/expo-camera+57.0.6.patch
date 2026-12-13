@@ -1,0 +1,11 @@
+diff --git a/node_modules/expo-camera/android/src/main/java/expo/modules/camera/CameraViewModule.kt b/node_modules/expo-camera/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+--- a/node_modules/expo-camera/android/src/main/java/expo/modules/camera/CameraViewModule.kt
++++ b/node_modules/expo-camera/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+@@ -114,5 +114,6 @@
+     AsyncFunction("scanFromURLAsync") { url: String, barcodeTypes: List<BarcodeType>, promise: Promise ->
+-      if (!CameraUtils.isMLKitAvailable(appContext.reactContext)) {
++      // The bundled image analyzer uses the same offline scanner as CameraView.
++      if (!CameraUtils.isMLKitBarcodeScannerAvailable()) {
+         promise.reject(CameraExceptions.MLKitUnavailableException())
+         return@AsyncFunction
+       }

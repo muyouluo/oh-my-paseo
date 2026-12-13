@@ -4,6 +4,8 @@ import { runWorkspaceActionFromCommandCenter } from "../support/helpers/command-
 import { clickNewChat, gotoWorkspace } from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import { waitForWorkspaceTabsVisible } from "../support/helpers/workspace-tabs";
+import { expectComposerDraft, fillComposerDraft } from "../support/helpers/composer";
+import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
 function visible(page: Page, testId: string): Locator {
   return page.getByTestId(testId).filter({ visible: true });
@@ -60,6 +62,56 @@ async function dragDivider(divider: Locator, deltaX: number): Promise<void> {
   await page.mouse.move(x + deltaX, y, { steps: 8 });
   await page.mouse.up();
 }
+
+test("a single chat keeps its title, menu and draft through resizing and focus mode", async ({
+  page,
+}) => {
+  const title =
+    "Check a long title while moving between the editor, file panel and this conversation";
+  const agent = await seedMockAgentWorkspace({ repoPrefix: "workbench-header-", title });
+  try {
+    await page.setViewportSize({ width: 1440, height: 820 });
+    await openAgentRoute(page, agent);
+    const draft = "Leave this on the current device.";
+    const tab = visible(page, "workspace-inline-tab");
+    const menu = visible(page, "workspace-header-menu-trigger");
+    await expect(tab).toContainText(title);
+    await fillComposerDraft(page, draft);
+    await visible(page, "workspace-new-tab-button").click();
+    await expect(visible(page, "workspace-new-tab-menu-agent")).toContainText("New agent");
+    await expect(visible(page, "workspace-new-tab-menu-terminal")).toContainText("New terminal");
+    // The embedded browser is only available in the desktop app.
+    await expect(visible(page, "workspace-new-tab-menu-browser")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(visible(page, "workspace-new-tab-menu")).toHaveCount(0);
+    for (const width of [930, 1050, 1440]) {
+      await page.setViewportSize({ width, height: 820 });
+      await expect(tab).toBeVisible();
+      await expect(visible(page, "workspace-header-title")).toHaveCount(1);
+      const selected = tab.getByTestId(`workspace-tab-agent_${agent.agentId}`);
+      await expect(selected).toHaveAttribute("aria-selected", "true");
+      await expect(selected).toHaveAccessibleName(title);
+      await expect(menu).toBeVisible();
+      await expect(tab.getByTestId("workspace-new-tab-button")).toBeVisible();
+      await menu.click();
+      await expect(visible(page, "workspace-header-copy-path")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(visible(page, "workspace-header-menu")).toHaveCount(0);
+      await expectComposerDraft(page, draft);
+    }
+    await visible(page, "workspace-explorer-toggle").click();
+    await expect(visible(page, "workspace-explorer-sidebar")).toBeVisible();
+    await visible(page, "workspace-enter-focus-mode").click();
+    await expect(visible(page, "workspace-explorer-sidebar")).toHaveCount(0);
+    await expectComposerDraft(page, draft);
+    await visible(page, "workspace-exit-focus-mode").click();
+    await expect(visible(page, "workspace-explorer-sidebar")).toBeVisible();
+    await expect(tab).toContainText(title);
+    await expectComposerDraft(page, draft);
+  } finally {
+    await agent.cleanup();
+  }
+});
 
 test.describe("Workspace header with split panes", () => {
   test("side-by-side panes share a header through resizing and closing", async ({ page }) => {

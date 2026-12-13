@@ -101,11 +101,11 @@ function QuestionOptionRow({
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.optionItem,
       (Boolean(hovered) || isSelected) && {
-        backgroundColor: theme.colors.surface2,
+        backgroundColor: isSelected ? theme.colors.surfaceSidebarSelected : theme.colors.surface2,
       },
       pressed && styles.optionItemPressed,
     ],
-    [isSelected, theme.colors.surface2],
+    [isSelected, theme.colors.surfaceSidebarSelected, theme.colors.surface2],
   );
 
   const accessibilityState = useMemo(() => ({ checked: isSelected }), [isSelected]);
@@ -201,8 +201,8 @@ function QuestionNavButton({
       return [
         styles.questionNavButton,
         {
-          backgroundColor:
-            isActive || Boolean(hovered) ? theme.colors.surface2 : theme.colors.surface1,
+          backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface1,
+          ...(isActive && { backgroundColor: theme.colors.surfaceSidebarSelected }),
           borderColor: isActive ? theme.colors.borderFocus : theme.colors.borderAccent,
         },
         pressed && styles.optionItemPressed,
@@ -212,6 +212,7 @@ function QuestionNavButton({
       isActive,
       theme.colors.borderAccent,
       theme.colors.borderFocus,
+      theme.colors.surfaceSidebarSelected,
       theme.colors.surface1,
       theme.colors.surface2,
     ],
@@ -640,7 +641,7 @@ export function QuestionFormCard({
 const styles = StyleSheet.create((theme) => ({
   container: {
     padding: theme.spacing[3],
-    borderRadius: theme.spacing[2],
+    borderRadius: theme.borderRadius.xl,
     borderWidth: 1,
     gap: theme.spacing[3],
   },
@@ -672,7 +673,7 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[1],
-    minHeight: 28,
+    minHeight: 36,
     paddingHorizontal: theme.spacing[2],
     paddingVertical: theme.spacing[1],
     borderRadius: theme.borderRadius.md,
@@ -683,6 +684,7 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.normal,
   },
   optionItem: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: theme.spacing[3],
@@ -734,6 +736,8 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
   },
   actionButton: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
     borderRadius: theme.borderRadius.md,

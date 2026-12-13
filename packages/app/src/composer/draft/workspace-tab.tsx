@@ -3,14 +3,10 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import { Keyboard, StyleSheet as RNStyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native-unistyles";
-import { CHAT_COLUMN_RAIL_DATASET } from "@/chat-rail";
 import { useContainerWidthBelow } from "@/hooks/use-container-width";
 import invariant from "tiny-invariant";
 import { Composer } from "@/composer";
-import { type ComposerEditingSession, useComposerFullscreen } from "@/composer/editing-session";
-import { ComposerImportPill } from "@/composer/draft/import-pill";
-import { COMPOSER_PILL_CLEARANCE } from "@/composer/pill-styles";
+import type { ComposerEditingSession } from "@/composer/editing-session";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
 import { useAgentInputDraft } from "@/composer/draft/input-draft";
 import type { CreateAgentInitialValues } from "@/hooks/use-agent-form-state";
@@ -290,17 +286,6 @@ interface WorkspaceDraftComposerProps {
   isPaneFocused: boolean;
   editingSession: ComposerEditingSession;
   onCreated: (snapshot: AgentSnapshotPayload) => void;
-  onOpenImportSheet?: () => void;
-}
-
-function resolveImportPillPress(
-  onOpenImportSheet: (() => void) | undefined,
-  isSubmitting: boolean,
-): (() => void) | null {
-  if (isSubmitting) {
-    return null;
-  }
-  return onOpenImportSheet ?? null;
 }
 
 /**
@@ -316,7 +301,6 @@ export function WorkspaceDraftComposer({
   isPaneFocused,
   editingSession,
   onCreated,
-  onOpenImportSheet,
 }: WorkspaceDraftComposerProps) {
   const { t } = useTranslation();
   const client = useHostRuntimeClient(serverId);
@@ -391,7 +375,6 @@ export function WorkspaceDraftComposer({
   }, [pendingCreateAttempt]);
   const allowsEmptyAutoSubmit = pendingAutoSubmit?.allowEmptyText === true;
   const isCompactFormFactor = useIsCompactFormFactor();
-  const isComposerFullscreen = useComposerFullscreen(editingSession);
   const { onLayout: onInputAreaLayout, isBelow: isCompactComposerLayout } = useContainerWidthBelow(
     COMPACT_CONTENT_WIDTH,
     { initialIsBelow: isCompactFormFactor },
@@ -553,7 +536,6 @@ export function WorkspaceDraftComposer({
   const handleDropdownCloseFocus = useCallback(() => {
     focusInputRef.current?.();
   }, []);
-  const importPillPress = resolveImportPillPress(onOpenImportSheet, isSubmitting);
   const composerAgentControls = useMemo(
     () => ({
       ...composerState.agentControls,
@@ -564,19 +546,6 @@ export function WorkspaceDraftComposer({
   );
   return (
     <View style={animatedStaticStyles.inputAreaWrapper} onLayout={onInputAreaLayout}>
-      {importPillPress && !isComposerFullscreen ? (
-        <View
-          style={[
-            styles.importPillRow,
-            isCompactFormFactor ? styles.importPillRowCompact : styles.importPillRowWide,
-          ]}
-          dataSet={CHAT_COLUMN_RAIL_DATASET}
-        >
-          <View style={styles.importPillContent}>
-            <ComposerImportPill onPress={importPillPress} />
-          </View>
-        </View>
-      ) : null}
       <Composer
         agentId={tabId}
         serverId={serverId}
@@ -616,24 +585,3 @@ const animatedStaticStyles = RNStyleSheet.create({
     flexGrow: 1,
   },
 });
-
-const styles = StyleSheet.create((theme) => ({
-  importPillRow: {
-    width: "100%",
-    paddingHorizontal: theme.spacing[4],
-    alignItems: "center",
-  },
-  importPillRowCompact: {
-    paddingTop: COMPOSER_PILL_CLEARANCE.compact,
-    paddingBottom: COMPOSER_PILL_CLEARANCE.compact,
-  },
-  importPillRowWide: {
-    paddingTop: COMPOSER_PILL_CLEARANCE.wide,
-    paddingBottom: COMPOSER_PILL_CLEARANCE.wide,
-  },
-  importPillContent: {
-    width: "100%",
-    maxWidth: theme.contentMaxWidth,
-    flexDirection: "row",
-  },
-}));

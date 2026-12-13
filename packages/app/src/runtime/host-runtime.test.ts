@@ -5390,6 +5390,20 @@ describe("HostRuntimeStore", () => {
     store.syncHosts([]);
   });
 
+  it("skips the default localhost probe on hosted HTTPS pages", async () => {
+    const probe = vi.fn(() => "srv_local");
+    const store = createPairingStore({ serverIdForHost: probe });
+    vi.stubGlobal("window", { location: { protocol: "https:" } });
+    try {
+      await store.boot();
+      expect(probe).not.toHaveBeenCalled();
+      expect(store.getHosts()).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      store.syncHosts([]);
+    }
+  });
+
   it("adds hosts by address and the default localhost without asking", async () => {
     const store = createPairingStore({
       serverIdForHost: (host) =>

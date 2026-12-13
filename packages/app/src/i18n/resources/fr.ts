@@ -404,7 +404,7 @@ export const fr: TranslationResources = {
       details: "Détails",
     },
     dictation: {
-      insecureContext: "Ouvrez Paseo via HTTPS ou sur localhost pour utiliser le microphone.",
+      insecureContext: "Ouvrez Oh My Paseo via HTTPS ou sur localhost pour utiliser le microphone.",
       unsupported: "La dictée est indisponible dans ce navigateur.",
       noMicrophone: "Connectez un microphone, puis réessayez.",
       permissionDenied: "Autorisez l’accès au microphone, puis réessayez.",
@@ -548,7 +548,7 @@ export const fr: TranslationResources = {
       copied: "Copié",
     },
     linkActions: {
-      openInPaseo: "Ouvrir dans Paseo",
+      openInPaseo: "Ouvrir dans Oh My Paseo",
       openInDefaultBrowser: "Ouvrir dans le navigateur par défaut",
       openInExternalApp: "Ouvrir dans une application externe",
       copyLink: "Copier le lien",
@@ -1054,7 +1054,7 @@ export const fr: TranslationResources = {
           mergePrNoGithub:
             "Impossible de fusionner la PR pour l’instant : GitHub n’est pas connecté",
           archiveNotWorktree:
-            "Archivage indisponible : cet espace de travail n’a pas été créé comme worktree Paseo",
+            "Archivage indisponible : cet espace de travail n’a pas été créé comme worktree Oh My Paseo",
           mergePrNoForge:
             "Impossible de fusionner la {{noun}} pour l’instant : {{brand}} n’est pas connecté",
           mergePrMissing: "Impossible de fusionner la PR : il n’y a pas encore de pull request",
@@ -1449,7 +1449,7 @@ export const fr: TranslationResources = {
       discord: "Discord",
       github: "Créer un ticket GitHub",
       whatsNew: "Nouveautés",
-      appName: "Paseo",
+      appName: "Oh My Paseo",
     },
     sections: {
       search: "Recherche",
@@ -1556,6 +1556,53 @@ export const fr: TranslationResources = {
       },
     },
   },
+  workbench: {
+    projectSearch: "Rechercher un projet",
+    workspaceProject: "Projet de l’espace de travail",
+    noHostsFound: "Aucun hôte correspondant",
+    foldSteps: "Replier les étapes terminées",
+    showSteps: "Voir toutes les étapes",
+    restoreGrouped: "Regrouper les étapes",
+    connectHost: "Connectez l’ordinateur qui exécute Oh My Paseo pour reprendre vos conversations.",
+    focusMode: "Concentration",
+    splitPane: "Scinder le volet",
+    launchOptions: "Options de lancement",
+    recentTab: "Récents",
+    localPush:
+      "Les notifications à distance sont indisponibles dans cette version. Consultez la vue Statut de la barre latérale pour suivre les tâches et les demandes de validation.",
+    minuteShort: "{{count}} min",
+    hourShort: "{{count}} h",
+    dayShort: "{{count}} j",
+    welcome: "Bienvenue dans Oh My Paseo",
+    installPhone:
+      "Installez l’APK Oh My Paseo de cette version sur Android, puis scannez le code QR du relais. La version du magasin a son propre profil.",
+    sharedFiles: "Démarrez une conversation distincte avec les fichiers de cet espace de travail.",
+    localBuild: "Version locale · Mise à jour manuelle",
+    fromGallery: "Choisir une image",
+    scanGuide: "Cadrez le code d’association de l’ordinateur.",
+    photoInvalid: "Choisissez une image avec un seul code d’association lisible.",
+    photoUnavailable: "Image illisible. Essayez une autre photo.",
+    pairPhone: "Associer un téléphone",
+    findSetting: "Rechercher un réglage",
+    recent: "Espaces récents",
+    active: "En cours",
+    review: "À vérifier",
+    explore: "Explorer le projet",
+    changes: "Vérifier les changements",
+    tests: "Voir les tests",
+    explorePrompt:
+      "Explique la structure du projet et ses points d’entrée sans modifier les fichiers.",
+    changesPrompt:
+      "Examine les changements non validés et les tests manquants sans modifier les fichiers.",
+    testsPrompt:
+      "Identifie les tests pertinents et explique comment les lancer, sans modifier les fichiers.",
+    connect: "Connecter un ordinateur",
+    connectBody: "Retrouvez vos espaces de travail et vos conversations sur votre téléphone.",
+    scanHelp:
+      "Dans la barre latérale d’Oh My Paseo sur l’ordinateur, choisissez « Associer un téléphone ».",
+    systemSettings: "Ouvrir les réglages système",
+    newChat: "Nouveau chat",
+  },
   newWorkspace: {
     title: "Nouvel espace de travail",
     create: "Créer",
@@ -1639,7 +1686,7 @@ export const fr: TranslationResources = {
       close: "Fermer la fenêtre",
     },
     quitting: {
-      title: "Fermeture de Paseo…",
+      title: "Fermeture de Oh My Paseo…",
       detail: "Arrêt du daemon local.",
     },
     daemon: {
@@ -1654,20 +1701,20 @@ export const fr: TranslationResources = {
       },
       management: {
         title: "Gérer le daemon intégré",
-        hint: "Laisser Paseo démarrer et arrêter le daemon intégré",
+        hint: "Laisser Oh My Paseo démarrer et arrêter le daemon intégré",
         pauseTitle: "Suspendre le daemon intégré",
         pauseMessage:
           "Le daemon intégré sera arrêté immédiatement. Les agents en cours et les terminaux connectés au daemon intégré seront arrêtés.",
         pauseAndStop: "Suspendre et arrêter",
         registrationFailed:
-          "Le daemon intégré a démarré, mais Paseo n’a pas pu enregistrer la connexion localhost. Désactivez puis réactivez la gestion du daemon, ou ajoutez localhost manuellement.",
+          "Le daemon intégré a démarré, mais Oh My Paseo n’a pas pu enregistrer la connexion localhost. Désactivez puis réactivez la gestion du daemon, ou ajoutez localhost manuellement.",
         pausedStopFailed:
-          "La gestion du daemon intégré a été suspendue, mais Paseo n’a pas pu arrêter le daemon.",
+          "La gestion du daemon intégré a été suspendue, mais Oh My Paseo n’a pas pu arrêter le daemon.",
         updateFailed: "Impossible de mettre à jour la gestion du daemon intégré.",
       },
       keepRunning: {
         title: "Laisser le daemon tourner après la fermeture",
-        hint: "Le daemon continue de tourner quand vous quittez Paseo",
+        hint: "Le daemon continue de tourner quand vous quittez Oh My Paseo",
       },
       logs: {
         title: "Fichier journal",
@@ -1756,7 +1803,7 @@ export const fr: TranslationResources = {
     },
     rosetta: {
       title: "Téléchargez la version Apple Silicon",
-      runningIntel: "Vous utilisez la version Intel de Paseo via Rosetta sur Apple Silicon.",
+      runningIntel: "Vous utilisez la version Intel de Oh My Paseo via Rosetta sur Apple Silicon.",
       highCpu:
         "Cela entraîne une forte utilisation du processeur. Téléchargez la version Apple Silicon pour corriger le problème.",
       download: "Télécharger",
@@ -1805,7 +1852,7 @@ export const fr: TranslationResources = {
         microphone: "L’état du microphone n’a pas encore été vérifié.",
       },
       testNotification: {
-        title: "Test de notification Paseo",
+        title: "Test de notification Oh My Paseo",
         body: "Si vous voyez ceci, les notifications de bureau fonctionnent.",
         notDelivered:
           "La notification n’a pas été délivrée. Vérifiez Réglages système > Notifications.",
@@ -1815,15 +1862,15 @@ export const fr: TranslationResources = {
     integrations: {
       cli: {
         statusFailed: "Impossible de vérifier l’installation de la CLI.",
-        installFailed: "Impossible d’installer la CLI Paseo.",
-        uninstallFailed: "Impossible de désinstaller la CLI Paseo.",
+        installFailed: "Impossible d’installer la CLI Oh My Paseo.",
+        uninstallFailed: "Impossible de désinstaller la CLI Oh My Paseo.",
         keptForeign:
-          "Une commande paseo qui n’a pas été installée par Paseo a été conservée. Supprimez-la vous-même pour la désinstaller.",
+          "Une commande paseo qui n’a pas été installée par Oh My Paseo a été conservée. Supprimez-la vous-même pour la désinstaller.",
       },
     },
   },
   rootError: {
-    title: "Paseo a rencontré un problème.",
+    title: "Oh My Paseo a rencontré un problème.",
     body: "Réessayez pour recharger l’application. Si le problème persiste, joignez les détails ci-dessous à votre signalement.",
     details: "Détails",
   },
@@ -1908,7 +1955,7 @@ export const fr: TranslationResources = {
   },
   onboarding: {
     setup: {
-      title: "Paseo",
+      title: "Oh My Paseo",
       stepCounter: "Étape {{current}} sur {{total}}",
       skip: "Passer la configuration",
       continue: "Continuer",
@@ -1916,13 +1963,13 @@ export const fr: TranslationResources = {
       steps: {
         appearance: {
           label: "Apparence",
-          title: "Bienvenue dans Paseo",
+          title: "Bienvenue dans Oh My Paseo",
           description: "Commençons par choisir une apparence",
         },
         providers: {
           label: "Fournisseurs",
           title: "Vos fournisseurs",
-          description: "Paseo utilise les CLI d'agents déjà installées sur cet ordinateur",
+          description: "Oh My Paseo utilise les CLI d'agents déjà installées sur cet ordinateur",
         },
         projects: {
           label: "Projets",
@@ -1942,7 +1989,7 @@ export const fr: TranslationResources = {
         },
         orchestration: {
           label: "Orchestration",
-          title: "Laissez les agents utiliser Paseo",
+          title: "Laissez les agents utiliser Oh My Paseo",
           description:
             "Laissez vos agents créer des espaces de travail et parler à d'autres agents",
         },
@@ -1950,13 +1997,13 @@ export const fr: TranslationResources = {
           label: "Mobile",
           title: "Emportez vos agents partout",
           description:
-            "L'application mobile native complète vous permet de contrôler n'importe quel ordinateur Paseo depuis votre téléphone",
+            "L'application mobile native complète vous permet de contrôler n'importe quel ordinateur Oh My Paseo depuis votre téléphone",
           appStore: "App Store",
           googlePlay: "Google Play",
         },
       },
     },
-    title: "Bienvenue dans Paseo",
+    title: "Bienvenue dans Oh My Paseo",
     subtitle: "Connectez votre ordinateur pour commencer",
     actions: {
       settings: "Paramètres",
@@ -2206,10 +2253,10 @@ export const fr: TranslationResources = {
       description: "Le mot de passe enregistré a été refusé par cet hôte.",
     },
     updateRequired: {
-      title: "Mettez à jour Paseo pour vous connecter",
-      incompatibleDescription: "Cet hôte nécessite une version plus récente de Paseo.",
+      title: "Mettez à jour Oh My Paseo pour vous connecter",
+      incompatibleDescription: "Cet hôte nécessite une version plus récente de Oh My Paseo.",
       unsupportedAuthDescription:
-        "Cet hôte nécessite une méthode de connexion non prise en charge par cette version de Paseo.",
+        "Cet hôte nécessite une méthode de connexion non prise en charge par cette version de Oh My Paseo.",
     },
     pairingRequired: {
       title: "Appairage requis",
@@ -2260,7 +2307,7 @@ export const fr: TranslationResources = {
       keyChanged: {
         title: "L’identité de l’hôte a changé",
         description:
-          "Ce lien utilise le même identifiant d’hôte que « {{label}} », mais une clé de chiffrement différente. Cela arrive si vous avez réinitialisé Paseo sur cette machine, ou si quelqu’un tente d’usurper votre hôte.",
+          "Ce lien utilise le même identifiant d’hôte que « {{label}} », mais une clé de chiffrement différente. Cela arrive si vous avez réinitialisé Oh My Paseo sur cette machine, ou si quelqu’un tente d’usurper votre hôte.",
         passwordNote:
           "Remplacer l’identité efface le mot de passe enregistré pour cet hôte. Ne continuez que si vous avez réinitialisé cet hôte vous-même.",
         savedKeyLabel: "Clé enregistrée",
@@ -2331,7 +2378,7 @@ export const fr: TranslationResources = {
     },
     remoteSsh: {
       title: "SSH distant",
-      helper: "Connectez-vous à un daemon Paseo qui tourne sur l’hôte distant.",
+      helper: "Connectez-vous à un daemon Oh My Paseo qui tourne sur l’hôte distant.",
       fields: {
         target: "Hôte SSH",
         password: "Mot de passe du daemon",
@@ -2394,7 +2441,7 @@ export const fr: TranslationResources = {
       enableDescription:
         "Le relais permet à cet appareil de se connecter depuis n’importe où. Le trafic d’association est chiffré de bout en bout.",
       relayDocs: "Fonctionnement du relais",
-      relayDocsAccessibility: "Découvrir le fonctionnement du relais Paseo",
+      relayDocsAccessibility: "Découvrir le fonctionnement du relais Oh My Paseo",
       enableRelay: "Activer le relais",
       enablingRelay: "Activation…",
       notNow: "Pas maintenant",
@@ -2402,9 +2449,9 @@ export const fr: TranslationResources = {
         "Sans relais, connectez-vous directement via TCP, Tailscale ou un autre VPN. Aucun code QR n’est créé.",
       tailscaleDocs: "Configurer Tailscale",
       tailscaleDocsAccessibility: "Lire comment se connecter via Tailscale",
-      updateRequired: "Mettez à jour l’hôte pour activer le relais depuis Paseo Desktop.",
+      updateRequired: "Mettez à jour l’hôte pour activer le relais depuis Oh My Paseo Desktop.",
       unavailable: "Offre d’association indisponible.",
-      hint: "Scannez ce code QR avec Paseo sur votre téléphone, ou copiez le lien ci-dessous.",
+      hint: "Scannez ce code QR avec Oh My Paseo sur votre téléphone, ou copiez le lien ci-dessous.",
       securityWarning:
         "Traitez ce lien d’association comme un mot de passe. Toute personne qui le possède peut accéder à ce daemon.",
       passwordProtected:
@@ -2441,7 +2488,7 @@ export const fr: TranslationResources = {
   serviceUrl: {
     title: "Ouvrir l’URL du service",
     message: "Ouvrir {{url}} ?",
-    inPaseo: "Dans Paseo",
+    inPaseo: "Dans Oh My Paseo",
     externalBrowser: "Navigateur externe",
     dontAskAgain: "Ne plus demander",
   },
@@ -2499,7 +2546,7 @@ export const fr: TranslationResources = {
         alwaysUseFilename: "Toujours utiliser pour {{filename}}",
         option: "{{title}} — {{owner}}",
         builtin: {
-          owner: "Paseo",
+          owner: "Oh My Paseo",
           markdown: "Markdown",
           html: "HTML",
           image: "Image",
@@ -2597,8 +2644,8 @@ export const fr: TranslationResources = {
       other: "{{count}} autres outils utilisés",
     },
     paseoCalls: {
-      one: "{{count}} appel à Paseo",
-      other: "{{count}} appels à Paseo",
+      one: "{{count}} appel à Oh My Paseo",
+      other: "{{count}} appels à Oh My Paseo",
     },
     and: "et",
   },
@@ -2697,6 +2744,8 @@ export const fr: TranslationResources = {
       session: "Session",
       weekly: "Hebdomadaire",
       monthly: "Mensuel",
+      weekShort: "sem.",
+      monthShort: "mois",
       codeReview: "Révision de code",
       credits: "Crédits",
       monthlyCredits: "Crédits mensuels",
@@ -2772,7 +2821,7 @@ export const fr: TranslationResources = {
       backToHosts: "Retour aux hôtes",
       routesTitle: "Comment cet appareil se connecte",
       routesInfo:
-        "Routes enregistrées utilisées par cet appareil pour joindre cet hôte. Paseo choisit la plus rapide disponible.",
+        "Routes enregistrées utilisées par cet appareil pour joindre cet hôte. Oh My Paseo choisit la plus rapide disponible.",
       addRoute: "Ajouter une route",
       activeRoute: "Active",
     },
@@ -2846,7 +2895,7 @@ export const fr: TranslationResources = {
       send: "Envoyer",
       sending: "Envoi…",
       sentTitle: "Notification de test envoyée",
-      sentDescription: "Paseo a transmis la notification au système d’exploitation.",
+      sentDescription: "Oh My Paseo a transmis la notification au système d’exploitation.",
       sendFailedTitle: "Impossible d’envoyer la notification de test",
     },
     hostSections: {
@@ -2869,14 +2918,14 @@ export const fr: TranslationResources = {
     metadataGeneration: {
       title: "Génération de métadonnées",
       description:
-        "Choisissez le modèle et les instructions utilisés par Paseo pour les titres d’espaces de travail, les noms de branches, les messages de commit et les brouillons de pull request",
+        "Choisissez le modèle et les instructions utilisés par Oh My Paseo pour les titres d’espaces de travail, les noms de branches, les messages de commit et les brouillons de pull request",
       selection: "Sélection du modèle",
       automatic: "Automatique",
       preferred: "Manuel",
-      automaticHint: "Paseo choisit un modèle rapide disponible",
-      preferredHint: "Choisissez le modèle utilisé par Paseo",
+      automaticHint: "Oh My Paseo choisit un modèle rapide disponible",
+      preferredHint: "Choisissez le modèle utilisé par Oh My Paseo",
       model: "Modèle",
-      modelHint: "Seul ce modèle est utilisé. S’il échoue, Paseo n’essaie pas d’autre modèle",
+      modelHint: "Seul ce modèle est utilisé. S’il échoue, Oh My Paseo n’essaie pas d’autre modèle",
       instructions: "Instructions",
       instructionsHint: "Appliquées à toutes les métadonnées générées sur cet hôte",
       instructionsPlaceholder:
@@ -2958,10 +3007,10 @@ export const fr: TranslationResources = {
       pluginExecutionBypass: {
         label: "Exécuter les plugins sans demander",
         description:
-          "Tout hôte connecté peut exécuter du code de plugin dans Paseo et accéder à vos autres hôtes",
+          "Tout hôte connecté peut exécuter du code de plugin dans Oh My Paseo et accéder à vos autres hôtes",
         confirmTitle: "Exécuter les plugins sans demander ?",
         confirmMessage:
-          "Tout hôte connecté peut exécuter du code de plugin dans Paseo et accéder à vos autres hôtes connectés. Activez cette option uniquement si vous faites confiance à chaque hôte auquel vous vous connectez.",
+          "Tout hôte connecté peut exécuter du code de plugin dans Oh My Paseo et accéder à vos autres hôtes connectés. Activez cette option uniquement si vous faites confiance à chaque hôte auquel vous vous connectez.",
         confirmAction: "Activer",
       },
       externalAppLinks: {
@@ -3041,7 +3090,7 @@ export const fr: TranslationResources = {
       serviceUrls: {
         options: {
           ask: "Demander",
-          inApp: "Dans Paseo",
+          inApp: "Dans Oh My Paseo",
           external: "Navigateur externe",
         },
       },
@@ -3136,13 +3185,14 @@ export const fr: TranslationResources = {
         label: "Mises à jour de l’application",
         readyToInstall: "Prête à installer : {{version}}",
         downloadTitle: "Télécharger la mise à jour de l’app de bureau",
-        downloadMessage: "La mise à jour de Paseo sera téléchargée et installée sur cet ordinateur",
+        downloadMessage:
+          "La mise à jour de Oh My Paseo sera téléchargée et installée sur cet ordinateur",
         downloadConfirm: "Télécharger et installer",
         download: "Télécharger",
         downloadTo: "Télécharger {{version}}",
         downloading: "Téléchargement…",
         installTitle: "Installer la mise à jour de l’app de bureau",
-        installMessage: "Paseo sera mis à jour sur cet ordinateur",
+        installMessage: "Oh My Paseo sera mis à jour sur cet ordinateur",
         installConfirm: "Installer la mise à jour",
         update: "Mettre à jour",
         updateTo: "Mettre à jour vers {{version}}",
@@ -3331,7 +3381,7 @@ export const fr: TranslationResources = {
       commandLine: {
         title: "Ligne de commande",
         description: "Pilotez et scriptez vos agents depuis votre terminal",
-        accessibilityLabel: "Installer la CLI Paseo",
+        accessibilityLabel: "Installer la CLI Oh My Paseo",
       },
     },
     permissions: {
@@ -3433,12 +3483,12 @@ export const fr: TranslationResources = {
         ...en.settings.host.skills,
         sectionTitle: "Skills d’orchestration",
         title: "Skills d’orchestration",
-        description: "Apprenez à vos agents à utiliser les outils Paseo",
+        description: "Apprenez à vos agents à utiliser les outils Oh My Paseo",
         updateAvailable: "Mise à jour disponible",
-        updateTitle: "Mettre à jour les skills Paseo ?",
-        uninstallTitle: "Désinstaller les skills Paseo ?",
+        updateTitle: "Mettre à jour les skills Oh My Paseo ?",
+        uninstallTitle: "Désinstaller les skills Oh My Paseo ?",
         uninstallMessage:
-          "Supprime tous les skills d’orchestration Paseo de ~/.agents, ~/.claude, ~/.codex et ~/.gemini/config sur cet hôte.",
+          "Supprime tous les skills d’orchestration Oh My Paseo de ~/.agents, ~/.claude, ~/.codex et ~/.gemini/config sur cet hôte.",
         choose: "Choisir les skills",
         chooseAll: "Tous les skills",
         chooseAllHint:
@@ -3488,7 +3538,7 @@ export const fr: TranslationResources = {
           },
           browser: {
             title: "Navigateur",
-            hint: "Contrôler les onglets du navigateur Paseo, y compris les sessions connectées. Activez uniquement pour des agents de confiance.",
+            hint: "Contrôler les onglets du navigateur Oh My Paseo, y compris les sessions connectées. Activez uniquement pour des agents de confiance.",
           },
         },
       },
@@ -3497,7 +3547,7 @@ export const fr: TranslationResources = {
         unavailable: "Connectez-vous à cet hôte pour gérer l’orchestration",
         enableTools: {
           title: "Activer les outils",
-          hint: "Autorise Paseo et les plugins à fournir des outils aux agents.",
+          hint: "Autorise Oh My Paseo et les plugins à fournir des outils aux agents.",
           accessibilityLabel: "Activer les outils",
           updateFailed: "Impossible de mettre à jour les outils.",
         },
@@ -3650,10 +3700,10 @@ export const fr: TranslationResources = {
             "Cet hôte n’est pas connecté. Attendez qu’il soit en ligne avant de redémarrer.",
           offlineTitle: "Hôte hors ligne",
           offlineMessage:
-            "Cet hôte est hors ligne. Paseo se reconnecte automatiquement : attendez qu’il soit de nouveau en ligne avant de redémarrer.",
+            "Cet hôte est hors ligne. Oh My Paseo se reconnecte automatiquement : attendez qu’il soit de nouveau en ligne avant de redémarrer.",
           requestFailedTitle: "Erreur",
           requestFailedMessage:
-            "Impossible d’envoyer la demande de redémarrage. Paseo se reconnecte automatiquement : réessayez quand l’hôte apparaît en ligne.",
+            "Impossible d’envoyer la demande de redémarrage. Oh My Paseo se reconnecte automatiquement : réessayez quand l’hôte apparaît en ligne.",
           closeTerminals: "Redémarrer et fermer les terminaux",
           closeTerminalsHint: "Redémarre et ferme aussi tous les terminaux ouverts sur cet hôte.",
           closeTerminalsConfirmMessage:
@@ -3663,7 +3713,7 @@ export const fr: TranslationResources = {
         },
         update: {
           desktopManagedHint:
-            "Ce daemon est géré par Paseo Desktop. Mettez à jour Paseo Desktop sur l’hôte.",
+            "Ce daemon est géré par Oh My Paseo Desktop. Mettez à jour Oh My Paseo Desktop sur l’hôte.",
           title: "Mettre à jour le daemon",
           hint: "Met à jour le daemon vers la dernière version puis le redémarre",
           confirm: "Mettre à jour",
@@ -3873,7 +3923,7 @@ export const fr: TranslationResources = {
         newScript: "Nouveau script",
         editScript: "Modifier {{name}}",
         runAsService: "Exécuter comme service",
-        serviceHint: "Paseo supervise le processus et lui attribue un port via $PASEO_PORT",
+        serviceHint: "Oh My Paseo supervise le processus et lui attribue un port via $PASEO_PORT",
         actions: {
           add: "Ajouter un script",
           edit: "Modifier",
@@ -3882,7 +3932,7 @@ export const fr: TranslationResources = {
       },
       metadata: {
         title: "Génération des métadonnées",
-        info: "Instructions propres au projet, injectées dans les prompts IA que Paseo utilise pour générer les métadonnées : servez-vous-en pour imposer les conventions de votre équipe (nommage des branches, style de commit, format des PR).",
+        info: "Instructions propres au projet, injectées dans les prompts IA que Oh My Paseo utilise pour générer les métadonnées : servez-vous-en pour imposer les conventions de votre équipe (nommage des branches, style de commit, format des PR).",
         branchName: "Noms de branches",
         branchNamePlaceholder:
           "Préfixez les branches par feat/ ou fix/, et par mb/ pour les branches personnelles",
@@ -3908,7 +3958,7 @@ export const fr: TranslationResources = {
         cancel: "Annuler",
       },
       dangerZone: "Zone de danger",
-      removeHint: "Retire ce projet de Paseo sans supprimer les fichiers sur le disque",
+      removeHint: "Retire ce projet de Oh My Paseo sans supprimer les fichiers sur le disque",
     },
   },
   externalProtocolPrompt: {

@@ -37,25 +37,33 @@ import {
 } from "react";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { useIsFocused } from "expo-router/react-navigation";
-import { BackHandler, Text, View } from "react-native";
+import { BackHandler, type LayoutChangeEvent, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native-unistyles";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import Scan from "lucide-react-native/icons/scan";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { extraMutedIconColorMapping } from "@/components/ui/icon-button-chrome";
+import { useShortcutKeys } from "@/keyboard";
 import invariant from "tiny-invariant";
 import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { ScreenHeader } from "@/components/headers/screen-header";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { resolveWorkspaceLayoutMode } from "@/shell-layout/layout-mode";
 import { useCenterChromeLayout } from "@/shell-layout/provider";
+import { WorkspaceTranscriptProvider } from "@/agent-stream/disclosure";
 import { supportsStreamTopOverlay } from "@/agent-stream/top-overlay";
 import { WorkspaceCenterColumn } from "@/screens/workspace/workspace-center-column";
 import {
   CompactWorkspaceHeader,
   MobileWorkspaceTabSwitcher,
 } from "@/screens/workspace/compact-workspace-header";
-import { WorkspaceHeaderProjectRow } from "@/screens/workspace/workspace-header-project-row";
+import {
+  WorkspaceHeaderProjectRow,
+  WorkspaceHeaderBranch,
+} from "@/screens/workspace/workspace-header-project-row";
 import { ScreenTitle } from "@/components/headers/screen-title";
 import {
   FloatingPanelPortalHost,
@@ -141,6 +149,8 @@ import {
 } from "@/screens/workspace/use-workspace-tab-rename";
 import {
   WorkspaceDesktopTabsRow,
+  type TabHeaderSlot,
+  InlineWorkspaceTab,
   useWorkspaceNewTabKeyboardAction,
   type WorkspaceDesktopTabRowItem,
 } from "@/screens/workspace/workspace-desktop-tabs-row";
@@ -442,7 +452,26 @@ export const WorkspaceScreen = memo(function WorkspaceScreen({
   );
 });
 
+const FocusGlyph = withUnistyles(Scan);
+
+function EnterFocusModeButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
+  const keys = useShortcutKeys("paseo/workspace.focus.toggle");
+  return (
+    <ToolbarButton
+      label={t("workbench.focusMode")}
+      size="large"
+      shortcut={keys}
+      testID="workspace-enter-focus-mode"
+      onPress={onPress}
+    >
+      <FocusGlyph size={15} uniProps={extraMutedIconColorMapping} />
+    </ToolbarButton>
+  );
+}
+
 interface WorkspaceHeaderTitleBarProps {
+  inlineTab?: TabHeaderSlot;
   isLoading: boolean;
   title: string;
   subtitle: string;
@@ -459,7 +488,44 @@ interface WorkspaceHeaderTitleBarProps {
   onOpenSetupTab: () => void;
 }
 
+function useWorkspaceBreadcrumb({
+  title,
+  subtitle,
+  isSubtitleDistinct,
+  currentBranchName,
+}: Pick<
+  WorkspaceHeaderTitleBarProps,
+  "title" | "subtitle" | "isSubtitleDistinct" | "currentBranchName"
+>) {
+  const isCompact = useIsCompactFormFactor();
+  // Size the breadcrumb from the space left after window controls and Git actions.
+  // The slot is flex: 1, so changing its contents cannot change the measurement.
+  const [detail, setDetail] = useState<"title" | "project" | "branch">("branch");
+  const onTitleLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    if (width < 276) {
+      setDetail("title");
+      return;
+    }
+    setDetail(width < 356 ? "project" : "branch");
+  }, []);
+  const showProject = !isCompact && detail !== "title" && isSubtitleDistinct;
+  const branchName =
+    !isCompact && currentBranchName !== title && currentBranchName !== subtitle
+      ? currentBranchName
+      : null;
+  const branch = detail === "branch" || (detail === "project" && !showProject) ? branchName : null;
+  const collapsedPath = [
+    !showProject && isSubtitleDistinct ? subtitle : null,
+    !branch ? branchName : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return { isCompact, onTitleLayout, showProject, branch, collapsedPath };
+}
+
 function WorkspaceHeaderTitleBar({
+  inlineTab,
   isLoading,
   title,
   subtitle,
@@ -475,14 +541,37 @@ function WorkspaceHeaderTitleBar({
   onCopyBranchName,
   onOpenSetupTab,
 }: WorkspaceHeaderTitleBarProps) {
-  const isCompact = useIsCompactFormFactor();
   const actionsInBar = resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
+  const { isCompact, onTitleLayout, showProject, branch, collapsedPath } = useWorkspaceBreadcrumb({
+    title,
+    subtitle,
+    isSubtitleDistinct,
+    currentBranchName,
+  });
+  const tabSuppliesTitle = inlineTab?.label === title;
+  const menuAfterTab = tabSuppliesTitle && !showProject && !branch;
+  const menu = actionsInBar ? null : (
+    <WorkspaceHeaderMenuDesktop
+      collapsedPath={collapsedPath}
+      normalizedServerId={normalizedServerId}
+      normalizedWorkspaceId={normalizedWorkspaceId}
+      currentBranchName={currentBranchName}
+      showWorkspaceSetup={showWorkspaceSetup}
+      importAgentDisabled={importAgentDisabled}
+      copyPathDisabled={copyPathDisabled}
+      onOpenImportSheet={onOpenImportSheet}
+      onCopyWorkspacePath={onCopyWorkspacePath}
+      onCopyBranchName={onCopyBranchName}
+      onOpenSetupTab={onOpenSetupTab}
+    />
+  );
   const titleTextGroupStyle = [
     styles.headerTitleTextGroup,
     isCompact ? styles.headerTitleTextGroupCompact : styles.headerTitleTextGroupWide,
   ];
   return (
     <View
+      onLayout={isCompact ? undefined : onTitleLayout}
       style={[
         styles.headerTitleContainer,
         isCompact ? styles.headerTitleContainerCompact : styles.headerTitleContainerWide,
@@ -492,39 +581,39 @@ function WorkspaceHeaderTitleBar({
         <View style={titleTextGroupStyle}>
           <View style={styles.headerTitleSkeleton} />
         </View>
-      ) : (
+      ) : null}
+      {!isLoading && !menuAfterTab ? (
         <View style={titleTextGroupStyle}>
-          <ScreenTitle testID="workspace-header-title">{title}</ScreenTitle>
-          <WorkspaceHeaderProjectRow
-            subtitle={subtitle}
-            isSubtitleDistinct={isSubtitleDistinct}
-            serverId={normalizedServerId}
-          />
+          {showProject ? (
+            <WorkspaceHeaderProjectRow
+              variant="breadcrumb"
+              subtitle={subtitle}
+              isSubtitleDistinct
+              showSeparator={!tabSuppliesTitle || Boolean(branch)}
+              serverId={normalizedServerId}
+            />
+          ) : null}
+          {tabSuppliesTitle ? null : (
+            <ScreenTitle testID="workspace-header-title">{title}</ScreenTitle>
+          )}
+          {isCompact ? (
+            <WorkspaceHeaderProjectRow
+              variant="subtitle"
+              subtitle={subtitle}
+              isSubtitleDistinct={isSubtitleDistinct}
+              serverId={normalizedServerId}
+            />
+          ) : null}
+          {branch ? <WorkspaceHeaderBranch name={branch} /> : null}
         </View>
-      )}
-      {actionsInBar ? null : (
-        <View
-          style={[
-            styles.compactHeaderMenuCluster,
-            isCompact
-              ? styles.compactHeaderMenuClusterCompact
-              : styles.compactHeaderMenuClusterWide,
-          ]}
-        >
-          <WorkspaceHeaderMenuDesktop
-            normalizedServerId={normalizedServerId}
-            normalizedWorkspaceId={normalizedWorkspaceId}
-            currentBranchName={currentBranchName}
-            showWorkspaceSetup={showWorkspaceSetup}
-            importAgentDisabled={importAgentDisabled}
-            copyPathDisabled={copyPathDisabled}
-            onOpenImportSheet={onOpenImportSheet}
-            onCopyWorkspacePath={onCopyWorkspacePath}
-            onCopyBranchName={onCopyBranchName}
-            onOpenSetupTab={onOpenSetupTab}
-          />
+      ) : null}
+      {!menuAfterTab ? menu : null}
+      {inlineTab ? (
+        <View style={styles.inlineTab} testID="workspace-inline-tab">
+          <InlineWorkspaceTab title={title} slot={inlineTab} />
         </View>
-      )}
+      ) : null}
+      {menuAfterTab ? menu : null}
     </View>
   );
 }
@@ -814,12 +903,15 @@ function WorkspaceContentProviders({
   workspaceKey: string | null;
   sheetPaneHost: SheetPaneHost | null;
 }) {
+  const display = useSettings((settings) => settings.chatDisplay);
   return (
-    <WorkspaceFocusProvider workspaceKey={workspaceKey}>
-      <DiffDocumentWorkspaceCacheProvider>
-        <SheetPaneHostProvider value={sheetPaneHost}>{children}</SheetPaneHostProvider>
-      </DiffDocumentWorkspaceCacheProvider>
-    </WorkspaceFocusProvider>
+    <WorkspaceTranscriptProvider preference={display}>
+      <WorkspaceFocusProvider workspaceKey={workspaceKey}>
+        <DiffDocumentWorkspaceCacheProvider>
+          <SheetPaneHostProvider value={sheetPaneHost}>{children}</SheetPaneHostProvider>
+        </DiffDocumentWorkspaceCacheProvider>
+      </WorkspaceFocusProvider>
+    </WorkspaceTranscriptProvider>
   );
 }
 
@@ -2938,6 +3030,9 @@ function WorkspaceScreenContent({
               workspaceId={normalizedWorkspaceId}
               cwd={workspaceDirectory}
             />
+            {workspaceActionsInBar || isMobile ? null : (
+              <EnterFocusModeButton onPress={toggleFocusMode} />
+            )}
             {workspaceActionsInBar ? null : explorerControls.headerAction}
           </>
         ) : null}
@@ -2954,6 +3049,7 @@ function WorkspaceScreenContent({
       handleViewScriptTerminal,
       handleOpenUrlInBrowserTab,
       explorerControls.headerAction,
+      toggleFocusMode,
       workspaceActionsInBar,
       isMobile,
     ],
@@ -2991,13 +3087,14 @@ function WorkspaceScreenContent({
     [normalizedServerId, normalizedWorkspaceId],
   );
   const renderWorkspaceScreenHeader = useCallback(
-    () =>
-      showScreenHeader ? (
+    (single?: TabHeaderSlot) =>
+      showScreenHeader && (!single || !isWorkspaceHeaderLoading) ? (
         <ScreenHeader
           left={
             <>
               <SidebarMenuToggle />
               <WorkspaceHeaderTitleBar
+                inlineTab={single}
                 isLoading={isWorkspaceHeaderLoading}
                 title={workspaceHeaderTitle}
                 subtitle={workspaceHeaderSubtitle}
@@ -3112,6 +3209,8 @@ function WorkspaceScreenContent({
           explorerAction={explorerControls.compactAction}
           isLoading={isWorkspaceHeaderLoading}
           title={workspaceHeaderTitle}
+          workspaceId={normalizedWorkspaceId}
+          paneTabs={paneTabs}
           subtitle={workspaceHeaderSubtitle}
           isSubtitleDistinct={isWorkspaceHeaderSubtitleDistinct}
           serverId={normalizedServerId}
@@ -3177,6 +3276,7 @@ function WorkspaceScreenContent({
     },
   };
   const compactWorkspaceHeader = renderCompactWorkspaceHeader(workspaceCompactHeaderTabs);
+
   const centerColumnCompactHeader = compactWorkspaceHeader;
   const fullWorkspaceActions = renderCompactWorkspaceHeader(workspaceCompactHeaderTabs, true);
   const workspacePanelKey = `${normalizedServerId}:${normalizedWorkspaceId}`;
@@ -3674,6 +3774,14 @@ const styles = StyleSheet.create((theme) => ({
   headerTitleContainerWide: {
     gap: theme.spacing[2],
   },
+  inlineTab: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: "42%",
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   headerTitleTextGroup: {
     minWidth: 0,
     overflow: "hidden",
@@ -3687,7 +3795,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: 0,
   },
   headerTitleTextGroupWide: {
-    flexGrow: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
@@ -3708,17 +3815,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
   },
   headerRightWide: {
-    gap: theme.spacing[2],
-  },
-  compactHeaderMenuCluster: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  compactHeaderMenuClusterCompact: {
-    gap: 0,
-  },
-  compactHeaderMenuClusterWide: {
-    gap: theme.spacing[2],
+    gap: theme.spacing[1],
   },
   newTabActions: {
     flexDirection: "row",

@@ -38,6 +38,36 @@ function createFailingWriteStorage(failingKey: string): Storage {
 }
 
 describe("migrateAppSettings", () => {
+  it("shows project names once on upgrade to the grouped Oh My Paseo sidebar", async () => {
+    const storage = createInMemoryKeyValueStorage();
+    const original = settingsWith("steer");
+    const settings = {
+      ...original,
+      sidebarRowItems: { ...original.sidebarRowItems, project: false, branch: true, host: false },
+    };
+    expect(await migrateAppSettings(settings, storage)).toBe(settings);
+    const upgraded = await migrateAppSettings(settings, storage, undefined, { ohMyPaseo: true });
+    expect(upgraded.sidebarRowItems).toEqual({ ...settings.sidebarRowItems, project: true });
+    expect(JSON.parse(storage.entries.get(APP_SETTINGS_KEY)!).sidebarRowItems).toEqual(
+      upgraded.sidebarRowItems,
+    );
+    expect(appliedIds(storage)).toContain("oh-my-paseo-sidebar-project");
+    // Switching the option off in the new UI survives subsequent launches.
+    expect(await migrateAppSettings(settings, storage, undefined, { ohMyPaseo: true })).toBe(
+      settings,
+    );
+  });
+
+  it("retries the project default after a failed preference write", async () => {
+    const storage = createFailingWriteStorage(APP_SETTINGS_KEY);
+    const settings = settingsWith("steer");
+    settings.sidebarRowItems = { ...settings.sidebarRowItems, project: false };
+    await expect(
+      migrateAppSettings(settings, storage, undefined, { ohMyPaseo: true }),
+    ).rejects.toThrow(APP_SETTINGS_KEY);
+    expect(appliedIds(storage)).not.toContain("oh-my-paseo-sidebar-project");
+  });
+
   it("flips a stored interrupt to steer and marks itself applied", async () => {
     const storage = createInMemoryKeyValueStorage();
 

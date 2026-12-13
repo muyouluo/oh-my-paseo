@@ -4,11 +4,7 @@ import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import {
-  PASEO_LOCKUP_HEIGHT,
-  PASEO_LOCKUP_STROKE_WIDTH,
-  PaseoLockup,
-} from "@/components/icons/paseo-logo";
+import { OhMyPaseoWordmark } from "@/components/icons/oh-my-paseo-mark";
 import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-preferences/menu";
 import { SidebarHostPicker } from "@/components/sidebar/sidebar-host-picker";
 import {
@@ -99,15 +95,6 @@ export const PhoneSidebarChrome = memo(function PhoneSidebarChrome({
  * flush in the line and stays vertically centred with the Paseo lockup.
  */
 const TOP_LINE_HEIGHT = FLOATING_CONTROL_SIZE;
-/** Matches the website's `SiteHeader` and `DocsSidebar` lockup height (`h-[22px]`). */
-const LOCKUP_HEIGHT = 22;
-/**
- * Visible left ink inset of the canonical 580×144 Paseo lockup (`minX 13.29` minus half-stroke
- * `12.49 / 2`), scaled to `LOCKUP_HEIGHT`, so the butterfly's visible ink aligns to the 16pt
- * project-tile rail below.
- */
-const LOCKUP_INK_LEFT_OFFSET =
-  ((13.29 - PASEO_LOCKUP_STROKE_WIDTH / 2) * LOCKUP_HEIGHT) / PASEO_LOCKUP_HEIGHT;
 
 function PhoneHostsButton({
   onAddHost,
@@ -172,7 +159,7 @@ export const PhoneListTopView = memo(function PhoneListTopView({
       <View style={styles.leadingLine}>
         <View style={styles.closeLine(rightInset)}>
           <View style={styles.logoSlot} aria-hidden testID="sidebar-phone-logo">
-            <PaseoLockup height={LOCKUP_HEIGHT} />
+            <OhMyPaseoWordmark />
           </View>
           <FloatingCapsule
             floating={false}
@@ -223,8 +210,8 @@ const styles = StyleSheet.create((theme) => ({
     paddingRight: FLOATING_RAIL + rightInset,
   }),
   logoSlot: {
-    // Optical: pulls the 22pt lockup left so the butterfly's visible ink sits on the 16pt rail.
-    marginLeft: -LOCKUP_INK_LEFT_OFFSET,
+    // The 25pt mark starts at x=4 in its 40-unit viewBox.
+    marginLeft: -(4 * 25) / 40,
     flexShrink: 1,
     minWidth: 0,
     overflow: "hidden",

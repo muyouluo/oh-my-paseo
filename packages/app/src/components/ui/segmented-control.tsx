@@ -207,6 +207,7 @@ function SegmentItem<T extends string>({
   const segment = (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={hideLabels ? option.label : undefined}
       accessibilityState={accessibilityState}
       aria-selected={isSelected}
       disabled={option.disabled}
@@ -232,7 +233,7 @@ function SegmentItem<T extends string>({
   );
   if (!option.tooltip) return segment;
   return (
-    <Tooltip>
+    <Tooltip enabledOnDesktop={!isSelected} delayDuration={350}>
       <TooltipTrigger asChild>{segment}</TooltipTrigger>
       <TooltipContent side="bottom" offset={8}>
         <Text style={styles.tooltipText}>{option.tooltip}</Text>

@@ -495,18 +495,30 @@ test.describe("Sidebar workspace list", () => {
     }
   });
 
-  test("workspace hover card closes when the pointer leaves a clicked row", async ({ page }) => {
+  test("workspace hover card closes on activation and reopens only after re-entry", async ({
+    page,
+  }) => {
     const workspace = await seedWorkspace({ repoPrefix: "sidebar-hover-click-leave-" });
 
     try {
       await gotoAppShell(page);
       await waitForSidebarProject(page, path.basename(workspace.repoPath));
       const row = await openWorkspaceFromSidebar(page, workspace.workspaceId);
+      await page.waitForTimeout(800);
+      await expectWorkspaceHoverCardClosed(page);
       await movePointerAwayFromWorkspaceHoverCard(page);
       await expectWorkspaceHoverCardClosed(page);
 
+      await row.hover();
+      await expectWorkspaceHoverCardOpen(page);
       await row.click();
       await expect(row).toBeFocused();
+      await expectWorkspaceHoverCardClosed(page);
+      // A click leaves the pointer and focus on the row. Neither should reopen the preview.
+      await page.waitForTimeout(800);
+      await expectWorkspaceHoverCardClosed(page);
+      await movePointerAwayFromWorkspaceHoverCard(page);
+      await row.hover();
       await expectWorkspaceHoverCardOpen(page);
       await movePointerAwayFromWorkspaceHoverCard(page);
       await expectWorkspaceHoverCardClosed(page);

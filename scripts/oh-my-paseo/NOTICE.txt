@@ -1,0 +1,17 @@
+Oh My Paseo
+Local customization of Paseo 0.21.1, 13 December 2026
+
+Based on Paseo by Mohamed Boudra and contributors.
+https://github.com/getpaseo/paseo
+The Paseo license is provided in LICENSE.paseo.txt.
+Third-party components retain their respective licenses.
+
+This build includes a modified desktop and mobile interface, Chinese
+localization, workspace and chat navigation, pairing and scanner changes,
+and a separate application identity. Updates are manual. The Windows build
+shares the selected Paseo home with its local service. The mobile build
+does not use the official remote notification service.
+
+Design reference: Orca v1.4.307, https://github.com/stablyai/orca
+The Oh My Paseo mark and interface were implemented for this local build.
+This package is independently built and is not an official release.

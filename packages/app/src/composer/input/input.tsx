@@ -173,6 +173,8 @@ export interface MessageInputProps {
   submitIcon?: "arrow" | "return";
   isSubmitDisabled?: boolean;
   isSubmitLoading?: boolean;
+  /** A new draft may be editable before its remembered provider has resolved. */
+  waitingForInitialModel?: boolean;
   /** When true, keep the grown input height after submit (text is preserved, not cleared). */
   preserveHeightOnSubmit?: boolean;
   attachments: ComposerAttachment[];
@@ -440,7 +442,7 @@ function SendButtonContent({
   glyph: ToolbarGlyph;
 }) {
   if (isSubmitLoading) {
-    return <ThemedLoadingSpinner size="small" uniProps={iconAccentForegroundMapping} />;
+    return <ThemedLoadingSpinner size="small" uniProps={iconPrimaryForegroundMapping} />;
   }
   if (submitLabel) {
     return <Text style={styles.sendButtonLabel}>{submitLabel}</Text>;
@@ -450,7 +452,7 @@ function SendButtonContent({
       <ThemedCornerDownLeft
         size={glyph.size}
         strokeWidth={glyph.strokeWidth}
-        uniProps={iconAccentForegroundMapping}
+        uniProps={iconPrimaryForegroundMapping}
       />
     );
   }
@@ -458,7 +460,7 @@ function SendButtonContent({
     <ThemedArrowUp
       size={glyph.size}
       strokeWidth={glyph.strokeWidth}
-      uniProps={iconAccentForegroundMapping}
+      uniProps={iconPrimaryForegroundMapping}
     />
   );
 }
@@ -508,8 +510,8 @@ function handleDesktopKeyPressImpl(
   });
   if (action === null) return;
 
-  if (ctx.isSubmitDisabled || ctx.isSubmitLoading || ctx.disabled) return;
   event.preventDefault();
+  if (ctx.isSubmitDisabled || ctx.isSubmitLoading || ctx.disabled) return;
   if (action === "alternate-send") {
     ctx.handleAlternateSendAction();
     return;
@@ -944,6 +946,24 @@ function SendButtonTooltip({
 
 type PrimaryActionKind = "send" | "active" | "voiceMode" | "none";
 
+function resolveSubmitAvailability(input: {
+  waitingForInitialModel?: boolean;
+  submitDisabled: boolean;
+  submitLoading: boolean;
+  hasText: boolean;
+  attachments: readonly ComposerAttachment[];
+  hasExternalContent: boolean;
+}) {
+  // Keep typing, model selection and empty workspace creation available. An
+  // early send must not run against a still-empty selection or queue a send.
+  const waitingForModel =
+    Boolean(input.waitingForInitialModel) && hasSendableComposerContent(input);
+  return {
+    isSubmitDisabled: input.submitDisabled || waitingForModel,
+    isSubmitLoading: input.submitLoading || waitingForModel,
+  };
+}
+
 function hasSendableComposerContent(input: {
   hasText: boolean;
   attachments: readonly ComposerAttachment[];
@@ -1343,8 +1363,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       submitButtonAccessibilityLabel,
       submitButtonTestID,
       submitIcon,
-      isSubmitDisabled,
-      isSubmitLoading,
+      isSubmitDisabled: submitDisabled,
+      isSubmitLoading: submitLoading,
       preserveHeightOnSubmit,
       attachments,
       cwd,
@@ -1404,6 +1424,14 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     // this boundary, so publish empty/non-empty transitions without rerendering for every key.
     const initialHasLiveText = value.trim().length > 0;
     const [hasLiveText, setHasLiveText] = useState(initialHasLiveText);
+    const { isSubmitDisabled, isSubmitLoading } = resolveSubmitAvailability({
+      submitDisabled,
+      submitLoading,
+      waitingForInitialModel: props.waitingForInitialModel,
+      hasText: hasLiveText,
+      attachments,
+      hasExternalContent,
+    });
     const hasLiveTextRef = useRef(initialHasLiveText);
     const rootRef = useRef<View | null>(null);
     const inputWrapperRef = useRef<View | null>(null);
@@ -2245,6 +2273,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
             compact={isCompact}
             onRenderedLinesChange={setRenderedLines}
             focusHintVisible={
+              !isCompact &&
               !isFullscreen &&
               supportsConfigurableComposerSendKeys &&
               !isInputFocused &&
@@ -2482,18 +2511,19 @@ const styles = StyleSheet.create((theme: Theme) => ({
     ...(Platform.OS === "ios" ? { overflow: "hidden" as const } : {}),
     flexShrink: 1,
     flexDirection: "column",
-    gap: theme.spacing[3],
+    gap: theme.spacing[2],
     backgroundColor: theme.colors.surface1,
     borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderAccent,
     borderRadius: COMPOSER_CORNER_RADIUS,
+    ...(isWeb ? theme.shadow.sm : {}),
     paddingTop: COMPOSER_PADDING_TOP,
     paddingBottom: COMPOSER_PADDING_BOTTOM,
     paddingHorizontal: COMPOSER_PADDING_HORIZONTAL,
     ...(isWeb
       ? {
           transitionProperty: "border-color",
-          transitionDuration: "200ms",
+          transitionDuration: "140ms",
           transitionTimingFunction: "ease-in-out",
         }
       : {}),
@@ -2510,7 +2540,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
   // A neutral step up from the resting `border`, never the accent. There is no hover
   // step: `surface3` is fainter than the resting border in the pure black theme.
   inputWrapperFocused: {
-    borderColor: theme.colors.borderFocus,
+    borderColor: theme.colors.surface4,
   },
   // The band the fullscreen glyph sits in is the input's own padding, so a tap
   // anywhere in it (under the glyph, or where the glyph would be) is a tap on the
@@ -2539,8 +2569,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     right: 0,
     paddingLeft: theme.spacing[2],
     fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
-    opacity: 0.5,
+    color: theme.colors.foregroundExtraMuted,
   },
   unmeasuredFocusHint: { opacity: 0 },
   textInput: {
@@ -2556,7 +2585,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     // line box is the same for every line. Web keeps the CSS value.
     ...(isWeb
       ? ({
-          lineHeight: theme.fontSize.content * 1.4,
+          lineHeight: Math.round(theme.fontSize.content * 1.5),
           outlineStyle: "none",
           outlineWidth: 0,
           outlineColor: "transparent",
@@ -2574,6 +2603,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
   // The row keeps a full touch target's height; its disc-sized controls centre in it.
   buttonRow: {
     minHeight: TOOLBAR_CONTROL_HEIGHT,
+    paddingTop: bySizing({ touch: 0, pointer: theme.spacing[1] }),
     flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
@@ -2614,6 +2644,8 @@ const styles = StyleSheet.create((theme: Theme) => ({
     justifyContent: "center",
   },
   attachButtonAnchor: {
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.interactionHighlight,
     width: TOOLBAR_DISC_SIZE,
     height: TOOLBAR_DISC_SIZE,
     alignItems: "center",
@@ -2643,7 +2675,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     width: TOOLBAR_DISC_SIZE,
     height: TOOLBAR_DISC_SIZE,
     borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2652,17 +2684,17 @@ const styles = StyleSheet.create((theme: Theme) => ({
     height: TOOLBAR_DISC_SIZE,
     paddingHorizontal: theme.spacing[3],
     borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   sendButtonLabel: {
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.medium,
-    color: theme.colors.accentForeground,
+    color: theme.colors.primaryForeground,
   },
   iconButtonHovered: {
-    backgroundColor: theme.colors.surface2,
+    backgroundColor: theme.colors.surface3,
   },
   discPressed: {
     opacity: 0.7,
@@ -2702,4 +2734,4 @@ const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
 const iconForegroundMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const iconForegroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
-const iconAccentForegroundMapping = (theme: Theme) => ({ color: theme.colors.accentForeground });
+const iconPrimaryForegroundMapping = (theme: Theme) => ({ color: theme.colors.primaryForeground });

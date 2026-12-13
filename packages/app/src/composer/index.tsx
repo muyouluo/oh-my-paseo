@@ -235,6 +235,7 @@ const EMPTY_ATTACHMENT_SCOPE_KEYS: readonly string[] = [];
 const NO_PLUGIN_CLIENT_SLASH_COMMANDS: PluginClientSlashCommand[] = [];
 
 const noopCallback = () => {};
+const skipTextSubscription = () => noopCallback;
 
 function resolveIsComposerLocked(
   submitBehavior: "clear" | "preserve-and-lock",
@@ -2472,8 +2473,27 @@ function ComposerContentImpl({
 
   const isSubmitLoadingVisible =
     isProcessing || isSubmitLoading || isUploadingFile || pendingNativeImagePastes > 0;
+  // A dropped host cannot accept a send or a queued turn. Leave the editor live,
+  // and never replay a keystroke or button press when the connection returns.
+  const waitingForHost = Boolean(serverId) && (!isConnected || !client);
   const isSubmitDisabled =
-    isSubmitLoadingVisible || (waitForForgeAutoAttachOnSubmit && isForgeResolving);
+    waitingForHost ||
+    isSubmitLoadingVisible ||
+    (waitForForgeAutoAttachOnSubmit && isForgeResolving);
+
+  // Existing chats have a reconnecting toast. In a creation form show the reason
+  // with the draft, without storing a stale transport failure in the form error.
+  const offlineForm = waitingForHost && Boolean(onSubmitMessage);
+  const readOfflineDraft = () =>
+    offlineForm &&
+    (hasExternalContent ||
+      selectedAttachments.length > 0 ||
+      textSource.getSnapshot().trim() !== "");
+  const offlineDraft = useSyncExternalStore(
+    offlineForm ? textSource.subscribe : skipTextSubscription,
+    readOfflineDraft,
+    readOfflineDraft,
+  );
 
   // Disable drops while submitting/uploading: the submit path clears and restores attachments,
   // so a drop in that window would be lost or land on a locked draft. `disabled` hides the
@@ -2491,7 +2511,11 @@ function ComposerContentImpl({
   // Focusing the composer on a touch screen raises the on-screen keyboard over the conversation.
   const messageInputAutoFocus = autoFocus && isDesktopWebBreakpoint && hasFinePointer;
   const submitLoadingPressHandler = isAgentRunning ? handleCancelAgent : undefined;
-  const displayError = externalError || sendError || failedStartupSettings?.errorMessage;
+  const displayError =
+    externalError ||
+    sendError ||
+    failedStartupSettings?.errorMessage ||
+    (offlineDraft ? t("workspace.terminal.hostDisconnected") : null);
   const sendErrorNode = useMemo(
     () =>
       displayError ? (
@@ -2578,6 +2602,7 @@ function ComposerContentImpl({
         submitIcon={submitIcon}
         isSubmitDisabled={isSubmitDisabled}
         isSubmitLoading={isSubmitLoadingVisible}
+        waitingForInitialModel={agentControls?.isModelLoading && !agentControls.selectedProvider}
         preserveHeightOnSubmit={submitBehavior === "preserve-and-lock"}
         attachments={selectedAttachments}
         cwd={cwd}

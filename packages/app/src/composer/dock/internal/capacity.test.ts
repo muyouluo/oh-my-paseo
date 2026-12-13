@@ -82,6 +82,32 @@ describe("composer viewport", () => {
     expect(updateComposerCapacity(closed, { ...viewport, keyboardShift: 250 }).capacity).toBe(303);
   });
 
+  it.each([true, false])(
+    "drops a stale portrait reservation in a short landscape window (centered=%s)",
+    (centered) => {
+      const portrait = {
+        height: 760,
+        bottomInset: centered ? 60 : 0,
+        safeAreaBottom: 20,
+        keyboardGap: 12,
+        keyboardShift: 311,
+        centered,
+      };
+      const open = updateComposerCapacity(undefined, portrait);
+      const rotated = { ...portrait, height: 319, safeAreaBottom: 0, keyboardGap: 0 };
+      const typing = updateComposerCapacity(open, rotated);
+      expect(typing.capacity).toBe(3);
+      const hidden = { ...rotated, keyboardShift: 0 };
+      for (const previous of [open, typing]) {
+        const closed = updateComposerCapacity(previous, hidden);
+        expect(closed).toEqual({ keyboardReserve: 0, capacity: resolveComposerCapacity(hidden) });
+        const reopened = updateComposerCapacity(closed, { ...hidden, keyboardShift: 172 });
+        expect(reopened.keyboardReserve).toBe(172);
+        expect(reopened.capacity).toBe(142);
+      }
+    },
+  );
+
   it("remeasures the viewport without forgetting the keyboard reservation", () => {
     const open = updateComposerCapacity(undefined, {
       height: 582,

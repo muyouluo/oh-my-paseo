@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   describeCompactTimeAgo,
   describeTimeAgo,
@@ -7,7 +7,27 @@ import {
   formatDuration,
   formatMessageTimestamp,
   formatTimeAgo,
+  formatTimeOfDay,
 } from "./time";
+
+it("updates the clock after the device moves to a different UTC offset", () => {
+  const initialZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const instant = new Date("2026-10-29T07:00:00Z");
+  try {
+    vi.stubEnv("TZ", "UTC");
+    const before = formatTimeOfDay(instant);
+    vi.stubEnv("TZ", "Asia/Shanghai");
+    const after = formatTimeOfDay(instant);
+    expect(before).not.toBe(after);
+    expect(after).toBe(
+      new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(instant),
+    );
+  } finally {
+    // On Windows deleting TZ alone may leave the changed zone in effect.
+    vi.stubEnv("TZ", initialZone);
+    vi.unstubAllEnvs();
+  }
+});
 
 describe("formatTimeAgo", () => {
   const now = new Date("2026-07-16T12:00:00.000Z");
@@ -122,7 +142,7 @@ describe("formatMessageTimestamp", () => {
     const date = new Date(2026, 4, 14, 12, 23);
     const formatted = formatMessageTimestamp(date, now);
     expect(formatted).toMatch(/12:23/);
-    expect(formatted).not.toMatch(/Thursday|Wednesday/);
+    expect(formatted).not.toContain(date.toLocaleDateString(undefined, { weekday: "long" }));
   });
 
   it("includes weekday for timestamps within the last 6 days", () => {
@@ -130,7 +150,7 @@ describe("formatMessageTimestamp", () => {
     const now = new Date(2026, 4, 14, 17, 30);
     const date = new Date(2026, 4, 11, 22, 12);
     const formatted = formatMessageTimestamp(date, now);
-    expect(formatted).toMatch(/Monday/);
+    expect(formatted).toContain(date.toLocaleDateString(undefined, { weekday: "long" }));
     expect(formatted).toMatch(/10:12 PM|22:12/);
   });
 
@@ -140,16 +160,20 @@ describe("formatMessageTimestamp", () => {
     const now = new Date(2026, 8, 25, 11, 47);
     const date = new Date(2026, 8, 18, 12, 2);
     const formatted = formatMessageTimestamp(date, now);
-    expect(formatted).toMatch(/Sep|September/);
+    expect(formatted).toContain(
+      date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+    );
     expect(formatted).toMatch(/18/);
-    expect(formatted).not.toMatch(/Friday/);
+    expect(formatted).not.toContain(date.toLocaleDateString(undefined, { weekday: "long" }));
   });
 
   it("includes full date for older timestamps", () => {
     const now = new Date(2026, 4, 14, 17, 30);
     const date = new Date(2026, 3, 1, 9, 5);
     const formatted = formatMessageTimestamp(date, now);
-    expect(formatted).toMatch(/Apr|April/);
+    expect(formatted).toContain(
+      date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+    );
     expect(formatted).toMatch(/2026/);
   });
 });

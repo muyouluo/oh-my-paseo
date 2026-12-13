@@ -157,6 +157,12 @@ function describe(entry: UsageReportEntry, windowLabel: string): string {
   return `${formatUsageAccountName(entry)} ${windowLabel}`;
 }
 
+function periodSuffix(value: string, t: TFunction): string {
+  if (value === "wk") return t("providerUsage.labels.weekShort");
+  if (value === "mo") return t("providerUsage.labels.monthShort");
+  return value;
+}
+
 function pinnedWindow(
   entry: UsageReportEntry,
   window: UsageWindow,
@@ -171,8 +177,8 @@ function pinnedWindow(
     key: `${entry.id}/${window.id}`,
     label: `${describe(entry, name)} ${formatDisplayPct(percent, preferences.displayAs, undefined, t)}`,
     valueText: formatPct(percent),
-    shortLabel,
-    compactLabel: compactShortLabel(shortLabel),
+    shortLabel: periodSuffix(shortLabel, t),
+    compactLabel: periodSuffix(compactShortLabel(shortLabel), t),
     meter: { percent, tone: windowTone(window) },
   };
 }

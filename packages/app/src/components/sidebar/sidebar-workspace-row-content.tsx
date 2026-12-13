@@ -1,12 +1,9 @@
 import { memo, useMemo, useCallback, useState, type ReactNode } from "react";
-import { Text, View, type PointerEvent, type ViewStyle } from "react-native";
+import { Text, View, type PointerEvent } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Check from "lucide-react-native/icons/check";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
-import Folder from "lucide-react-native/icons/folder";
-import FolderGit2 from "lucide-react-native/icons/folder-git-2";
-import Monitor from "lucide-react-native/icons/monitor";
 import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-mark";
 import { bySizing } from "@/components/ui/control-geometry";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -36,18 +33,16 @@ import { WorkspaceWaitingCount } from "@/components/sidebar/workspace-waiting-co
 import { SIDEBAR_ROW_TITLE_LINE } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
-import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { OpenWorkspaceChats } from "@/components/sidebar/open-workspace-chats";
 import { getStatusDotColor } from "@/utils/status-dot-color";
 import {
   STATUS_INDICATOR_ALERT_SIZE,
-  STATUS_INDICATOR_DOT_SIZE,
   STATUS_INDICATOR_FILLED_DOT_SIZE,
 } from "@/utils/status-indicator-geometry";
 import { shouldRenderSyncedStatusLoader } from "@/utils/status-loader";
 import { StatusRing } from "@/components/status-ring";
 import { StatusWaitingRing } from "@/components/status-ring/waiting";
 import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
-import { DensityIcon } from "@/components/ui/density-icon";
 import { SCRIM_WIDTH, TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
 import {
   ARCHIVE_BUTTON_FOOTPRINT,
@@ -72,6 +67,8 @@ const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
 export function SidebarWorkspaceRowFrame({
   workspace,
+  selected,
+  isCreating = false,
   isDragging = false,
   isEditingTitle = false,
   isSelectionMode = false,
@@ -79,6 +76,8 @@ export function SidebarWorkspaceRowFrame({
   children,
 }: {
   workspace: SidebarWorkspaceEntry;
+  selected: boolean;
+  isCreating?: boolean;
   isDragging?: boolean;
   /** Hover would fade the kebab in over the title being edited and open the hover card. */
   isEditingTitle?: boolean;
@@ -124,11 +123,9 @@ export function SidebarWorkspaceRowFrame({
     hoverHandlers,
   });
 
-  if (revealsWithoutHover) {
-    return content;
-  }
-
-  return (
+  const row = revealsWithoutHover ? (
+    content
+  ) : (
     <WorkspaceHoverCard
       workspace={workspace}
       prHint={workspace.prHint}
@@ -137,6 +134,14 @@ export function SidebarWorkspaceRowFrame({
     >
       {content}
     </WorkspaceHoverCard>
+  );
+
+  if (isCreating || isSelectionMode || isEditingTitle || isDragging || showArchiveIndicator)
+    return row;
+  return (
+    <OpenWorkspaceChats workspace={workspace} selected={selected}>
+      {row}
+    </OpenWorkspaceChats>
   );
 }
 
@@ -172,14 +177,14 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   isSelectionMode = false,
   isBulkSelected = false,
   shortcutNumber = null,
-  showShortcutBadge = false,
-  reserveIdleStatusIndicatorSpace = true,
-  titleEditor = null,
+  showShortcutBadge,
+  reserveIdleStatusIndicatorSpace,
+  titleEditor,
   children,
 }: {
   workspace: SidebarWorkspaceRowSubject;
   hostBadge?: HostBadgeModel | null;
-  /** Hoisted rows use their project icon as the leading visual because no project row contains them. */
+  /** The project is named on the second line when no project header contains this row. */
   leadingProjectName?: string | null;
   leadingProjectIconDataUri?: string | null;
   serviceSummary?: WorkspaceServiceSummary | null;
@@ -223,7 +228,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     leadingVisual = (
       <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
     );
-  } else if (leadingProjectName) {
+  } else if (leadingProjectName && isArchived) {
     leadingVisual = (
       <ProjectStatusIndicator
         iconDataUri={leadingProjectIconDataUri}
@@ -240,7 +245,6 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     leadingVisual = (
       <WorkspaceStatusIndicator
         bucket={workspace.statusBucket}
-        workspaceKind={workspace.workspaceKind}
         loading={isLoading}
         reserveIdleSpace={reserveIdleStatusIndicatorSpace}
       />
@@ -274,8 +278,11 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
           </View>
           <View style={metaStyle}>
             <WorkspaceMetaRow
-              currentBranch={workspace.currentBranch}
+              currentBranch={
+                workspace.currentBranch === workspaceLabel ? null : workspace.currentBranch
+              }
               projectName={leadingProjectName}
+              projectIconDataUri={isArchived ? null : leadingProjectIconDataUri}
               hostBadge={hostBadge ?? null}
               prHint={workspace.prHint}
               serviceSummary={serviceSummary}
@@ -310,13 +317,15 @@ function useRowTextStyles({
   backdrop: SidebarSurfaceBackdrop;
   isArchiving: boolean;
 }) {
-  const highlighted = isHovered || isBulkSelected;
+  const selected = backdrop === "surfaceSidebarSelected";
+  const highlighted = isHovered || isBulkSelected || selected;
   const receded = isArchived && archivedRowRecedes(backdrop);
   return useMemo(
     () => ({
       titleStyle: [
         styles.workspaceBranchText,
         highlighted && styles.workspaceBranchTextHovered,
+        selected && styles.workspaceBranchTextSelected,
         isCreating && styles.workspaceBranchTextCreating,
         receded && archivedMarkStyles.receded,
         isArchiving && styles.workspaceBranchTextArchiving,
@@ -324,7 +333,7 @@ function useRowTextStyles({
       leadingStyle: [styles.leadingVisualWrapper, isArchiving && styles.archivingDimmed],
       metaStyle: [receded && archivedMarkStyles.receded, isArchiving && styles.archivingDimmed],
     }),
-    [highlighted, isCreating, receded, isArchiving],
+    [highlighted, selected, isCreating, receded, isArchiving],
   );
 }
 
@@ -385,12 +394,10 @@ function WorkspaceSelectionCheckbox({
 
 function WorkspaceStatusIndicator({
   bucket,
-  workspaceKind,
   loading = false,
   reserveIdleSpace = true,
 }: {
   bucket: SidebarWorkspaceEntry["statusBucket"];
-  workspaceKind: SidebarWorkspaceEntry["workspaceKind"];
   loading?: boolean;
   reserveIdleSpace?: boolean;
 }) {
@@ -430,14 +437,6 @@ function WorkspaceStatusIndicator({
     );
   }
 
-  if (bucket === "attention") {
-    return (
-      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-attention">
-        <View style={styles.standaloneStatusDot} />
-      </View>
-    );
-  }
-
   if (bucket === "done") {
     // An idle row still gets a dot rather than an empty slot. Nested rows are marked as
     // workspaces by indentation alone, and with nothing in the leading slot the rail has no
@@ -450,38 +449,11 @@ function WorkspaceStatusIndicator({
     ) : null;
   }
 
-  let KindIcon: typeof Monitor;
-  if (workspaceKind === "local_checkout") KindIcon = Monitor;
-  else if (workspaceKind === "worktree") KindIcon = FolderGit2;
-  else KindIcon = Folder;
-
-  const dotColorStyle = getStatusDotColorStyle(bucket);
   return (
     <View style={styles.workspaceStatusDot} testID={`workspace-status-indicator-${bucket}`}>
-      <DensityIcon icon={KindIcon} size="sm" color="foregroundMuted" />
-      {dotColorStyle ? <StatusDotOverlay dotColorStyle={dotColorStyle} /> : null}
+      <View style={styles.standaloneStatusDot(bucket)} />
     </View>
   );
-}
-
-function StatusDotOverlay({ dotColorStyle }: { dotColorStyle: ViewStyle }) {
-  return <View style={[styles.statusDotOverlay, dotColorStyle]} />;
-}
-
-function getStatusDotColorStyle(bucket: SidebarStateBucket) {
-  switch (bucket) {
-    case "needs_input":
-      return styles.statusDotNeedsInput;
-    case "failed":
-      return styles.statusDotFailed;
-    case "running":
-    case "waiting":
-      return styles.statusDotRunning;
-    case "attention":
-      return styles.statusDotAttention;
-    case "done":
-      return null;
-  }
 }
 
 export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => ({
@@ -825,21 +797,12 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  statusDotOverlay: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    width: STATUS_INDICATOR_DOT_SIZE,
-    height: STATUS_INDICATOR_DOT_SIZE,
-    borderRadius: theme.borderRadius.full,
-    borderWidth: 1,
-  },
-  standaloneStatusDot: {
+  standaloneStatusDot: (bucket: "attention" | "failed" | "running") => ({
     width: STATUS_INDICATOR_FILLED_DOT_SIZE,
     height: STATUS_INDICATOR_FILLED_DOT_SIZE,
     borderRadius: theme.borderRadius.full,
-    backgroundColor: getStatusDotColor({ theme, bucket: "attention" }) ?? undefined,
-  },
+    backgroundColor: getStatusDotColor({ theme, bucket }) ?? undefined,
+  }),
   idleStatusDot: {
     width: STATUS_INDICATOR_FILLED_DOT_SIZE,
     height: STATUS_INDICATOR_FILLED_DOT_SIZE,
@@ -854,7 +817,7 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.base,
     fontWeight: "400",
     lineHeight: TITLE_LINE_HEIGHT,
-    opacity: 0.76,
+    opacity: 0.86,
     flex: 1,
     minWidth: 0,
   },
@@ -866,26 +829,14 @@ const styles = StyleSheet.create((theme) => ({
   workspaceBranchTextCreating: {
     opacity: 0.92,
   },
+  workspaceBranchTextSelected: {
+    color: theme.colors.foregroundSidebarSelected,
+    fontWeight: theme.fontWeight.medium,
+  },
   workspaceBranchTextHovered: {
     opacity: 1,
   },
   workspaceBranchTextArchiving: {
     opacity: 0.45,
-  },
-  statusDotNeedsInput: {
-    backgroundColor: getStatusDotColor({ theme, bucket: "needs_input" }) ?? undefined,
-    borderColor: theme.colors.surface0,
-  },
-  statusDotFailed: {
-    backgroundColor: getStatusDotColor({ theme, bucket: "failed" }) ?? undefined,
-    borderColor: theme.colors.surface0,
-  },
-  statusDotRunning: {
-    backgroundColor: getStatusDotColor({ theme, bucket: "running" }) ?? undefined,
-    borderColor: theme.colors.surface0,
-  },
-  statusDotAttention: {
-    backgroundColor: getStatusDotColor({ theme, bucket: "attention" }) ?? undefined,
-    borderColor: theme.colors.surface0,
   },
 }));

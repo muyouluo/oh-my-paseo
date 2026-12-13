@@ -4,6 +4,7 @@ import type { AgentProviderDefinition } from "@getpaseo/protocol/provider-manife
 import { i18n } from "@/i18n/i18next";
 import {
   buildProviderQualifiedDescription,
+  modelDetail,
   buildProviderSelectorProviders,
   buildSelectableProviderSelectorProviders,
   buildSelectedTriggerLabel,
@@ -14,6 +15,27 @@ import {
   resolveSelectedModelLabel,
   resolveSubmissionReadiness,
 } from "./provider-selection";
+
+describe("model description", () => {
+  const model = {
+    provider: "codex",
+    providerLabel: "Codex",
+    modelId: "a",
+    favoriteKey: "codex:a",
+    modelLabel: "Atlas",
+  };
+  it.each([
+    ["Atlas · Fast", "Fast"],
+    ["Atlas — Fast", "Fast"],
+    ["Atlas - Large", "Large"],
+    ["ATLAS", ""],
+    ["Atlas 2 mini", "Atlas 2 mini"],
+    ["Atlas-fast", "Atlas-fast"],
+    ["", ""],
+  ])("removes only a duplicate provider label in %s", (description, expected) => {
+    expect(modelDetail({ ...model, description })).toBe(expected);
+  });
+});
 
 describe("combined model selector data", () => {
   it("shows a disconnected error for unfinished catalogs while keeping known models", () => {

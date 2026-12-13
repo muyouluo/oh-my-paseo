@@ -2,6 +2,8 @@ import { ActivityIndicator, View, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Folder from "lucide-react-native/icons/folder";
+import { DensityIcon } from "@/components/ui/density-icon";
 import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-mark";
 import { projectIconInitial, ProjectIconView } from "@/components/project-icon-view";
 import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
@@ -94,7 +96,7 @@ export function ProjectLeadingVisual({
   );
 }
 
-// The project icon (the lettered box) is what marks a row as a *project* rather than a
+// The folder or custom project icon marks a row as a *project* rather than a
 // workspace, so it always stays and status annotates it instead of replacing it. Every
 // surfaced bucket lands in the identical corner badge — an amber alert glyph for needs_input,
 // a colored disc for the rest, nothing for done — so the badge reads as one fixed shell and
@@ -228,6 +230,9 @@ function ProjectIcon({
   placeholderInitial: string;
   projectViewKey: string;
 }) {
+  if (!iconDataUri) {
+    return <DensityIcon icon={Folder} color="foregroundMuted" size="md" />;
+  }
   return (
     <DensityProjectIconView
       iconDataUri={iconDataUri}

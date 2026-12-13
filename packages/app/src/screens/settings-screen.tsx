@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   View,
@@ -39,6 +40,13 @@ import PanelLeft from "lucide-react-native/icons/panel-left";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import Layers from "lucide-react-native/icons/layers";
 import Laptop from "lucide-react-native/icons/laptop";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import { DensityIcon } from "@/components/ui/density-icon";
+import { SearchField } from "@/components/ui/search-field";
+import { isOhMyPaseoBuild } from "@/constants/build-profile";
+import { OhMyPaseoMark } from "@/components/icons/oh-my-paseo-mark";
+import { filterSettingsSections } from "./settings/section-search";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { ComboboxTrigger, type ComboboxTriggerState } from "@/components/ui/combobox-trigger";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
@@ -226,6 +234,7 @@ interface HostSectionItem {
 }
 
 const HOST_SECTION_ITEMS: HostSectionItem[] = [
+  { id: "devices", labelKey: "devices.title", icon: Smartphone },
   { id: "providers", labelKey: "settings.hostSections.providers", icon: Boxes },
   { id: "agent-profiles", labelKey: "settings.hostSections.agentProfiles", icon: Layers },
   { id: "tools", labelKey: "settings.hostSections.tools", icon: Sparkles },
@@ -239,7 +248,6 @@ const HOST_SECTION_ITEMS: HostSectionItem[] = [
   },
   { id: "terminals", labelKey: "settings.hostSections.terminals", icon: SquareTerminal },
   { id: "plugins", labelKey: "settings.hostSections.plugins", icon: Blocks },
-  { id: "devices", labelKey: "devices.title", icon: Smartphone },
   { id: "daemon", labelKey: "settings.hostSections.daemon", icon: Server },
 ];
 
@@ -329,6 +337,10 @@ function LanguageMenuItem({ value, activeLocale, selected, onChange }: LanguageM
   );
 }
 
+const appIcon = <DensityIcon icon={Laptop} color="accentBright" size="md" />;
+const permissionIcon = <DensityIcon icon={ShieldCheck} color="accentBright" size="md" />;
+const mark = <OhMyPaseoMark size={20} />;
+
 function GeneralSection({ settings, handleLanguageChange }: GeneralSectionProps) {
   const { t, i18n } = useTranslation();
   const activeLocale = getActiveLocale(i18n.language);
@@ -343,34 +355,43 @@ function GeneralSection({ settings, handleLanguageChange }: GeneralSectionProps)
       )
     : settings.language;
   return (
-    <SettingsSection title={t("settings.general.title")}>
-      <SettingsCard>
-        <SettingsRow
-          label={t("settings.general.language.label")}
-          hint={t("settings.general.language.description")}
-        >
-          <DropdownMenu>
-            <DropdownTrigger accessibilityRole="button" accessibilityLabel={selectedLanguageLabel}>
-              {selectedLanguageLabel}
-            </DropdownTrigger>
-            <DropdownMenuContent side="bottom" align="end" width={300}>
-              {LANGUAGE_OPTIONS.map((option) => (
-                <LanguageMenuItem
-                  key={option.value}
-                  value={option.value}
-                  activeLocale={activeLocale}
-                  selected={settings.language === option.value}
-                  onChange={handleLanguageChange}
-                />
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </SettingsRow>
-        {isNative ? null : <ShowSetupAgainRow />}
-        <PluginExecutionBypassRow />
-        {getExternalProtocolApprovalsHandle() ? <ExternalAppLinksRow /> : null}
-      </SettingsCard>
-    </SettingsSection>
+    <>
+      <SettingsSection title={t("settings.groups.app")} leading={appIcon}>
+        <SettingsCard>
+          <SettingsRow
+            label={t("settings.general.language.label")}
+            hint={t("settings.general.language.description")}
+          >
+            <DropdownMenu>
+              <DropdownTrigger
+                accessibilityRole="button"
+                accessibilityLabel={selectedLanguageLabel}
+              >
+                {selectedLanguageLabel}
+              </DropdownTrigger>
+              <DropdownMenuContent side="bottom" align="end" width={300}>
+                {LANGUAGE_OPTIONS.map((option) => (
+                  <LanguageMenuItem
+                    key={option.value}
+                    value={option.value}
+                    activeLocale={activeLocale}
+                    selected={settings.language === option.value}
+                    onChange={handleLanguageChange}
+                  />
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SettingsRow>
+          {isNative ? null : <ShowSetupAgainRow />}
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection title={t("settings.sections.permissions")} leading={permissionIcon}>
+        <SettingsCard>
+          <PluginExecutionBypassRow />
+          {getExternalProtocolApprovalsHandle() ? <ExternalAppLinksRow /> : null}
+        </SettingsCard>
+      </SettingsSection>
+    </>
   );
 }
 
@@ -578,11 +599,15 @@ function AboutSection({ appVersionText, isDesktopApp, diagnostics }: AboutSectio
     <>
       <SettingsSection title={t("settings.about.title")}>
         <SettingsCard>
-          <SettingsRow label={t("settings.about.appVersion")} hint={t("settings.about.thisDevice")}>
+          <SettingsRow
+            leading={isOhMyPaseoBuild ? mark : undefined}
+            label={isOhMyPaseoBuild ? "Oh My Paseo" : t("settings.about.appVersion")}
+            hint={isOhMyPaseoBuild ? t("workbench.localBuild") : t("settings.about.thisDevice")}
+          >
             <Text style={styles.aboutValue}>{appVersionText}</Text>
           </SettingsRow>
           <WhatsNewRow />
-          {isDesktopApp ? <DesktopAppUpdateRow /> : null}
+          {isDesktopApp && !isOhMyPaseoBuild ? <DesktopAppUpdateRow /> : null}
         </SettingsCard>
       </SettingsSection>
       <DiagnosticsSection {...diagnostics} />
@@ -870,21 +895,25 @@ function useSortedHosts(hosts: HostProfile[], localServerId: string | null): Hos
   return useMemo(() => orderHostsLocalFirst(hosts, localServerId), [hosts, localServerId]);
 }
 
-interface SidebarSectionButtonProps {
-  itemId: SettingsSectionSlug;
+interface SidebarSectionButtonProps<Slug extends SettingsSectionSlug | HostSectionSlug> {
+  itemId: Slug;
   label: string;
+  hint?: string;
+  host?: boolean;
   icon: ComponentType<{ size: number; color: string }>;
   isSelected: boolean;
-  onSelect: (section: SettingsSectionSlug) => void;
+  onSelect: (section: Slug) => void;
 }
 
-function SidebarSectionButton({
+function SidebarSectionButton<Slug extends SettingsSectionSlug | HostSectionSlug>({
   itemId,
   label,
+  hint,
+  host = false,
   icon: IconComponent,
   isSelected,
   onSelect,
-}: SidebarSectionButtonProps) {
+}: SidebarSectionButtonProps<Slug>) {
   const { theme, rt } = useUnistyles();
   const isCompact = useIsCompactFormFactor();
   const handlePress = useCallback(() => {
@@ -899,77 +928,36 @@ function SidebarSectionButton({
     () => [
       sidebarStyles.label,
       isCompact ? sidebarStyles.labelCompact : sidebarStyles.labelWide,
-      isSelected && { color: theme.colors.foreground },
+      isSelected && sidebarStyles.selectedLabel,
     ],
-    [isCompact, isSelected, theme.colors.foreground],
-  );
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
-      onPress={handlePress}
-      testID={`settings-section-${itemId}`}
-      style={itemStyle}
-    >
-      <IconComponent
-        size={densityIconSize(rt, "md")}
-        color={isSelected ? theme.colors.foreground : theme.colors.foregroundMuted}
-      />
-      <Text style={labelStyle} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-interface SidebarHostSectionButtonProps {
-  itemId: HostSectionSlug;
-  label: string;
-  icon: ComponentType<{ size: number; color: string }>;
-  isSelected: boolean;
-  onSelect: (section: HostSectionSlug) => void;
-}
-
-function SidebarHostSectionButton({
-  itemId,
-  label,
-  icon: IconComponent,
-  isSelected,
-  onSelect,
-}: SidebarHostSectionButtonProps) {
-  const { theme, rt } = useUnistyles();
-  const isCompact = useIsCompactFormFactor();
-  const handlePress = useCallback(() => {
-    onSelect(itemId);
-  }, [onSelect, itemId]);
-  const accessibilityState = useMemo(() => ({ selected: isSelected }), [isSelected]);
-  const itemStyle = useMemo(
-    () => makeSidebarItemStyle({ isCompact, isSelected }),
     [isCompact, isSelected],
   );
-  const labelStyle = useMemo(
-    () => [
-      sidebarStyles.label,
-      isCompact ? sidebarStyles.labelCompact : sidebarStyles.labelWide,
-      isSelected && { color: theme.colors.foreground },
-    ],
-    [isCompact, isSelected, theme.colors.foreground],
-  );
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={accessibilityState}
       onPress={handlePress}
-      testID={`settings-host-section-${itemId}`}
+      testID={host ? `settings-host-section-${itemId}` : `settings-section-${itemId}`}
+      aria-pressed={isSelected}
       style={itemStyle}
     >
       <IconComponent
         size={densityIconSize(rt, "md")}
-        color={isSelected ? theme.colors.foreground : theme.colors.foregroundMuted}
+        color={isSelected ? theme.colors.accentBright : theme.colors.foregroundMuted}
       />
-      <Text style={labelStyle} numberOfLines={1}>
-        {label}
-      </Text>
+      <View style={sidebarStyles.labelBox}>
+        <Text style={labelStyle} numberOfLines={1}>
+          {label}
+        </Text>
+        {hint ? (
+          <Text style={sidebarStyles.hit} numberOfLines={1} testID={`settings-match-${itemId}`}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      {isCompact ? (
+        <DensityIcon icon={ChevronRight} size="sm" color="foregroundExtraMuted" />
+      ) : null}
     </Pressable>
   );
 }
@@ -1145,9 +1133,32 @@ function SettingsSidebar({
   const enableBuiltInDaemonOption = useEnableBuiltInDaemonOption();
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
-  const items = SIDEBAR_SECTION_ITEMS.filter((item) =>
-    isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent),
-  );
+  const [filter, setFilter] = useState("");
+  const matches = useMemo(() => {
+    const items = filterSettingsSections(
+      filter,
+      SIDEBAR_SECTION_ITEMS.filter((item) =>
+        isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent),
+      ),
+      t,
+    );
+    const hostItems = hasHosts ? filterSettingsSections(filter, HOST_SECTION_ITEMS, t) : [];
+    const showAddHost =
+      !hasHosts && (!filter.trim() || items.some((entry) => entry.id === "hosts"));
+    return {
+      items,
+      hostItems,
+      showAddHost,
+      empty: items.length === 0 && hostItems.length === 0 && !showAddHost,
+    };
+  }, [filter, hardwareKeyboardPresent, hasHosts, isDesktopApp, t]);
+  const { items, hostItems, showAddHost, empty } = matches;
+  const selectFirstMatch = useCallback(() => {
+    if (!filter.trim()) return;
+    if (items.length > 0) onSelectSection(items[0].id);
+    else if (hostItems.length > 0) onSelectHostSection(hostItems[0].id);
+  }, [filter, items, hostItems, onSelectSection, onSelectHostSection]);
+
   const insets = useSafeAreaInsets();
   const isCompact = useIsCompactFormFactor();
   const isDesktop = layout === "desktop";
@@ -1180,21 +1191,46 @@ function SettingsSidebar({
   if (view.kind === "provider") selectedHostSection = "providers";
   if (view.kind === "plugin" || view.kind === "pluginListing") selectedHostSection = "plugins";
 
+  const search = (
+    <View style={isDesktop ? sidebarStyles.searchWide : sidebarStyles.searchCompact}>
+      <SearchField
+        value={filter}
+        onChangeText={setFilter}
+        placeholder={t("workbench.findSetting")}
+        accessibilityLabel={t("workbench.findSetting")}
+        clearAccessibilityLabel={t("shell.commandCenter.clearSearch")}
+        clearOnEscape
+        fullWidth
+        size={isDesktop ? "sm" : "md"}
+        onSubmitEditing={selectFirstMatch}
+        testID="settings-search"
+        clearTestID="settings-search-clear"
+      />
+    </View>
+  );
   const sidebarBody = (
     <>
-      <SidebarGroup label={t("settings.groups.app")}>
-        {items.map((item) => (
-          <SidebarSectionButton
-            key={item.id}
-            itemId={item.id}
-            label={t(item.labelKey)}
-            icon={item.icon}
-            isSelected={selectedSectionId === item.id}
-            onSelect={onSelectSection}
-          />
-        ))}
-      </SidebarGroup>
-      {hasHosts ? (
+      {empty ? (
+        <Text style={sidebarStyles.noMatch} testID="settings-search-empty">
+          {t("common.empty.noResults")}
+        </Text>
+      ) : null}
+      {items.length > 0 ? (
+        <SidebarGroup label={t("settings.groups.app")}>
+          {items.map((item) => (
+            <SidebarSectionButton
+              key={item.id}
+              itemId={item.id}
+              hint={item.hint}
+              label={t(item.labelKey)}
+              icon={item.icon}
+              isSelected={selectedSectionId === item.id}
+              onSelect={onSelectSection}
+            />
+          ))}
+        </SidebarGroup>
+      ) : null}
+      {hostItems.length > 0 ? (
         <SidebarGroup label={t("settings.groups.host")}>
           <HostPicker
             activeServerId={activeHostServerId}
@@ -1204,10 +1240,12 @@ function SettingsSidebar({
             enableBuiltInDaemonOption={enableBuiltInDaemonOption}
             layout={layout}
           />
-          {HOST_SECTION_ITEMS.map((item) => (
-            <SidebarHostSectionButton
+          {hostItems.map((item) => (
+            <SidebarSectionButton
+              host
               key={item.id}
               itemId={item.id}
+              hint={item.hint}
               label={t(item.labelKey)}
               icon={item.icon}
               isSelected={selectedHostSection === item.id}
@@ -1215,7 +1253,8 @@ function SettingsSidebar({
             />
           ))}
         </SidebarGroup>
-      ) : (
+      ) : null}
+      {showAddHost ? (
         <SidebarGroup>
           <Pressable
             accessibilityRole="button"
@@ -1244,7 +1283,7 @@ function SettingsSidebar({
             </Pressable>
           ) : null}
         </SidebarGroup>
-      )}
+      ) : null}
     </>
   );
 
@@ -1266,6 +1305,7 @@ function SettingsSidebar({
               testID="settings-back-to-workspace"
             />
           </TitlebarDragSurface>
+          {search}
           <ScrollView
             style={sidebarStyles.scrollBody}
             showsVerticalScrollIndicator={false}
@@ -1276,7 +1316,10 @@ function SettingsSidebar({
           </ScrollView>
         </View>
       ) : (
-        sidebarBody
+        <>
+          {search}
+          {sidebarBody}
+        </>
       )}
     </View>
   );
@@ -1772,11 +1815,20 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   // Mobile root: full-screen sidebar-as-list.
   if (isCompactLayout && view.kind === "root") {
     return (
-      <View style={[styles.container, COMPACT_ROOT_TOUCH_STYLE]} onLayout={onContentLayout}>
+      <View
+        style={[
+          styles.container,
+          COMPACT_ROOT_TOUCH_STYLE,
+          Platform.OS === "android" && insetBottomStyle,
+        ]}
+        onLayout={onContentLayout}
+      >
         <BackHeader title={t("settings.title")} onBack={handleBackToWorkspace} />
         <ScrollView
           style={[styles.scrollView, COMPACT_ROOT_TOUCH_STYLE]}
-          contentContainerStyle={insetBottomStyle}
+          contentContainerStyle={Platform.OS === "android" ? undefined : insetBottomStyle}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           <SettingsSidebar
             view={view}
@@ -1943,6 +1995,20 @@ const sidebarStyles = StyleSheet.create((theme) => ({
   sidebarDragArea: {
     position: "relative",
   },
+  searchWide: {
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+  },
+  searchCompact: {
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[2],
+  },
+  noMatch: {
+    textAlign: "center",
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.base,
+    padding: theme.spacing[4],
+  },
   mobileContainer: {
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[2],
@@ -1961,13 +2027,13 @@ const sidebarStyles = StyleSheet.create((theme) => ({
     gap: theme.spacing[0.5],
   },
   groupLabel: {
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.normal,
-    color: theme.colors.foregroundExtraMuted,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.foregroundMuted,
     paddingVertical: theme.spacing[1],
   },
   groupLabelCompact: {
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: theme.spacing[1],
   },
   groupLabelWide: {
     paddingHorizontal: theme.spacing[2],
@@ -1976,8 +2042,8 @@ const sidebarStyles = StyleSheet.create((theme) => ({
     overflow: "hidden",
   },
   islandCompact: {
-    gap: 2,
-    borderRadius: theme.borderRadius["2xl"],
+    gap: 1,
+    borderRadius: theme.borderRadius.xl,
   },
   islandWide: {
     gap: theme.spacing[0.5],
@@ -1990,7 +2056,7 @@ const sidebarStyles = StyleSheet.create((theme) => ({
   },
   itemCompact: {
     gap: theme.spacing[3],
-    minHeight: 52,
+    minHeight: 50,
     paddingHorizontal: theme.spacing[4],
     borderRadius: 0,
     backgroundColor: theme.colors.surface1,
@@ -2002,6 +2068,7 @@ const sidebarStyles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius.lg,
     backgroundColor: "transparent",
   },
+
   itemHovered: {
     backgroundColor: theme.colors.surfaceSidebarHover,
   },
@@ -2012,12 +2079,16 @@ const sidebarStyles = StyleSheet.create((theme) => ({
   itemPressed: {
     backgroundColor: theme.colors.surfaceSidebarSelected,
   },
+  selectedLabel: { color: theme.colors.foreground, fontWeight: theme.fontWeight.medium },
+  labelBox: { flex: 1, minWidth: 0, gap: theme.spacing[0.5] },
+  hit: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted },
   label: {
     color: theme.colors.foregroundMuted,
     fontWeight: theme.fontWeight.normal,
-    flex: 1,
+    flexShrink: 1,
   },
   labelCompact: {
+    color: theme.colors.foreground,
     fontSize: theme.fontSize.lg,
   },
   labelWide: {

@@ -6,6 +6,11 @@ import FolderPlus from "lucide-react-native/icons/folder-plus";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
+import QrCode from "lucide-react-native/icons/qr-code";
+import SquarePen from "lucide-react-native/icons/square-pen";
+import { PairDeviceModal } from "@/devices/pair-device-modal";
+import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
+import { useHosts } from "@/runtime/host-runtime";
 import { useTranslation } from "react-i18next";
 import {
   memo,
@@ -24,6 +29,9 @@ import { useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { WINDOW_NO_DRAG_DATASET } from "@/components/desktop/titlebar-drag-region";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import { openWorkspaceSwitcherSticky } from "@/workspace-switcher";
+import { OhMyPaseoWordmark } from "@/components/icons/oh-my-paseo-mark";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { resolveDesktopSidebarWidth } from "@/components/desktop-sidebar-layout";
@@ -34,11 +42,7 @@ import {
   SIDEBAR_RESIZE_ACTIVATION_OFFSET,
   SIDEBAR_RESIZE_FAIL_OFFSET,
 } from "@/components/sidebar-resize-handle-layout";
-import {
-  leadingLineGap,
-  SIDEBAR_CONTENT_END_INSET,
-  trailingRailMargin,
-} from "@/components/sidebar/sidebar-metrics";
+import { leadingLineGap } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSeparator } from "@/components/sidebar/sidebar-separator";
 import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-scroll";
 import { SidebarToastRegion, SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
@@ -53,8 +57,8 @@ import { SidebarHelpMenu } from "@/components/sidebar/sidebar-help-menu";
 import { SidebarHostPicker } from "@/components/sidebar/sidebar-host-picker";
 import { SidebarFooterOverflowMenu } from "@/components/sidebar/sidebar-footer-overflow-menu";
 import type { SidebarFooterAction } from "@/components/sidebar-footer-layout";
-import { ICON_BUTTON_SIZES, iconSizeFor, mapLayout } from "@/components/ui/control-geometry";
-import { iconButtonChromeHang, useIconButtonChromeStyle } from "@/components/ui/icon-button-chrome";
+import { iconSizeFor, mapLayout } from "@/components/ui/control-geometry";
+
 import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { Shortcut } from "@/components/ui/shortcut";
@@ -400,7 +404,12 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
             />
           </SidebarListTopScrimProvider>
 
-          {!isCompactLayout ? <SidebarCalloutSlot /> : null}
+          {!isCompactLayout ? (
+            <>
+              <SidebarCalloutSlot />
+              <PairPhoneShortcut />
+            </>
+          ) : null}
 
           {!isCompactLayout ? (
             <SidebarFooter
@@ -622,6 +631,39 @@ const SidebarTopChrome = memo(function SidebarTopChrome({
   );
 });
 
+// The wordmark and the keyboard shortcut share the same filtered recent-workspace
+// picker. It validates a workspace again at commit time, including archive/removal.
+function WorkspaceMenu() {
+  const { t } = useTranslation();
+  const active = useActiveWorkspaceSelection();
+  const shortcut = useShortcutKeys("paseo/workspace.switcher.next");
+  const show = useCallback(() => openWorkspaceSwitcherSticky(active), [active]);
+  const label = t("workspaceSwitcher.title");
+  return (
+    <Tooltip delayDuration={300} enabledOnDesktop enabledOnMobile={false}>
+      <TooltipTrigger
+        dataSet={WINDOW_NO_DRAG_DATASET}
+        collapsable={false}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        testID="sidebar-recent-workspaces"
+        style={styles.markButton}
+        onPress={show}
+      >
+        {({ hovered, pressed }) => (
+          <View style={[styles.markContent, (hovered || pressed) && styles.actionHover]}>
+            <OhMyPaseoWordmark />
+            <DensityIcon icon={ChevronDown} color="foregroundMuted" size="xs" />
+          </View>
+        )}
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="start" offset={6}>
+        <IconTooltipContent label={label} shortcutKeys={shortcut} />
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function DesktopSidebarTopChrome({
   isDocked,
   active,
@@ -648,33 +690,80 @@ function DesktopSidebarTopChrome({
   return (
     <View style={styles.sidebarDragArea}>
       <TitlebarDragSurface style={styles.desktopChromeRow}>
-        {showSidebarToggle ? (
-          <WindowSidebarMenuToggle style={styles.topBarLeadingToggle} tooltipSide="bottom" />
-        ) : null}
+        {!hasTopLeftWindowControls ? <WorkspaceMenu /> : null}
         <View style={styles.chromeSpacer} />
+        {hasTopLeftWindowControls ? <WorkspaceMenu /> : null}
         {DEV_BUILD_LABEL ? <DevBuildBadge label={DEV_BUILD_LABEL} /> : null}
-        <View style={styles.topBarActions}>
-          <TopBarIconButton
+        {showSidebarToggle ? <WindowSidebarMenuToggle tooltipSide="bottom" /> : null}
+      </TitlebarDragSurface>
+      <View style={styles.topBarActions}>
+        <View style={styles.searchSlot}>
+          <SidebarQuickAction
             onPress={handleSearch}
             testID="sidebar-search"
             label={searchLabel}
             icon={builtinSidebarNavIcon("search")}
             shortcutKeys={searchKeys}
           />
-          <TopBarIconButton
-            onPress={handleNewWorkspace}
-            testID="sidebar-global-new-workspace"
-            label={newWorkspaceLabel}
-            icon={builtinSidebarNavIcon("new-workspace")}
-            shortcutKeys={newWorkspaceKeys}
-          />
         </View>
-      </TitlebarDragSurface>
+        <SidebarQuickAction
+          onPress={handleNewWorkspace}
+          testID="sidebar-global-new-workspace"
+          label={newWorkspaceLabel}
+          icon={SquarePen}
+          shortcutKeys={newWorkspaceKeys}
+          iconOnly
+        />
+      </View>
     </View>
   );
 }
 
-function TopBarIconButton({
+function PairPhoneShortcut() {
+  const { t } = useTranslation();
+  const hosts = useHosts();
+  const selected = useActiveWorkspaceSelection();
+  const localId = useLocalDaemonServerId();
+  const target =
+    hosts.find((host) => host.serverId === selected?.serverId) ??
+    hosts.find((host) => host.serverId === localId) ??
+    (hosts.length === 1 ? hosts[0] : undefined);
+  // Freeze the selected host for the lifetime of the dialog, even if navigation changes.
+  const [pairing, setPairing] = useState<{ serverId: string; label: string } | null>(null);
+  const open = useCallback(() => {
+    if (target) setPairing({ serverId: target.serverId, label: target.label });
+  }, [target]);
+  const close = useCallback(() => setPairing(null), []);
+  const label = t("workbench.pairPhone");
+  return (
+    <>
+      {target ? (
+        <View style={styles.pairAction}>
+          <SidebarQuickAction
+            onPress={open}
+            testID="sidebar-pair-phone"
+            label={label}
+            detail={target.label}
+            icon={QrCode}
+          />
+        </View>
+      ) : null}
+      {pairing ? (
+        <PairDeviceModal
+          visible
+          title={`${label} · ${pairing.label}`}
+          serverId={pairing.serverId}
+          onClose={close}
+          testID="sidebar-pair-sheet"
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SidebarQuickAction({
+  iconOnly = false,
+  detail,
   onPress,
   testID,
   label,
@@ -686,23 +775,48 @@ function TopBarIconButton({
   label: string;
   icon: LucideIcon;
   shortcutKeys?: ReturnType<typeof useShortcutKeys>;
+  iconOnly?: boolean;
+  detail?: string;
 }) {
-  const buttonStyle = useIconButtonChromeStyle({ size: "large" });
   return (
     <Tooltip delayDuration={300} enabledOnDesktop enabledOnMobile={false}>
       <TooltipTrigger
-        style={buttonStyle}
+        style={styles.actionButton}
         testID={testID}
         nativeID={testID}
         collapsable={false}
         accessible
-        accessibilityLabel={label}
+        accessibilityLabel={detail ? `${label} · ${detail}` : label}
         accessibilityRole="button"
         dataSet={WINDOW_NO_DRAG_DATASET}
         onPress={onPress}
       >
         {({ hovered }) => (
-          <DensityIcon icon={icon} size="md" color={hovered ? "foreground" : "foregroundMuted"} />
+          <View
+            style={[
+              styles.actionBody,
+              iconOnly && styles.composeAction,
+              hovered && styles.actionHover,
+            ]}
+          >
+            <DensityIcon
+              icon={icon}
+              size="md"
+              color={iconOnly || hovered ? "foreground" : "foregroundMuted"}
+              strokeWidth={1.65}
+            />
+            {iconOnly ? null : (
+              <Text style={[styles.actionLabel, hovered && styles.actionActive]} numberOfLines={1}>
+                {label}
+              </Text>
+            )}
+            {detail ? (
+              <Text style={styles.actionDetail} numberOfLines={1}>
+                {detail}
+              </Text>
+            ) : null}
+            {shortcutKeys && !iconOnly ? <Shortcut chord={shortcutKeys} /> : null}
+          </View>
         )}
       </TooltipTrigger>
       <TooltipContent side="bottom" align="center" offset={8} testID={`${testID}-tooltip`}>
@@ -1031,21 +1145,61 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: theme.spacing[4],
-    paddingRight: LIST_INSET + SIDEBAR_CONTENT_END_INSET,
-    borderBottomWidth: theme.borderWidth[1],
-    borderBottomColor: "transparent",
+    paddingRight: LIST_INSET,
+    gap: theme.spacing[1],
   },
-  topBarLeadingToggle: {
-    marginLeft: iconButtonChromeHang("large"),
+  markButton: { flexShrink: 1, minWidth: 0, marginLeft: -theme.spacing[1.5] },
+  markContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1.5],
+    borderRadius: theme.borderRadius.md,
+    paddingHorizontal: theme.spacing[1.5],
+    height: 28,
   },
-  chromeSpacer: {
-    flex: 1,
-  },
+  chromeSpacer: { flex: 1 },
   topBarActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[0.5],
-    marginRight: trailingRailMargin(ICON_BUTTON_SIZES.large),
+    paddingHorizontal: theme.spacing[3],
+    gap: theme.spacing[1.5],
+    paddingVertical: theme.spacing[2],
+  },
+  searchSlot: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: theme.borderRadius.lg,
+    backgroundColor: theme.colors.interactionHighlight,
+  },
+  actionButton: { borderRadius: theme.borderRadius.lg, overflow: "hidden" },
+  actionBody: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    minHeight: 34,
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[1.5],
+    borderRadius: theme.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  composeAction: { width: 34, justifyContent: "center", paddingHorizontal: 0 },
+  actionHover: { backgroundColor: theme.colors.surfaceSidebarHover },
+  actionLabel: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
+    flex: 1,
+  },
+  actionActive: { color: theme.colors.foreground },
+  pairAction: {
+    paddingHorizontal: LIST_INSET,
+    paddingVertical: theme.spacing[0.5],
+  },
+  actionDetail: {
+    maxWidth: "49%",
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
   },
   devBuildBadge: {
     maxWidth: "45%",
@@ -1067,7 +1221,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   footerContainer: {
     borderTopWidth: 1,
-    borderTopColor: "transparent",
+    borderTopColor: theme.colors.border,
   },
   // Buttons sit edge to edge; their own inset spaces the glyphs.
   // As tall as its buttons from the first frame, which places none until the row has measured.

@@ -265,7 +265,29 @@ function centerX(rect: DOMRect): number {
 }
 
 describe("mobile sidebar project row cleanup", () => {
-  it("removes phone project kebab, moves section and project chevrons inline, and aligns right-rail controls on x=368 with zero overlap", async () => {
+  it.each([true, false])(
+    "changes grouping in place without collapsing workspaces, compact=%s",
+    async (compact) => {
+      const container = await mountSidebarList(compact);
+      for (const mode of ["status", "none", "project"] as const) {
+        const control = container.querySelector<HTMLElement>(
+          `[data-testid="sidebar-view-${mode}"]`,
+        )!;
+        expect(control).not.toBeNull();
+        await act(async () => control.click());
+        expect(useSidebarViewStore.getState().groupMode).toBe(mode);
+        const header = container.querySelector('[data-testid="sidebar-workspaces-section-header"]');
+        expect(header?.getAttribute("aria-expanded")).toBe("true");
+        expect(
+          container
+            .querySelector(`[data-testid="sidebar-view-${mode}"]`)
+            ?.getAttribute("aria-selected"),
+        ).toBe("true");
+      }
+    },
+  );
+
+  it("leaves a separate fold button beside the view switcher and aligns phone controls", async () => {
     const container = await mountSidebarList(true);
 
     // 1. Touch-only ProjectKebabMenu is deleted.
@@ -273,7 +295,7 @@ describe("mobile sidebar project row cleanup", () => {
       container.querySelector(`[data-testid="sidebar-project-kebab-${PROJECT_ID}"]`),
     ).toBeNull();
 
-    // 2. Workspaces header chevron is inline after title and visible without hover; Sliders moved out of Workspaces header on compact.
+    // 2. The arrow retains an accessible name without duplicating the label on screen.
     const workspacesTitle = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-workspaces-section-header-title"]',
     );
@@ -283,13 +305,18 @@ describe("mobile sidebar project row cleanup", () => {
     const sliders = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-display-preferences-menu"]',
     );
-    expect(workspacesTitle).not.toBeNull();
+    expect(workspacesTitle).toBeNull();
     expect(workspacesChevron).not.toBeNull();
     expect(sliders).toBeNull();
 
-    const workspacesTitleRect = workspacesTitle!.getBoundingClientRect();
-    const workspacesChevronRect = workspacesChevron!.getBoundingClientRect();
-    expect(workspacesChevronRect.left).toBeGreaterThanOrEqual(workspacesTitleRect.right);
+    const fold = container.querySelector<HTMLElement>(
+      '[data-testid="sidebar-workspaces-section-header"]',
+    )!;
+    const views = container.querySelector<HTMLElement>('[data-testid="sidebar-views"]')!;
+    expect(fold.getAttribute("aria-label")).toBeTruthy();
+    expect(fold.getBoundingClientRect().right).toBeLessThanOrEqual(
+      views.getBoundingClientRect().left,
+    );
 
     // 3. Project header chevron is inline after project name (not on right edge).
     const projectRow = container.querySelector<HTMLElement>(
