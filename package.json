@@ -149,7 +149,7 @@
     "knip": "^5.82.1",
     "lefthook": "^2.1.6",
     "lockfile-lint": "5.1.1",
-    "oxfmt": "0.46.0",
+    "oxfmt": "0.81.0",
     "oxlint": "1.61.0",
     "oxlint-tsgolint": "^0.22.1",
     "patch-package": "^8.0.1",
