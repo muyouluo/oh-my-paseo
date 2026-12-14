@@ -2749,6 +2749,11 @@ export const fr: TranslationResources = {
   providerUsage: {
     checkUsage: "Vérifier l’utilisation",
     checkUsageHint: "S’applique à {{host}} sur tous les appareils",
+    antigravityAfterTurn: "Actualiser Antigravity après chaque réponse",
+    antigravityAfterTurnHint:
+      "Interroge Google après une réponse, au maximum une fois toutes les 30 minutes par compte.",
+    antigravityNotFetched: "Quota Antigravity encore inconnu. Actualisez pour le consulter.",
+    quotaExpired: "Données périmées. Actualisez pour les mettre à jour.",
     off: "L’utilisation est désactivée sur {{host}}.",
     turnOn: "Activer",
 

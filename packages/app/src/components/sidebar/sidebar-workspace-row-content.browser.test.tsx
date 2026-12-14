@@ -11,6 +11,7 @@ import { SidebarWorkspaceRowFrame } from "./sidebar-workspace-row-content";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+const noop = () => {};
 const container = document.createElement("div");
 document.body.appendChild(container);
 const root = createRoot(container);
@@ -63,15 +64,11 @@ describe("SidebarWorkspaceRowFrame", () => {
           <SafeAreaProvider>
             <CompactViewportContext.Provider value={true}>
               <View testID="frame-host">
-                <SidebarWorkspaceRowFrame workspace={workspace} selected={false}>
-                  {({ isHovered, hoverHandlers }) => {
+                <SidebarWorkspaceRowFrame workspace={workspace} selected={false} onPress={noop}>
+                  {({ isHovered }) => {
                     states.push(isHovered);
                     return (
-                      <View
-                        testID="row-hover-target"
-                        data-hovered={isHovered ? "true" : "false"}
-                        {...hoverHandlers}
-                      />
+                      <View testID="row-hover-target" data-hovered={isHovered ? "true" : "false"} />
                     );
                   }}
                 </SidebarWorkspaceRowFrame>
@@ -89,8 +86,8 @@ describe("SidebarWorkspaceRowFrame", () => {
     // The row and its add button share the conversation group without a hover-card wrapper.
     const add = host?.querySelector('[data-testid^="sidebar-new-chat-"]');
     expect(add).toBeTruthy();
-    expect(target?.parentElement?.parentElement).toBe(add?.parentElement);
-    expect(add?.parentElement?.parentElement).toBe(host);
+    expect(target?.parentElement).toBe(add?.parentElement?.parentElement);
+    expect(target?.parentElement?.parentElement).toBe(host);
 
     await act(async () => {
       target?.dispatchEvent(

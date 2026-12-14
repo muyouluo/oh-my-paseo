@@ -2692,6 +2692,11 @@ export const ar: TranslationResources = {
   providerUsage: {
     checkUsage: "التحقق من الاستخدام",
     checkUsageHint: "ينطبق على {{host}} على جميع الأجهزة",
+    antigravityAfterTurn: "تحديث Antigravity بعد كل رد",
+    antigravityAfterTurnHint:
+      "يتحقق من الحصة لدى Google بعد اكتمال الرد، مرة واحدة على الأكثر كل 30 دقيقة لكل حساب.",
+    antigravityNotFetched: "لم يتم التحقق من حصة Antigravity بعد. حدّث لعرضها.",
+    quotaExpired: "انتهت صلاحية البيانات. حدّثها لعرض الحصة.",
     off: "التحقق من الاستخدام متوقف على {{host}}.",
     turnOn: "تشغيل",
 

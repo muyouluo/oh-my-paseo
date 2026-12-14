@@ -1,7 +1,7 @@
 import FilePenLine from "lucide-react-native/icons/file-pen-line";
 import Plus from "lucide-react-native/icons/plus";
 import { generateDraftId } from "@/stores/draft-keys";
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -16,6 +16,7 @@ import type { PointerEvent } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { SIDEBAR_CONTENT_END_INSET } from "./sidebar-metrics";
 import { bySizing } from "@/components/ui/control-geometry";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { resolveAgentLabel } from "@/panels/tab-labels";
@@ -163,15 +164,9 @@ const ChatLink = memo(function ChatLink({
 
 // Read the existing layout for this row only. An inactive workspace keeps its children
 // without highlighting the tab that was focused the last time the user visited it.
-export function OpenWorkspaceChats({
-  workspace,
-  selected,
-  children,
-}: {
-  workspace: SidebarWorkspaceEntry;
-  selected: boolean;
-  children: (chatSelected: boolean, bucket: SidebarStateBucket) => ReactNode;
-}) {
+export function useWorkspaceChats(workspace: SidebarWorkspaceEntry, selected: boolean) {
+  const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
   const { workspaceKey, serverId, workspaceId } = workspace;
   const { layout, hidden, pinned } = useWorkspaceLayoutStore(
     useShallow((state) => ({
@@ -210,33 +205,11 @@ export function OpenWorkspaceChats({
     selected && layout
       ? (findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId ?? null)
       : null;
-  return (
-    <ChatGroup workspace={workspace} chats={chats} focused={focused}>
-      {children}
-    </ChatGroup>
-  );
-}
-
-function ChatGroup({
-  workspace,
-  chats,
-  focused,
-  children,
-}: {
-  workspace: SidebarWorkspaceEntry;
-  chats: WorkspaceChatLink[];
-  focused: string | null;
-  children: (chatSelected: boolean, bucket: SidebarStateBucket) => ReactNode;
-}) {
-  const { t } = useTranslation();
-  const compact = useIsCompactFormFactor();
-  const { workspaceKey, serverId, workspaceId } = workspace;
   const collapsed = useSidebarCollapsedSectionsStore((state) =>
     state.collapsedChatWorkspaceKeys.has(workspaceKey),
   );
   const toggle = useSidebarCollapsedSectionsStore((state) => state.toggleWorkspaceChatsCollapsed);
   const onToggle = useCallback(() => toggle(workspaceKey), [toggle, workspaceKey]);
-  const expanded = useMemo(() => ({ expanded: !collapsed }), [collapsed]);
   const label = workspace.name + ", " + t("workspace.tabs.switcher.title");
   const createChat = useCallback(() => {
     if (collapsed) toggle(workspaceKey);
@@ -272,43 +245,9 @@ function ChatGroup({
       workspace.hasRunningScripts,
     );
   });
-  const row = children(expandedChats && chats.some((c) => c.tabId === focused), badge);
-  // Siblings: disclosing a group must never activate the workspace, drag it or open its preview.
-  return (
-    <>
-      <View style={styles.groupRow}>
-        <View style={styles.workspace}>{row}</View>
-        <PressHighlight
-          accessibilityRole="button"
-          accessibilityLabel={t("workspace.tabs.actions.newAgent") + " · " + workspace.name}
-          testID={`sidebar-new-chat-${workspaceKey}`}
-          onPress={createChat}
-          style={styles.addChat}
-          highlightStyle={styles.hover}
-        >
-          <DensityIcon icon={Plus} color="foregroundMuted" size="sm" />
-        </PressHighlight>
-        {hasChats ? (
-          <PressHighlight
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={expanded}
-            aria-expanded={!collapsed}
-            testID={`sidebar-chats-toggle-${workspaceKey}`}
-            onPress={onToggle}
-            style={styles.toggle}
-            highlightStyle={styles.hover}
-          >
-            <SidebarGroupChevron
-              collapsed={collapsed}
-              testID={`sidebar-chats-chevron-${workspaceKey}`}
-            />
-          </PressHighlight>
-        ) : (
-          <View style={styles.toggle} />
-        )}
-      </View>
-      {expandedChats ? (
+  const list = useMemo(
+    () =>
+      expandedChats ? (
         <View style={[sidebarGroupStyles.children, styles.tree]} testID="sidebar-open-chats">
           <View accessibilityRole="tablist" accessibilityLabel={label} aria-orientation="vertical">
             {chats.map((chat) => (
@@ -324,26 +263,88 @@ function ChatGroup({
             ))}
           </View>
         </View>
+      ) : null,
+    [expandedChats, label, chats, serverId, workspaceId, focused, compact],
+  );
+  return {
+    chatSelected: expandedChats && chats.some((c) => c.tabId === focused),
+    rowBucket: badge,
+    expanded: hasChats ? !collapsed : undefined,
+    onToggle: hasChats ? onToggle : undefined,
+    createChat,
+    list,
+  };
+}
+
+// Only the add button intercepts a press. The chevron belongs to the row underneath.
+export function WorkspaceChatControls({
+  workspace,
+  expanded,
+  showAdd,
+  onAdd,
+}: {
+  workspace: SidebarWorkspaceEntry;
+  expanded: boolean | undefined;
+  showAdd: boolean;
+  onAdd: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View pointerEvents="box-none" style={styles.controls}>
+      {showAdd ? (
+        <PressHighlight
+          accessibilityRole="button"
+          accessibilityLabel={t("workspace.tabs.actions.newAgent") + " · " + workspace.name}
+          testID={`sidebar-new-chat-${workspace.workspaceKey}`}
+          onPress={onAdd}
+          style={styles.addChat}
+          highlightStyle={styles.hover}
+        >
+          <DensityIcon icon={Plus} color="foregroundMuted" size="sm" />
+        </PressHighlight>
       ) : null}
-    </>
+      <View pointerEvents="none" style={styles.chevron}>
+        <SidebarGroupChevron
+          hidden={expanded === undefined}
+          collapsed={!expanded}
+          testID={`sidebar-chats-chevron-${workspace.workspaceKey}`}
+        />
+      </View>
+    </View>
   );
 }
 
+const addWidth = { pointer: 26, touch: 44 };
+const chevronWidth = { pointer: 28, touch: 44 };
+
+export const chatRowStyles = StyleSheet.create({
+  // Reserve both controls so revealing the add button never shifts a title or timestamp.
+  inset: {
+    paddingRight: bySizing({
+      pointer: SIDEBAR_CONTENT_END_INSET + addWidth.pointer + chevronWidth.pointer,
+      touch: SIDEBAR_CONTENT_END_INSET + addWidth.touch + chevronWidth.touch,
+    }),
+  },
+});
+
 const styles = StyleSheet.create((theme) => ({
-  groupRow: { flexDirection: "row", alignItems: "stretch" },
-  workspace: { flex: 1, minWidth: 0 },
+  controls: {
+    position: "absolute",
+    top: 0,
+    bottom: theme.spacing[0.5],
+    right: 0,
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
   addChat: {
-    width: bySizing({ pointer: 26, touch: 44 }),
+    width: bySizing(addWidth),
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: theme.spacing[0.5],
     borderRadius: theme.borderRadius.lg,
   },
-  toggle: {
-    width: bySizing({ pointer: 28, touch: 44 }),
-    paddingRight: theme.spacing[3],
-    borderRadius: theme.borderRadius.lg,
-    marginBottom: theme.spacing[0.5],
+  chevron: {
+    width: bySizing(chevronWidth),
+    paddingRight: SIDEBAR_CONTENT_END_INSET,
     justifyContent: "center",
   },
   tree: {

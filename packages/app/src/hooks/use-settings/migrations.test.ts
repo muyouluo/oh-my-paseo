@@ -38,6 +38,33 @@ function createFailingWriteStorage(failingKey: string): Storage {
 }
 
 describe("migrateAppSettings", () => {
+  it("hides the old workspace time once in Oh My Paseo and respects later opt-ins", async () => {
+    const storage = createInMemoryKeyValueStorage();
+    const settings: AppSettings = {
+      ...settingsWith("steer"),
+      sidebarWorkspaceTrailing: "timestamp",
+    };
+    expect(await migrateAppSettings(settings, storage)).toBe(settings);
+    const upgraded = await migrateAppSettings(settings, storage, undefined, { ohMyPaseo: true });
+    expect(upgraded.sidebarWorkspaceTrailing).toBe("none");
+    expect(JSON.parse(storage.entries.get(APP_SETTINGS_KEY)!).sidebarWorkspaceTrailing).toBe(
+      "none",
+    );
+    expect(await migrateAppSettings(settings, storage, undefined, { ohMyPaseo: true })).toBe(
+      settings,
+    );
+  });
+
+  it.each(["diff", "none"] as const)(
+    "preserves the workspace %s preference on upgrade",
+    async (sidebarWorkspaceTrailing) => {
+      const storage = createInMemoryKeyValueStorage();
+      const settings = { ...settingsWith("steer"), sidebarWorkspaceTrailing };
+      const upgraded = await migrateAppSettings(settings, storage, undefined, { ohMyPaseo: true });
+      expect(upgraded.sidebarWorkspaceTrailing).toBe(sidebarWorkspaceTrailing);
+    },
+  );
+
   it("shows project names once on upgrade to the grouped Oh My Paseo sidebar", async () => {
     const storage = createInMemoryKeyValueStorage();
     const original = settingsWith("steer");

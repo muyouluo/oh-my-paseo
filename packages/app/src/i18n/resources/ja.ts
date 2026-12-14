@@ -2719,6 +2719,11 @@ export const ja: TranslationResources = {
   providerUsage: {
     checkUsage: "使用状況を確認",
     checkUsageHint: "すべてのデバイスで {{host}} に適用",
+    antigravityAfterTurn: "ターン後に Antigravity を更新",
+    antigravityAfterTurnHint:
+      "ターン完了後に Google に残量を問い合わせます。自動更新はアカウントごとに 30 分に 1 回までです。",
+    antigravityNotFetched: "Antigravity の残量は未確認です。更新して確認できます。",
+    quotaExpired: "データが古くなりました。更新してください。",
     off: "{{host}} の使用状況確認はオフです。",
     turnOn: "オンにする",
 

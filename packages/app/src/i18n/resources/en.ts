@@ -2725,6 +2725,11 @@ export const en = {
   providerUsage: {
     checkUsage: "Check usage",
     checkUsageHint: "Applies to {{host}} on every device",
+    antigravityAfterTurn: "Refresh Antigravity after a turn",
+    antigravityAfterTurnHint:
+      "Checks quota with Google after a completed turn, at most once every 30 minutes per account.",
+    antigravityNotFetched: "No Antigravity reading yet. Refresh to check now.",
+    quotaExpired: "Reading expired. Refresh to update.",
     off: "Usage is off on {{host}}.",
     turnOn: "Turn on",
 

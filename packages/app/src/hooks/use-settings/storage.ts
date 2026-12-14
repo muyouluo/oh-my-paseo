@@ -178,7 +178,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   syntaxTheme: "one",
   workspaceTitleSource: "title",
   showConversationBrands: false,
-  sidebarWorkspaceTrailing: "timestamp",
+  sidebarWorkspaceTrailing: isOhMyPaseoBuild ? "none" : "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
   sidebarChecksDisplay: DEFAULT_SIDEBAR_CHECKS_DISPLAY,
   sidebarPluginRowBadgeItems: {},
@@ -280,7 +280,9 @@ const StoredAppSettingsSchema = z
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
     workspaceTitleSource: z.enum(["title", "branch"]).catch("title"),
     showConversationBrands: z.boolean().catch(false),
-    sidebarWorkspaceTrailing: z.enum(["diff", "timestamp", "none"]).catch("timestamp"),
+    sidebarWorkspaceTrailing: z
+      .enum(["diff", "timestamp", "none"])
+      .catch(DEFAULT_CLIENT_SETTINGS.sidebarWorkspaceTrailing),
     sidebarRowItems: SidebarRowItemsSchema,
     sidebarChecksDisplay: z
       .enum(["iconAndText", "icon", "none"])

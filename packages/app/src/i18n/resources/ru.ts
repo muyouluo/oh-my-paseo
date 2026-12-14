@@ -2733,6 +2733,11 @@ export const ru: TranslationResources = {
   providerUsage: {
     checkUsage: "Проверять использование",
     checkUsageHint: "Применяется к {{host}} на всех устройствах",
+    antigravityAfterTurn: "Обновлять Antigravity после ответа",
+    antigravityAfterTurnHint:
+      "После ответа запрашивает квоту у Google, не чаще раза в 30 минут для каждого аккаунта.",
+    antigravityNotFetched: "Квота Antigravity ещё не проверена. Обновите данные для проверки.",
+    quotaExpired: "Данные устарели. Обновите их.",
     off: "Проверка использования отключена на {{host}}.",
     turnOn: "Включить",
 

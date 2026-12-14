@@ -1,14 +1,9 @@
 import { Image, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import favicon from "../../../assets/images/oh-my-paseo/favicon.png";
 
 export function OhMyPaseoMark({ size = 20 }: { size?: number }) {
-  return (
-    <Image
-      accessible={false}
-      source={require("../../../assets/images/oh-my-paseo/favicon.png")}
-      style={styles.icon(size)}
-    />
-  );
+  return <Image accessible={false} source={favicon} style={styles.icon(size)} />;
 }
 
 export function OhMyPaseoWordmark() {

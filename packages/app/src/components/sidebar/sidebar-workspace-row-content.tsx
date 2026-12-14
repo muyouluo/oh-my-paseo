@@ -1,3 +1,5 @@
+import { useWorkspaceRowPress } from "../../../modules/paseo-press-feedback";
+import { useWorkspaceSelectionPress } from "@/sidebar-selection";
 import { memo, useMemo, useCallback, useState, type ReactNode } from "react";
 import { Text, View, type PointerEvent } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -33,7 +35,10 @@ import { WorkspaceWaitingCount } from "@/components/sidebar/workspace-waiting-co
 import { SIDEBAR_ROW_TITLE_LINE } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
-import { OpenWorkspaceChats } from "@/components/sidebar/open-workspace-chats";
+import {
+  useWorkspaceChats,
+  WorkspaceChatControls,
+} from "@/components/sidebar/open-workspace-chats";
 import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
 import { SCRIM_WIDTH, TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
 import { SidebarWorkspaceArchiveButton } from "@/components/sidebar/sidebar-workspace-menu";
@@ -50,38 +55,7 @@ const ThemedCheck = withUnistyles(Check);
 
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
-export function SidebarWorkspaceRowFrame({
-  workspace,
-  selected,
-  isCreating = false,
-  isDragging = false,
-  isEditingTitle = false,
-  isSelectionMode = false,
-  showArchiveIndicator = false,
-  children,
-}: {
-  workspace: SidebarWorkspaceEntry;
-  selected: boolean;
-  isCreating?: boolean;
-  isDragging?: boolean;
-  /** Keep hover actions and the hover card out of the title editor. */
-  isEditingTitle?: boolean;
-  /** Hover cards would cover neighbouring rows while the user clicks through a selection. */
-  isSelectionMode?: boolean;
-  showArchiveIndicator?: boolean;
-  children: (input: {
-    chatSelected: boolean;
-    rowBucket: SidebarWorkspaceEntry["statusBucket"];
-    isHovered: boolean;
-    contextMenuOpen: boolean;
-    onContextMenuOpenChange: (open: boolean) => void;
-    hoverHandlers: {
-      onPointerEnter: (event: PointerEvent) => void;
-      onPointerLeave: (event: PointerEvent) => void;
-    };
-  }) => ReactNode;
-}) {
-  const revealsWithoutHover = useRevealsWithoutHover();
+function useWorkspaceRowHover(isDragging?: boolean, isEditingTitle?: boolean) {
   const [isHovered, setIsHovered] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const handlePointerEnter = useCallback(
@@ -99,40 +73,115 @@ export function SidebarWorkspaceRowFrame({
     setContextMenuOpen(open);
     if (open) setIsHovered(false);
   }, []);
-  const hoverHandlers = useMemo(
-    () => ({ onPointerEnter: handlePointerEnter, onPointerLeave: handlePointerLeave }),
-    [handlePointerEnter, handlePointerLeave],
-  );
-  const row = (chatSelected: boolean, rowBucket: SidebarWorkspaceEntry["statusBucket"]) => {
-    const content = children({
-      chatSelected,
-      rowBucket,
-      isHovered: isHovered && !contextMenuOpen && !isDragging && !isEditingTitle,
-      contextMenuOpen,
-      onContextMenuOpenChange: handleContextMenuOpenChange,
-      hoverHandlers,
-    });
-
-    return revealsWithoutHover ? (
-      content
-    ) : (
-      <WorkspaceHoverCard
-        workspace={workspace}
-        prHint={workspace.prHint}
-        isDragging={isDragging}
-        disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
-      >
-        {content}
-      </WorkspaceHoverCard>
-    );
+  return {
+    isHovered: isHovered && !contextMenuOpen && !isDragging && !isEditingTitle,
+    contextMenuOpen,
+    handleContextMenuOpenChange,
+    handlePointerEnter,
+    handlePointerLeave,
   };
-  // Keep the chat controls mounted during inline rename so the editor keeps the row width.
-  if (isCreating || isSelectionMode || isDragging || showArchiveIndicator)
-    return row(false, workspace.statusBucket);
+}
+
+export function SidebarWorkspaceRowFrame({
+  workspace,
+  selected,
+  onPress,
+  didLongPressRef,
+  onDragPressIn,
+  isCreating,
+  isDragging = false,
+  isEditingTitle,
+  isSelectionMode,
+  showArchiveIndicator,
+  children,
+}: {
+  workspace: SidebarWorkspaceEntry;
+  selected: boolean;
+  onPress: () => void;
+  didLongPressRef?: React.RefObject<boolean>;
+  onDragPressIn?: Parameters<typeof useWorkspaceSelectionPress>[0]["onPressIn"];
+  isCreating?: boolean;
+  isDragging?: boolean;
+  /** Keep hover actions and the hover card out of the title editor. */
+  isEditingTitle?: boolean;
+  /** Hover cards would cover neighbouring rows while the user clicks through a selection. */
+  isSelectionMode?: boolean;
+  showArchiveIndicator?: boolean;
+  children: (input: {
+    chatSelected: boolean;
+    rowBucket: SidebarWorkspaceEntry["statusBucket"];
+    isHovered: boolean;
+    contextMenuOpen: boolean;
+    onContextMenuOpenChange: (open: boolean) => void;
+    chatControls: boolean;
+    expanded: boolean | undefined;
+    press: ReturnType<typeof useWorkspaceSelectionPress>;
+    delayPressIn: number | undefined;
+    feedback: ReactNode;
+  }) => ReactNode;
+}) {
+  const revealsWithoutHover = useRevealsWithoutHover();
+  const {
+    isHovered,
+    contextMenuOpen,
+    handleContextMenuOpenChange,
+    handlePointerEnter,
+    handlePointerLeave,
+  } = useWorkspaceRowHover(isDragging, isEditingTitle);
+  const chats = useWorkspaceChats(workspace, selected);
+  const chatControls = !isCreating && !isSelectionMode && !isDragging && !showArchiveIndicator;
+  const toggle = chatControls ? chats.onToggle : undefined;
+  const navigation = useWorkspaceRowPress({
+    didLongPressRef,
+    onPress: toggle ?? onPress,
+    selected,
+  });
+  const press = useWorkspaceSelectionPress({
+    workspaceKey: workspace.workspaceKey,
+    onNavigate: navigation.onPress,
+    // Fold on release, like a project. A mouse-down may begin a drag instead.
+    onNavigatePressIn: toggle ? undefined : navigation.onPressIn,
+    onPressIn: onDragPressIn,
+  });
+  const expanded = chatControls ? chats.expanded : undefined;
+  const content = children({
+    chatSelected: chatControls && chats.chatSelected,
+    rowBucket: chatControls ? chats.rowBucket : workspace.statusBucket,
+    isHovered,
+    contextMenuOpen,
+    onContextMenuOpenChange: handleContextMenuOpenChange,
+    chatControls,
+    expanded,
+    press,
+    delayPressIn: navigation.delayPressIn,
+    feedback: navigation.feedback,
+  });
   return (
-    <OpenWorkspaceChats workspace={workspace} selected={selected}>
-      {row}
-    </OpenWorkspaceChats>
+    <>
+      <View onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
+        {revealsWithoutHover ? (
+          content
+        ) : (
+          <WorkspaceHoverCard
+            workspace={workspace}
+            prHint={workspace.prHint}
+            isDragging={isDragging}
+            disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
+          >
+            {content}
+          </WorkspaceHoverCard>
+        )}
+        {chatControls ? (
+          <WorkspaceChatControls
+            workspace={workspace}
+            expanded={expanded}
+            showAdd={!isEditingTitle && (revealsWithoutHover || isHovered)}
+            onAdd={chats.createChat}
+          />
+        ) : null}
+      </View>
+      {chatControls ? chats.list : null}
+    </>
   );
 }
 
@@ -153,8 +202,8 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "prHint"
 >;
 
-export function rowAccessibility(selectionMode: boolean, selected: boolean) {
-  return selectionMode ? { checked: selected } : { selected };
+export function rowAccessibility(selectionMode: boolean, selected: boolean, expanded?: boolean) {
+  return selectionMode ? { checked: selected } : { selected, expanded };
 }
 function statusForRow(
   loading: boolean | undefined,

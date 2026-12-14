@@ -103,6 +103,13 @@ test.describe("Model B sidebar shape", () => {
       await openAgentRoute(page, origin);
       await expectAgentTabActive(page, origin.agentId);
       const plus = page.getByTestId(`sidebar-new-chat-${getServerId()}:${other.workspaceId}`);
+      const target = workspaceRow(page, other.workspaceId);
+      await page.mouse.move(0, 0);
+      await expect(target).toBeVisible();
+      await expect(plus).toHaveCount(0);
+      await target.hover();
+      await expect(plus).toBeVisible();
+      await plus.hover();
       await expect(plus).toBeVisible();
       await plus.click();
       const selectedDraft = page.locator(
@@ -112,8 +119,9 @@ test.describe("Model B sidebar shape", () => {
       await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "false");
       await expectComposerVisible(page);
       await expect(page.locator('[data-testid^="workspace-tab-draft_"]')).toHaveCount(0);
-      await workspaceRow(page, origin.workspaceId).click();
+      await page.getByTestId("sidebar-chat-agent_" + origin.agentId).click();
       await expectAgentTabActive(page, origin.agentId);
+      await workspaceRow(page, origin.workspaceId).hover();
       await page.getByTestId(`sidebar-new-chat-${getServerId()}:${origin.workspaceId}`).click();
       await expect(
         page
@@ -182,6 +190,7 @@ test.describe("Model B sidebar shape", () => {
       const rail = page.getByTestId("workspace-inline-tab").filter({ visible: true });
       await expect(rail).toBeVisible();
       const before = await rail.boundingBox();
+      await workspaceRow(page, mock.workspaceId).hover();
       await page.getByTestId(`sidebar-new-chat-${getServerId()}:${mock.workspaceId}`).click();
       await expectComposerVisible(page);
       const tree = page.getByTestId("sidebar-open-chats");
@@ -276,6 +285,7 @@ test.describe("Model B sidebar shape", () => {
         await view.click();
         await expect(view).toHaveAttribute("aria-selected", "true");
         await expect(tree).toHaveCount(1);
+        await expect(tree).toHaveCSS("border-left-width", "0px");
         await expect(first).toBeVisible();
         await expect(second).toBeVisible();
         expect((await second.boundingBox())!.x).toBeGreaterThan((await row.boundingBox())!.x);
@@ -321,7 +331,8 @@ test.describe("Model B sidebar shape", () => {
       const a2 = await chat(a, "Shared title");
       const b1 = await chat(b, "Other");
       const b2 = await chat(b, "Shared title");
-      const fold = (id: string) => page.getByTestId(`sidebar-chats-toggle-${getServerId()}:${id}`);
+      const rowA = workspaceRow(page, a);
+      const rowB = workspaceRow(page, b);
       await gotoWorkspace(page, a);
       await expect(page.getByTestId("sidebar-workspaces-section-header-title")).toHaveCount(0);
       await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(2);
@@ -336,31 +347,46 @@ test.describe("Model B sidebar shape", () => {
       await expect(a2).toHaveAttribute("aria-selected", "true");
       await expect(b2).toHaveAttribute("aria-selected", "false");
       const route = page.url();
-      await fold(b).click();
-      await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+      const key = getServerId() + ":" + b;
+      const chevron = page.getByTestId("sidebar-chats-chevron-" + key);
+      const plus = page.getByTestId("sidebar-new-chat-" + key);
+      const archive = page.getByTestId("sidebar-workspace-archive-button-" + key);
+      const arrow = (await chevron.boundingBox())!;
+      const rowBox = (await rowB.boundingBox())!;
+      expect(arrow.x + arrow.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+      await rowB.hover();
+      await expect(archive).toBeVisible();
+      await plus.hover();
+      await expect(archive).toBeVisible();
+      await page.mouse.click(arrow.x + arrow.width / 2, arrow.y + arrow.height / 2);
+      await expect(rowB).toHaveAttribute("aria-expanded", "false");
       await expect(b1).toHaveCount(0);
       await expect(a2).toHaveAttribute("aria-selected", "true");
       await expect(page).toHaveURL(route);
-      await workspaceRow(page, b).click();
-      await expect(workspaceRow(page, b)).toHaveAttribute("aria-selected", "true");
+      await rowB.click();
+      await expect(b2).toBeVisible();
+      await expect(a2).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(route);
+      await rowB.click();
       await expect(b2).toHaveCount(0);
       await expect(a1).toBeVisible();
       for (const mode of ["status", "none", "project"]) {
         await page.getByTestId(`sidebar-view-${mode}`).click();
-        await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+        await expect(rowB).toHaveAttribute("aria-expanded", "false");
         await expect(a2).toBeVisible();
         await expect(b2).toHaveCount(0);
       }
-      await fold(a).click();
+      await rowA.click();
       await page.reload();
-      await expect(fold(a)).toHaveAttribute("aria-expanded", "false");
-      await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+      await expect(rowA).toHaveAttribute("aria-expanded", "false");
+      await expect(rowB).toHaveAttribute("aria-expanded", "false");
       await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
-      await fold(b).focus();
+      await rowB.focus();
       await page.keyboard.press("Enter");
-      await expect(b2).toHaveAttribute("aria-selected", "true");
-      await fold(b).press("Space");
-      await expect(fold(b)).toHaveAttribute("aria-expanded", "false");
+      await expect(b2).toBeVisible();
+      await expect(b2).toHaveAttribute("aria-selected", "false");
+      await rowB.press("Space");
+      await expect(rowB).toHaveAttribute("aria-expanded", "false");
       await expect(b2).toHaveCount(0);
       await expect(a1).toHaveCount(0);
       await expect(page.getByTestId("workspace-hover-card")).toHaveCount(0);

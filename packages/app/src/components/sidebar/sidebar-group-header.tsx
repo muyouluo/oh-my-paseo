@@ -21,12 +21,8 @@ export const sidebarGroupStyles = StyleSheet.create((theme) => ({
   block: {
     paddingBottom: theme.spacing[2],
   },
-  // The guide follows the parent icon. Workspaces and their conversations each step in once.
   children: {
-    marginLeft: theme.spacing[4],
-    paddingLeft: theme.spacing[1],
-    borderLeftWidth: 1,
-    borderLeftColor: theme.colors.treeGuide,
+    marginLeft: theme.spacing[4] + theme.spacing[1],
   },
   header: {
     minHeight: SIDEBAR_GROUP_HEADER_HEIGHT,

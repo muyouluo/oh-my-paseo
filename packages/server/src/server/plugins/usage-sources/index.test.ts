@@ -6,7 +6,7 @@ import {
   CODEX_ISOLATING_FLAGS as SERVER_CODEX_ISOLATING_FLAGS,
   selectProviderUsageEnv,
 } from "./provider-env.js";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -2159,6 +2159,109 @@ test("an account with one login waiting on retryAt still retries its other faile
   now = 30_000;
   await registry.listReports();
   expect(fetched).toEqual(["limited", "broken", "limited", "broken"]);
+});
+
+test("Antigravity uses the completed session's quota only when opted in, cooling down per account across restarts", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "antigravity-quota-"));
+  let enabled = false;
+  let now = Date.parse("2026-12-14T00:00:00Z");
+  const fetch = vi.fn(
+    async (_input: unknown): Promise<unknown> => ({
+      status: "available",
+      windows: [{ id: "weekly", label: "Weekly", usedPct: 7 }],
+    }),
+  );
+  const create = () => {
+    const registry = new UsageSourceRegistry(
+      () => now,
+      undefined,
+      undefined,
+      {
+        hasAgent: () => true,
+        usageSession: (id) => ({
+          provider: id === "other" ? "codex" : "antigravity",
+          sessionKey: id,
+          env: {},
+          launch: {
+            command: "agy",
+            args: ["acp"],
+            env: { HOME: id, SECRET: "do-not-save", GEMINI_API_KEY: id === "api" ? "key" : "" },
+          },
+        }),
+      },
+      undefined,
+      undefined,
+      { directory, refreshAfterTurn: () => enabled },
+    );
+    registry.register({
+      id: "antigravity",
+      provider: "antigravity",
+      label: "Antigravity",
+      refresh: "manual",
+      discover: async (scope) => {
+        const key = scope.launch?.env.HOME ?? "work";
+        return [{ key, input: { key, token: "do-not-save" } }];
+      },
+      fetch,
+    });
+    return registry;
+  };
+  try {
+    const registry = create();
+    const pushed: UsageReportEntry[] = [];
+    registry.subscribe((entry) => pushed.push(entry));
+    await registry.refreshAntigravityAfterTurn("work");
+    enabled = true;
+    await registry.refreshAntigravityAfterTurn("other");
+    await registry.refreshAntigravityAfterTurn("api");
+    expect((await registry.listReports())[0]?.report.status).toBe("not_fetched");
+    expect(fetch).not.toHaveBeenCalled();
+    await Promise.all([
+      registry.refreshAntigravityAfterTurn("work"),
+      registry.refreshAntigravityAfterTurn("work"),
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(pushed).toMatchObject([
+      { id: "antigravity:work", refresh: "manual", report: { status: "available" } },
+    ]);
+    await registry.refreshAntigravityAfterTurn("personal");
+    expect(fetch).toHaveBeenLastCalledWith({ key: "personal", token: "do-not-save" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const files = await readdir(directory);
+    expect(files).toHaveLength(2);
+    for (const file of files)
+      expect(await readFile(join(directory, file), "utf8")).not.toContain("do-not-save");
+    const restarted = create();
+    now += 900_000;
+    await restarted.refreshAntigravityAfterTurn("work");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now += 899_999;
+    expect(await restarted.listReports()).toMatchObject([
+      { id: "antigravity:work", report: { status: "available", windows: [{ usedPct: 7 }] } },
+    ]);
+    await restarted.refreshAntigravityAfterTurn("work");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now++;
+    fetch.mockResolvedValueOnce({ status: "error", error: "temporary" });
+    await restarted.refreshAntigravityAfterTurn("work");
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect((await restarted.listReports())[0]?.lastSuccessful?.report.windows[0]?.usedPct).toBe(7);
+    await restarted.refreshAntigravityAfterTurn("work");
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await restarted.listReports({ reportIds: ["antigravity:work"], forceRefresh: true });
+    expect(fetch).toHaveBeenCalledTimes(4);
+    now += 1_800_000;
+    enabled = false;
+    await restarted.refreshAntigravityAfterTurn("work");
+    await restarted.listReports();
+    expect(fetch).toHaveBeenCalledTimes(4);
+    for (const file of files) await writeFile(join(directory, file), "bad JSON");
+    const broken = create();
+    expect((await broken.listReports())[0]?.report.status).toBe("not_fetched");
+    expect(fetch).toHaveBeenCalledTimes(4);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 function manualSource(fetch: () => Promise<unknown>) {

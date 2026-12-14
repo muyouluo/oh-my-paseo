@@ -168,18 +168,20 @@ function pinnedWindow(
   window: UsageWindow,
   preferences: UsagePreferences,
   t: TFunction,
+  now: number,
 ): PinnedUsageValue | null {
   const percent = displayPercent(window, preferences.displayAs);
   if (percent === null) return null;
   const name = formatProviderUsageLabel(window.id, window.label, t);
   const shortLabel = window.shortLabel ?? name;
+  const expired = entry.sourceId === "antigravity" && Date.parse(window.resetsAt ?? "") <= now;
   return {
     key: `${entry.id}/${window.id}`,
-    label: `${describe(entry, name)} ${formatDisplayPct(percent, preferences.displayAs, undefined, t)}`,
-    valueText: formatPct(percent),
+    label: `${describe(entry, name)} ${expired ? t("providerUsage.quotaExpired") : formatDisplayPct(percent, preferences.displayAs, undefined, t)}`,
+    valueText: expired ? "—" : formatPct(percent),
     shortLabel: periodSuffix(shortLabel, t),
     compactLabel: periodSuffix(compactShortLabel(shortLabel), t),
-    meter: { percent, tone: windowTone(window) },
+    meter: expired ? null : { percent, tone: windowTone(window) },
   };
 }
 
@@ -235,6 +237,7 @@ export function resolvePinnedUsage(
   reports: readonly UsageReportEntry[],
   preferences: UsagePreferences,
   t: TFunction = i18n.t,
+  now = Date.now(),
 ): PinnedUsageSource[] {
   const pins = effectiveUsagePins(preferences, reports);
   return usageReportsOn(reports, preferences).flatMap((entry) => {
@@ -244,7 +247,7 @@ export function resolvePinnedUsage(
     const pinned = (pin: UsagePin) => pins.some((existing) => sameUsagePin(existing, pin));
     const windows = snapshot.report.windows
       .filter((window) => pinned({ sourceId, windowId: window.id }))
-      .map((window) => pinnedWindow(entry, window, preferences, t));
+      .map((window) => pinnedWindow(entry, window, preferences, t, now));
     const balances = (snapshot.report.balances ?? [])
       .filter((balance) => pinned({ sourceId, balanceId: balance.id }))
       .map((balance) => pinnedBalance(entry, balance, t));

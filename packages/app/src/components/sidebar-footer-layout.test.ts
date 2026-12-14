@@ -20,13 +20,16 @@ function layout(rowWidth: number, controlSize: number) {
 }
 
 describe("sidebar footer layout", () => {
-  it("keeps every action inline at the default width with either sizing", () => {
-    for (const controlSize of [TOUCH, POINTER]) {
-      expect(layout(DEFAULT_SIDEBAR_WIDTH, controlSize)).toEqual({
-        inline: ["add-project", "usage", "hosts", "schedules", "help", "settings"],
-        overflow: [],
-      });
-    }
+  it("keeps pointer actions inline and preserves touch targets at the default width", () => {
+    expect(layout(DEFAULT_SIDEBAR_WIDTH, POINTER)).toEqual({
+      inline: ["add-project", "usage", "hosts", "schedules", "help", "settings"],
+      overflow: [],
+    });
+    // At 276px six 44px controls plus padding need four pixels more than the row.
+    expect(layout(DEFAULT_SIDEBAR_WIDTH, TOUCH)).toEqual({
+      inline: ["add-project", "hosts", "schedules", "settings"],
+      overflow: ["usage", "help"],
+    });
   });
 
   it("keeps every action inline at the minimum width with pointer sizing", () => {

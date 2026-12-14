@@ -383,6 +383,7 @@ export interface PaseoDaemonConfig {
   mcpEnabled?: boolean;
   mcpInjectIntoAgents?: boolean;
   usageEnabled?: boolean;
+  antigravityUsageAfterTurn?: boolean;
   browserToolsEnabled?: boolean;
   git?: {
     maxProcessesPerSecond: number;
@@ -580,7 +581,10 @@ function createInitialMutableDaemonConfig(config: ResolvedDaemonSettings): Mutab
     ...(config.providerCatalogRefreshTimeoutMs !== undefined
       ? { catalogRefreshTimeoutMs: config.providerCatalogRefreshTimeoutMs }
       : {}),
-    usage: { enabled: config.usageEnabled !== false },
+    usage: {
+      enabled: config.usageEnabled !== false,
+      antigravityAfterTurn: config.antigravityUsageAfterTurn === true,
+    },
     // COMPAT(legacyToolsConfig): added in v0.18.2, keep legacy field synced for older clients.
     browserTools: { enabled: tools.groups.browser },
     providers,
@@ -720,6 +724,7 @@ async function assemblePaseoDaemon({
   const tunnelManager = new TunnelManager({ logger });
   const pluginRuntime: PluginService = new PluginService(logger, daemonConfigStore, daemonVersion, {
     tunnelManager,
+    antigravityUsageDirectory: path.join(config.paseoHome, "cache", "antigravity-usage"),
     usageAgents: {
       hasAgent: (id) => agentManager.getAgent(id) !== null,
       usageSession: (id) => agentManager.usageSession(id),
@@ -1132,6 +1137,19 @@ async function assemblePaseoDaemon({
     pluginRuntime.subscribeProviderRegistrations(syncPluginProviders);
   const unsubscribeObservedUsage = agentManager.onUsageObserved((agentId, observation) =>
     pluginRuntime.observeUsage(agentId, observation),
+  );
+  const unsubscribeTurnUsage = agentManager.subscribe(
+    (event) => {
+      if (
+        event.type === "agent_stream" &&
+        event.event.type === "turn_completed" &&
+        event.event.provider === "antigravity" &&
+        !event.event.turnId?.startsWith("command-")
+      ) {
+        pluginRuntime.refreshAntigravityAfterTurn(event.agentId);
+      }
+    },
+    { replayState: false },
   );
 
   const detachAgentStoragePersistence = attachAgentStoragePersistence(
@@ -2223,6 +2241,7 @@ async function assemblePaseoDaemon({
       unsubscribeServiceTunnelStatus();
       await tunnelManager.closeAll().catch(() => undefined);
       unsubscribeObservedUsage();
+      unsubscribeTurnUsage();
       await pluginRuntime.stopAllPlugins().catch(() => undefined);
       await agentProviderRuntime.shutdown().catch(() => undefined);
       await listeners.stop();
@@ -2251,6 +2270,7 @@ async function assemblePaseoDaemon({
       // they serve has been closed, further down.
       unsubscribePluginProviders();
       unsubscribeObservedUsage();
+      unsubscribeTurnUsage();
       unsubscribeServiceTunnelStatus();
       await hubRelationships.stop();
       workspaceReconciliation.dispose();

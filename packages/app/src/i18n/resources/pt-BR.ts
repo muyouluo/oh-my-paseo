@@ -2734,6 +2734,11 @@ export const ptBR: TranslationResources = {
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Aplica-se a {{host}} em todos os dispositivos",
+    antigravityAfterTurn: "Atualizar Antigravity após cada resposta",
+    antigravityAfterTurnHint:
+      "Consulta a cota no Google após uma resposta, no máximo uma vez a cada 30 minutos por conta.",
+    antigravityNotFetched: "A cota do Antigravity ainda não foi consultada. Atualize para vê-la.",
+    quotaExpired: "Dados expirados. Atualize para ver a cota.",
     off: "O uso está desativado em {{host}}.",
     turnOn: "Ativar",
 

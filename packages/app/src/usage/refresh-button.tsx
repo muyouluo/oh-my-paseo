@@ -12,21 +12,28 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
-/**
- * Refreshes every report on the host; spins while a refresh is in flight. On compact it sits in the
- * header's island, so its highlight is round.
- */
-export function UsageRefreshButton({ busy, onRefresh }: { busy: boolean; onRefresh: () => void }) {
+/** Spins during a refresh. The sidebar targets Antigravity, the Usage header targets all reports. */
+export function UsageRefreshButton({
+  busy,
+  onRefresh,
+  label,
+  testID = "usage-refresh-all",
+}: {
+  busy: boolean;
+  onRefresh: () => void;
+  label?: string;
+  testID?: string;
+}) {
   const { t } = useTranslation();
   const compact = useIsCompactFormFactor();
   const iconSize = useIconButtonChromeGlyphSize("small", compact);
   return (
     <ToolbarButton
-      label={t("providerUsage.refreshAll")}
+      label={label ?? t("providerUsage.refreshAll")}
       compact={compact}
       disabled={busy}
       onPress={onRefresh}
-      testID="usage-refresh-all"
+      testID={testID}
     >
       {busy ? (
         <ThemedLoadingSpinner size={iconSize} uniProps={mutedIconColorMapping} />

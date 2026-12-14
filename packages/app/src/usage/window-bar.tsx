@@ -23,10 +23,12 @@ export function UsageWindowBar({
   window,
   displayAs,
   retained = false,
+  expireAtReset = false,
   forecastAt,
   ...pin
 }: UsagePinProps & {
   retained?: boolean;
+  expireAtReset?: boolean;
   forecastAt: string | null;
   window: UsageWindow;
   displayAs: UsageDisplayAs;
@@ -36,11 +38,16 @@ export function UsageWindowBar({
   const now = useRelativeTimeTick({ enabled: window.runsOutAt != null || window.resetsAt != null });
   const pace = usagePace(window, forecastAt, now);
   const forecast = formatPace(pace, now, t);
-  const countdown = formatResetLabel(window.resetsAt, retained, now, t);
+  const expired = expireAtReset && Date.parse(window.resetsAt ?? "") <= now;
+  const countdown = expired
+    ? t("providerUsage.quotaExpired")
+    : formatResetLabel(window.resetsAt, retained, now, t);
   const exactTime = formatResetTime(window.resetsAt, now, t);
 
   const value =
-    shownPct != null ? formatDisplayPct(shownPct, displayAs, i18n.resolvedLanguage, t) : "—";
+    !expired && shownPct != null
+      ? formatDisplayPct(shownPct, displayAs, i18n.resolvedLanguage, t)
+      : "—";
   const datapoints = [countdown, exactTime, forecast?.label ?? null];
   return (
     <UsagePinRow pin={pin} value={value} trailing={datapoints.filter(Boolean).join(" · ")}>
@@ -48,7 +55,7 @@ export function UsageWindowBar({
         label={formatProviderUsageLabel(window.id, window.label, t)}
         value={value}
         datapoints={datapoints}
-        percent={shownPct ?? 0}
+        percent={expired ? null : (shownPct ?? 0)}
         tone={forecast?.tone ?? windowTone(window)}
         pinnable={pin.pinnable}
         pinned={pin.pinned}
@@ -69,7 +76,7 @@ function WindowRowContent({
   label: string;
   value: string;
   datapoints: readonly (string | null)[];
-  percent: number;
+  percent: number | null;
   tone: UsageTone;
   pinnable: boolean;
   pinned: boolean;
@@ -85,7 +92,7 @@ function WindowRowContent({
         </Text>
         {pinnable ? <UsagePinGlyph pinned={pinned} /> : null}
       </View>
-      <UsageMeter percent={percent} tone={tone} />
+      {percent !== null ? <UsageMeter percent={percent} tone={tone} /> : null}
       <UsageDatapointLine datapoints={datapoints} />
     </>
   );

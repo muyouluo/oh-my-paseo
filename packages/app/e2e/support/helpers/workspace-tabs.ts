@@ -175,14 +175,13 @@ export async function createAgentTabFromMenu(page: Page): Promise<void> {
   const selected = page
     .locator('[data-testid^="sidebar-workspace-row-"][aria-selected="true"]')
     .first();
-  if (await currentGroup.isVisible()) {
-    await currentGroup
-      .locator("xpath=preceding-sibling::*[1]")
-      .locator('[data-testid^="sidebar-new-chat-"]')
-      .click();
-    return;
-  }
-  const id = await selected.getAttribute("data-testid", { timeout: 1000 }).catch(() => null);
+  const row = (await currentGroup.isVisible())
+    ? currentGroup
+        .locator("xpath=preceding-sibling::*[1]")
+        .locator('[data-testid^="sidebar-workspace-row-"]')
+    : selected;
+  const id = await row.getAttribute("data-testid", { timeout: 1000 }).catch(() => null);
+  if (id) await row.hover();
   const add = id
     ? page.getByTestId(id.replace("sidebar-workspace-row-", "sidebar-new-chat-"))
     : page.locator('[data-testid^="sidebar-new-chat-"]').filter({ visible: true }).first();

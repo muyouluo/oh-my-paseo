@@ -308,7 +308,9 @@ export const PersistedConfigSchema = z
           })
           .strict()
           .optional(),
-        usage: z.object({ enabled: z.boolean().optional() }).optional(),
+        usage: z
+          .object({ enabled: z.boolean().optional(), antigravityAfterTurn: z.boolean().optional() })
+          .optional(),
         // COMPAT(legacyToolsConfig): added in v0.18.2, remove after 2027-06-01.
         browserTools: z
           .object({

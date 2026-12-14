@@ -197,7 +197,7 @@ describe("FloatingPlusLauncher", () => {
     expect(onTapNewWorkspace).toHaveBeenCalledTimes(4);
   });
 
-  it("pre-mounts up to 3 alphabetically sorted pills with single-letter icons and multi-host badges even when all 3 live on one host", () => {
+  it("pre-mounts up to 3 alphabetically sorted pills with folder icons and multi-host badges even when all 3 live on one host", () => {
     const now = new Date("2026-12-10T10:00:00.000Z");
     const sessionStore = useSessionStore.getState();
     sessionStore.initializeSession("srv-dev", null, 0);
@@ -279,11 +279,11 @@ describe("FloatingPlusLauncher", () => {
       "floating-pill-srv-dev:p-paseo",
     ]);
 
-    const iconTexts = ["srv-dev:p-game", "srv-dev:p-leads", "srv-dev:p-paseo"].map((key) => {
+    for (const key of ["srv-dev:p-game", "srv-dev:p-leads", "srv-dev:p-paseo"]) {
       const iconNode = container.querySelector(`[data-testid="floating-pill-icon-${key}"]`);
-      return iconNode?.textContent?.trim();
-    });
-    expect(iconTexts).toEqual(["G", "L", "P"]);
+      expect(iconNode?.querySelector('[data-icon="Folder"]')).toBeTruthy();
+      expect(iconNode?.parentElement?.textContent).toContain(key.split(":p-")[1]);
+    }
 
     const hostBadges = container.querySelectorAll('[data-testid="host-badge-srv-dev"]');
     expect(hostBadges).toHaveLength(3);

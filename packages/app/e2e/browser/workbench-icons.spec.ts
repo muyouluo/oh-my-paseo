@@ -94,7 +94,6 @@ test("running conversation needs confirmation and passes status up on collapse",
     const chat = page.getByTestId("sidebar-chat-" + tab);
     const key = getServerId() + ":" + seed.workspaceId;
     const row = page.getByTestId("sidebar-workspace-row-" + key).first();
-    const toggle = page.getByTestId("sidebar-chats-toggle-" + key);
     const badge = "project-status-badge";
     await expect(chat.getByTestId(badge)).toBeVisible({ timeout: 18000 });
     await expect(row.getByTestId(badge)).toHaveCount(0);
@@ -103,13 +102,13 @@ test("running conversation needs confirmation and passes status up on collapse",
       .first()
       .waitFor({ state: "visible", timeout: 8000 });
     await page.screenshot({ path: info.outputPath("running.png") });
-    await toggle.click();
+    await row.click();
     await expect(row.getByTestId(badge)).toBeVisible();
     await expect(project.getByTestId(badge)).toHaveCount(0);
     await project.click();
     await expect(project.getByTestId(badge)).toBeVisible();
     await project.click();
-    await toggle.click();
+    await row.click();
     const archive = page.getByTestId("sidebar-archive-" + tab);
     await chat.hover();
     const dialogs: string[] = [];
@@ -165,7 +164,6 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     const second = page.getByTestId("sidebar-chat-agent_" + other.id);
     const key = getServerId() + ":" + seed.workspaceId;
     const row = page.getByTestId("sidebar-workspace-row-" + key).first();
-    const fold = page.getByTestId("sidebar-chats-toggle-" + key);
     const current = page.getByTestId("workspace-current-conversation").filter({ visible: true });
     const project = page.locator('[data-testid^="sidebar-project-row-"]').first();
     await first.click({ timeout: 18000 });
@@ -181,14 +179,14 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     await expect(current).toHaveText("对比 CI 耗时");
     await expect(row).toHaveAttribute("aria-selected", "false");
     await expect(page.locator('[data-testid^="workspace-tab-agent_"]')).toHaveCount(0);
-    await fold.click();
+    await row.click();
     await expect(first).toHaveCount(0);
     await expect(row).toHaveAttribute("aria-selected", "true");
     await project.click();
     await expect(row).toHaveCount(0);
     await expect(project).toHaveAttribute("aria-selected", "true");
     await project.click();
-    await fold.click();
+    await row.click();
     await second.click();
     await expect(current).toHaveText("讨论会话状态图标");
     await current.click();

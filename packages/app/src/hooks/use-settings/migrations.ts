@@ -20,6 +20,10 @@ const MOBILE_CONTENT_16_MIGRATION = "mobile-content-16";
 // upgrading to the new sidebar. Any later choice in Display remains authoritative.
 const OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION = "oh-my-paseo-sidebar-project";
 
+// R15 persisted the timestamp even when the user never opened Display.
+// Apply the quieter default once so explicitly enabling it later survives a restart.
+const OH_MY_PASEO_HIDE_WORKSPACE_TIME = "oh-my-paseo-hide-workspace-time";
+
 /**
  * Brings stored settings up to date, returning what the caller should use. Owns both writes so
  * the marker can only ever be written after the settings it describes: a failed marker write
@@ -59,6 +63,14 @@ export async function migrateAppSettings(
       migrated = { ...migrated, sidebarRowItems: { ...migrated.sidebarRowItems, project: true } };
     }
     applied.add(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION);
+    addedMigration = true;
+  }
+
+  if (options.ohMyPaseo && !applied.has(OH_MY_PASEO_HIDE_WORKSPACE_TIME)) {
+    if (migrated.sidebarWorkspaceTrailing === "timestamp") {
+      migrated = { ...migrated, sidebarWorkspaceTrailing: "none" };
+    }
+    applied.add(OH_MY_PASEO_HIDE_WORKSPACE_TIME);
     addedMigration = true;
   }
 

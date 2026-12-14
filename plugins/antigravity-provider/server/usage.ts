@@ -41,11 +41,14 @@ const response = z.object({
 });
 
 function accountKey(env: ProviderLaunch["env"]): string {
-  return hashAccountKey(
-    path.resolve(
-      env.ANTIGRAVITY_HOME ?? path.join(env.HOME ?? homedir(), ".gemini", "antigravity-cli"),
-    ),
+  const home = path.resolve(
+    env.ANTIGRAVITY_HOME ?? path.join(env.HOME ?? homedir(), ".gemini", "antigravity-cli"),
   );
+  // agy uses a separate token file over SSH. Never reuse a local quota snapshot
+  // across sign-in modes, or include a credential in a persistent identifier.
+  if (env.GEMINI_API_KEY) return hashAccountKey("api-key\0" + home);
+  if (env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY) return hashAccountKey("ssh\0" + home);
+  return hashAccountKey(home);
 }
 
 function formatWindowLabel(name: string, window: string): string {
@@ -105,8 +108,8 @@ export class Usage {
       icon: "icon.svg",
       input,
       provider: "antigravity",
-      // Each `agy -p /usage` refreshes the quota on Google's backend, and Google publishes no safe
-      // polling interval. Google's CLI maintainers ask callers to run it only when the user asks.
+      // Never poll on a timer or list. Each call refreshes Google's backend. Oh My Paseo offers
+      // an explicit host opt-in to a rate-limited refresh after a completed Antigravity turn.
       refresh: "manual",
       discover: async (scope) => {
         if (scope.kind === "session" && scope.provider !== "antigravity") return [];
@@ -129,7 +132,7 @@ export class Usage {
             launch.command,
             [...launch.args.slice(0, acpIndex), "-p", "/usage", "--output-format", "json"],
             {
-              env: launch.env,
+              env: { ...launch.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
               timeout: 18_000,
               maxBuffer: 1024 * 1024,
             },

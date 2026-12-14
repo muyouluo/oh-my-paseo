@@ -437,6 +437,7 @@ function usageNotice(
   now: number,
 ): string | null {
   if (entry.report.status === "not_fetched") {
+    if (entry.sourceId === "antigravity") return t("providerUsage.antigravityNotFetched");
     return t("providerUsage.notFetched", { source: entry.sourceLabel });
   }
   if (deferredRetryAt && entry.deferredRefreshAcknowledged) {

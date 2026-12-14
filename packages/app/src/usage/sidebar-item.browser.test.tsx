@@ -6,6 +6,7 @@ import { i18n } from "@/i18n/i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PinnedUsageSource, UsageSidebarItemState } from "./pinned";
 import { UsageItemButton } from "./sidebar-item";
+import { UsageRefreshButton } from "./refresh-button";
 
 beforeEach(() => vi.stubGlobal("React", React));
 
@@ -79,7 +80,45 @@ afterEach(() => {
   }
 });
 
+function refreshShortcut(refresh: () => void) {
+  return (
+    <UsageRefreshButton
+      busy={false}
+      onRefresh={refresh}
+      label="Refresh Antigravity"
+      testID="sidebar-antigravity-refresh"
+    />
+  );
+}
+
 describe("UsageItemButton measurement and hover stability", () => {
+  it("keeps the Antigravity shortcut separate from opening Usage", async () => {
+    const open = vi.fn();
+    const refresh = vi.fn();
+    const container = mount(
+      <UsageItemButton
+        label="Usage"
+        state={STATE_1}
+        errorLabel="Error"
+        onPress={open}
+        trailing={refreshShortcut(refresh)}
+      />,
+    );
+    const trigger = container.querySelector<HTMLElement>('[data-testid="sidebar-usage"]')!;
+    const button = container.querySelector<HTMLElement>(
+      '[data-testid="sidebar-antigravity-refresh"]',
+    )!;
+    await expect.poll(() => trigger.getAttribute("aria-busy")).toBe("false");
+    expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
+      button.getBoundingClientRect().left + 1,
+    );
+    act(() => button.click());
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    act(() => trigger.click());
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("unmounts off-screen measurement copies once settled and avoids re-rendering PinnedUsageLine on hover/press", async () => {
     itemCommits = 0;
 

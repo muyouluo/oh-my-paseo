@@ -1,0 +1,8 @@
+{
+  "name": "oh-my-paseo-shared-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsgo --noEmit -p tsconfig.json"
+  }
+}

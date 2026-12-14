@@ -87,6 +87,7 @@ interface PluginRuntimePort {
 }
 
 interface PluginServiceDependencies {
+  antigravityUsageDirectory?: string;
   usageAgents?: AgentUsageLookup;
   tunnelManager?: TunnelManager;
   settingsDirectory?: string;
@@ -155,6 +156,15 @@ export class PluginService {
       dependencies.usageAgents,
       undefined,
       USAGE_DISCOVERY_TTL_MS,
+      dependencies.antigravityUsageDirectory
+        ? {
+            directory: dependencies.antigravityUsageDirectory,
+            refreshAfterTurn: () => {
+              const usage = this.configStore.get().usage;
+              return usage?.enabled !== false && usage?.antigravityAfterTurn === true;
+            },
+          }
+        : undefined,
     );
     this.tunnelManager = dependencies.tunnelManager ?? null;
     this.runtime =
@@ -313,6 +323,12 @@ export class PluginService {
 
   subscribeUsageReports(listener: (entry: UsageReportEntry) => void): () => void {
     return this.usageSources.subscribe(listener);
+  }
+
+  refreshAntigravityAfterTurn(agentId: string): void {
+    void this.usageSources.refreshAntigravityAfterTurn(agentId).catch((err) => {
+      this.logger.warn({ err, agentId }, "Failed to refresh Antigravity quota after turn");
+    });
   }
 
   /** Merges usage an agent observed into its account's report; see UsageSourceRegistry. */

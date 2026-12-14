@@ -2752,6 +2752,11 @@ export const es: TranslationResources = {
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Se aplica a {{host}} en todos los dispositivos",
+    antigravityAfterTurn: "Actualizar Antigravity tras cada turno",
+    antigravityAfterTurnHint:
+      "Consulta la cuota en Google al terminar el turno, como máximo una vez cada 30 minutos por cuenta.",
+    antigravityNotFetched: "Aún no se ha consultado la cuota de Antigravity. Actualiza para verla.",
+    quotaExpired: "Datos caducados. Actualiza para ver la cuota.",
     off: "El uso está desactivado en {{host}}.",
     turnOn: "Activar",
 

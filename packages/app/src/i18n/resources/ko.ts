@@ -2719,6 +2719,12 @@ export const ko: TranslationResources = {
   providerUsage: {
     checkUsage: "사용량 확인",
     checkUsageHint: "모든 기기에서 {{host}}에 적용",
+    antigravityAfterTurn: "대화 후 Antigravity 새로 고침",
+    antigravityAfterTurnHint:
+      "응답이 끝나면 Google에서 할당량을 확인합니다. 계정별로 30분에 한 번만 자동으로 확인합니다.",
+    antigravityNotFetched:
+      "아직 Antigravity 할당량을 확인하지 않았습니다. 새로 고침을 눌러 확인하세요.",
+    quotaExpired: "데이터가 만료되었습니다. 새로 고침하세요.",
     off: "{{host}}의 사용량 확인이 꺼져 있습니다.",
     turnOn: "켜기",
 

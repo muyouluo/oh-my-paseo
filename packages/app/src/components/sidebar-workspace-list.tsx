@@ -1,4 +1,4 @@
-import { useWorkspaceRowPress } from "../../modules/paseo-press-feedback";
+import { chatRowStyles } from "@/components/sidebar/open-workspace-chats";
 import {
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_ROW_PADDING,
@@ -117,7 +117,6 @@ import {
   useIsSidebarSelectionMode,
   useIsWorkspaceBulkSelected,
   useSidebarSelectionStore,
-  useWorkspaceSelectionPress,
 } from "@/sidebar-selection";
 import { useLimitedSidebarGroup } from "@/components/sidebar/use-limited-sidebar-group";
 import {
@@ -975,30 +974,15 @@ function WorkspaceRowInner({
     ...dragAttributes
   } = dragHandleProps?.attributes ?? {};
 
-  const {
-    onPress: handleNavigatePress,
-    onPressIn: handleNavigatePressIn,
-    delayPressIn,
-    feedback,
-  } = useWorkspaceRowPress({
-    didLongPressRef: interaction.didLongPressRef,
-    onPress,
-    selected,
-  });
-
-  const { onPress: handleRowPress, onPressIn: handleRowPressIn } = useWorkspaceSelectionPress({
-    workspaceKey: workspace.workspaceKey,
-    onNavigate: handleNavigatePress,
-    onNavigatePressIn: handleNavigatePressIn,
-    onPressIn: interaction.handlePressIn,
-  });
-
   const isEditingTitle = titleEditor !== null;
   const disableDrag = isEditingTitle || isSelectionMode;
 
   return (
     <SidebarWorkspaceRowFrame
       workspace={workspace}
+      onPress={onPress}
+      didLongPressRef={interaction.didLongPressRef}
+      onDragPressIn={interaction.handlePressIn}
       selected={selected}
       isCreating={isCreating}
       isDragging={isDragging}
@@ -1010,12 +994,16 @@ function WorkspaceRowInner({
         isHovered,
         contextMenuOpen,
         onContextMenuOpenChange,
-        hoverHandlers,
+        chatControls,
+        expanded,
+        press,
+        delayPressIn,
+        feedback,
         chatSelected,
         rowBucket,
       }) => {
         const rowSelected = isSelectionMode ? isBulkSelected : selected && !chatSelected;
-        const accessibilityState = rowAccessibility(isSelectionMode, rowSelected);
+        const accessibilityState = rowAccessibility(isSelectionMode, rowSelected, expanded);
         const serviceSummary = showsServiceStatus
           ? selectWorkspaceServiceSummary(workspace.scripts)
           : null;
@@ -1036,7 +1024,6 @@ function WorkspaceRowInner({
             {...(disableDrag ? null : dragHandleProps?.listeners)}
             ref={dragHandleProps?.setActivatorNodeRef as unknown as Ref<View>}
             style={styles.workspaceRowContainer}
-            {...hoverHandlers}
           >
             <SidebarWorkspaceContextMenu
               contextMenuOpen={contextMenuOpen}
@@ -1065,14 +1052,15 @@ function WorkspaceRowInner({
               aria-checked={isSelectionMode ? isBulkSelected : undefined}
               accessibilityRole={isSelectionMode ? "checkbox" : "button"}
               accessibilityState={accessibilityState}
-              style={workspaceRowStyle}
+              aria-expanded={expanded}
+              style={[workspaceRowStyle, chatControls && chatRowStyles.inset]}
               highlightStyle={isEditingTitle ? undefined : styles.workspaceRowPressed}
               onHighlightChange={setIsHighlighted}
               delayPressIn={delayPressIn}
-              onPressIn={isEditingTitle ? undefined : handleRowPressIn}
+              onPressIn={isEditingTitle ? undefined : press.onPressIn}
               onTouchMove={disableDrag ? undefined : interaction.handleTouchMove}
               onPressOut={disableDrag ? undefined : interaction.handlePressOut}
-              onPress={isEditingTitle ? undefined : handleRowPress}
+              onPress={isEditingTitle ? undefined : press.onPress}
               testID={`sidebar-workspace-row-${workspace.workspaceKey}`}
             >
               <SidebarWorkspaceRowContent

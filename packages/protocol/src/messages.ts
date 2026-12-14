@@ -316,7 +316,9 @@ export const MutableDaemonConfigSchema = z
     app: z.object({ baseUrl: z.string() }).optional(),
     catalogRefreshTimeoutMs: z.number().int().positive().optional(),
     // COMPAT(usageSetting): added in v0.14, remove after 2027-05-01.
-    usage: z.object({ enabled: z.boolean() }).optional(),
+    usage: z
+      .object({ enabled: z.boolean(), antigravityAfterTurn: z.boolean().optional() })
+      .optional(),
     // COMPAT(legacyToolsConfig): added in v0.18.2, keep while older clients read browserTools.enabled.
     browserTools: MutableBrowserToolsConfigSchema.default({ enabled: false }),
     providers: z.record(z.string(), MutableDaemonProviderConfigSchema).default({}),
@@ -348,7 +350,9 @@ export const MutableDaemonConfigPatchSchema = z
     mcp: z.object({ injectIntoAgents: z.boolean().optional() }).passthrough().optional(),
     // COMPAT(daemonToolsConfig): added in v0.18.2, optional while older clients omit it.
     tools: MutableDaemonToolsConfigPatchSchema.optional(),
-    usage: z.object({ enabled: z.boolean() }).optional(),
+    usage: z
+      .object({ enabled: z.boolean().optional(), antigravityAfterTurn: z.boolean().optional() })
+      .optional(),
     // COMPAT(legacyToolsConfig): added in v0.18.2, keep while older clients patch browserTools.enabled.
     browserTools: MutableBrowserToolsConfigSchema.partial().optional(),
     providers: z
@@ -4405,6 +4409,7 @@ export const ServerInfoStatusPayloadSchema = z
         hostMultiplexing: z.boolean().optional(),
         // COMPAT(usageSetting): added in v0.14, remove after 2027-05-01.
         usageSetting: z.boolean().optional(),
+        antigravityUsageAfterTurn: z.boolean().optional(),
         usageSources: z.boolean().optional(),
         // COMPAT(daemonToolsConfig): added in v0.18.2, remove gate after 2027-06-01.
         daemonToolsConfig: z.boolean().optional(),
@@ -7761,8 +7766,8 @@ export const UsageReportSchema = z.discriminatedUnion("status", [
   UsageErrorReportSchema,
 ]);
 /**
- * When a usage source fetches. "manual" fetches only on the user's Refresh, never on a list,
- * poll or observation. Absent means "automatic".
+ * A "manual" source never fetches on a list or poll. A host can separately opt in to
+ * refreshing Antigravity on turn completion. Absent means "automatic".
  */
 export const UsageRefreshSchema = z.enum(["automatic", "manual"]);
 export type UsageRefresh = z.infer<typeof UsageRefreshSchema>;

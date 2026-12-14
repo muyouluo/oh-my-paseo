@@ -42,7 +42,7 @@ interface SupportedMutableConfigPatch {
       browser?: boolean;
     };
   };
-  usage?: { enabled: boolean };
+  usage?: MutableDaemonConfigPatch["usage"];
   // COMPAT(legacyToolsConfig): added in v0.18.2, remove after 2027-06-01.
   browserTools?: { enabled?: boolean };
   providers?: MutableDaemonConfig["providers"];
@@ -307,6 +307,7 @@ const RELOADABLE_PATHS = [
   "daemon.tools.groups.changeRequests",
   "daemon.tools.groups.browser",
   "daemon.usage.enabled",
+  "daemon.usage.antigravityAfterTurn",
   "daemon.browserTools.enabled",
   "daemon.hostnames",
   "daemon.cors.allowedOrigins",
@@ -340,6 +341,7 @@ const PERSISTED_TO_MUTABLE_PATH = new Map<string, string>([
   ["daemon.tools.groups.changeRequests", "tools.groups.changeRequests"],
   ["daemon.tools.groups.browser", "tools.groups.browser"],
   ["daemon.usage.enabled", "usage.enabled"],
+  ["daemon.usage.antigravityAfterTurn", "usage.antigravityAfterTurn"],
   ["daemon.browserTools.enabled", "browserTools.enabled"],
   ["daemon.hostnames", "hostnames"],
   ["daemon.cors.allowedOrigins", "cors.allowedOrigins"],
@@ -694,9 +696,10 @@ export class DaemonConfigStore {
     }
     const { removeProviders = [], ...submittedPatch } = parsedPatch;
     const patch = this.foldPatchProfiles(submittedPatch);
-    const { features: speechPatch, ...configPatch } = patch;
+    const { features: speechPatch, usage, ...configPatch } = patch;
     const removedProviders = Array.from(new Set(removeProviders));
     const merged = deepMerge(this.current, configPatch);
+    if (usage) merged.usage = { enabled: true, ...this.current.usage, ...usage };
     merged.providers = withNormalizedProvidersShownModels(merged.providers);
     syncToolsConfigOnMerged(merged, this.current, patch);
     if (speechPatch !== undefined) Object.assign(merged, this.readPatchedSpeech(speechPatch));
@@ -1201,7 +1204,7 @@ function mergeMutableDaemonPatch(
     next.relay = { ...next.relay, requireProtectedSecurity: patch.relay.requireProtectedSecurity };
   }
   mergeToolsDaemonPatch(next, patch);
-  if (patch.usage) next.usage = patch.usage;
+  if (patch.usage) next.usage = { ...next.usage, ...patch.usage };
   if (patch.autoArchiveAfterMerge !== undefined) {
     next.autoArchiveAfterMerge = patch.autoArchiveAfterMerge;
   }

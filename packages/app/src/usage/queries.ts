@@ -378,6 +378,33 @@ export function useUsageHosts(): UsageHost[] {
   );
 }
 
+/** Refresh only the enabled Antigravity cards, leaving all other sources and poll timers alone. */
+export function useAntigravityRefresh(serverId: string, entries: readonly UsageReportEntry[]) {
+  const queryClient = useQueryClient();
+  const { mutate, isPending, isError } = useMutation({
+    mutationKey: [...usageReportsQueryKey(serverId), "refresh-antigravity"],
+    mutationFn: async () => {
+      const { reports } = await requireClient(serverId).listUsageReports({
+        reportIds: entries.map((entry) => entry.id),
+        forceRefresh: true,
+      });
+      const queryKey = usageReportsQueryKey(serverId);
+      const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
+      queryClient.setQueryData<UsageReportEntry[]>(
+        queryKey,
+        (current) =>
+          reports.reduce<UsageReportEntry[] | undefined>(
+            (list, report) => applyPushedReport(list, report),
+            current,
+          ),
+        { updatedAt },
+      );
+    },
+    onError: () => recordUsageRefreshFailure(queryClient, usageReportsQueryKey(serverId), entries),
+  });
+  return { refresh: useCallback(() => mutate(), [mutate]), busy: isPending, failed: isError };
+}
+
 /**
  * Refreshes a host report, or the agent's session reports. The result replaces the card
  * in the requesting view. Host and agent views can use different logins of the same account.

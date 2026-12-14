@@ -2673,6 +2673,10 @@ export const zhCN: TranslationResources = {
   providerUsage: {
     checkUsage: "检查用量",
     checkUsageHint: "在所有设备上应用于 {{host}}",
+    antigravityAfterTurn: "对话结束后刷新 Antigravity 额度",
+    antigravityAfterTurnHint: "每轮对话完成后向 Google 查询，同一账号 30 分钟内最多自动查询一次。",
+    antigravityNotFetched: "尚未查询 Antigravity 额度，点刷新可立即查看。",
+    quotaExpired: "数据已过期，请刷新",
     off: "{{host}} 的用量检查已关闭。",
     turnOn: "开启",
 
