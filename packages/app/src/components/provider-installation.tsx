@@ -19,6 +19,8 @@ export interface ProviderInstallationRead {
   action: ProviderUpdateAction | undefined;
   /** Ask the provider again, skipping the host's caches. */
   refresh: () => void;
+  /** Verify a new installation, bypassing any negative result cached by the host. */
+  reinspect: () => Promise<boolean>;
   /** A refresh is in flight. The last answers stay on screen until the new ones arrive. */
   refreshing: boolean;
 }
@@ -191,5 +193,11 @@ export function useProviderInstallation(input: {
   else updates = { status: "ready", updateCheck: updatesQuery.data ?? null };
 
   const refreshing = refreshInstallation.isPending || refreshUpdates.isPending;
-  return { state, updates, action, refresh, refreshing };
+  const { mutateAsync: inspectAgain } = refreshInstallation;
+  const reinspect = useCallback(async () => {
+    await queryClient.cancelQueries({ queryKey: ["provider-installation", serverId, provider] });
+    const result = await inspectAgain();
+    return result?.inspection?.status === "installed";
+  }, [inspectAgain, provider, queryClient, serverId]);
+  return { state, updates, action, refresh, refreshing, reinspect };
 }

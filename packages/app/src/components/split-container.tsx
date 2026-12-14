@@ -72,7 +72,7 @@ import { useCenterChromeLayout } from "@/shell-layout/provider";
 interface SplitContainerProps {
   layout: WorkspaceLayout;
   /** The full workspace header: title, project row and workspace actions. */
-  renderMainHeader?: (single?: TabHeaderSlot) => ReactNode;
+  renderMainHeader?: (tabs?: TabHeaderSlot) => ReactNode;
   /**
    * The compact workspace header. With one presented pane it carries that pane's tab switcher in
    * place of its tab rail; above a split it carries workspace controls only.
@@ -858,15 +858,9 @@ const SplitPaneView = memo(function SplitPaneView({
     ],
   );
   const renderFrame = useCallback(
-    (row: ReactNode, single?: TabHeaderSlot) => {
-      if (
-        single &&
-        ownsWorkspaceHeader &&
-        !compact &&
-        !focusModeEnabled &&
-        !workspaceHasMultiplePanes
-      ) {
-        const shared = renderMainHeader?.(single);
+    (tabs: TabHeaderSlot) => {
+      if (ownsWorkspaceHeader && !compact && !focusModeEnabled && !workspaceHasMultiplePanes) {
+        const shared = renderMainHeader?.(tabs);
         if (shared) return shared;
       }
       return (
@@ -875,7 +869,7 @@ const SplitPaneView = memo(function SplitPaneView({
           <WindowChromeRegion corners={focusModeEnabled ? "both" : "none"}>
             <TitlebarDragSurface style={styles.paneTabsDragSurface}>
               <WindowChromeSafeArea placement="inline" style={styles.paneTabs}>
-                {row}
+                {tabs.row}
               </WindowChromeSafeArea>
             </TitlebarDragSurface>
           </WindowChromeRegion>

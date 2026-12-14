@@ -3860,6 +3860,20 @@ export const fr: TranslationResources = {
         installed: "Installé",
         notInstalled: "Non installé",
         install: "Installer",
+        installLocally: "Installer en local",
+        installing: "Installation en cours…",
+        loginHint:
+          "Pour vous connecter si nécessaire, exécutez cette commande dans PowerShell\n{{command}}",
+        installFailed: "Échec de l’installation. Réessayez ou consultez les instructions.",
+        downloadFailed: "Échec du téléchargement. Vérifiez votre connexion et réessayez.",
+        integrityFailed:
+          "Installation interrompue car la somme de contrôle diffère de celle de l’éditeur.",
+        packageFailed:
+          "Échec de l’installation du paquet npm. Vérifiez l’accès à registry.npmjs.org.",
+        verifyFailed:
+          "Installation interrompue car la vérification de la version de la CLI a échoué.",
+        detectionFailed:
+          "Installation terminée, mais l’hôte ne trouve pas la CLI. Vérifiez la commande de lancement et actualisez.",
         checking: "Vérification...",
         failed: "Impossible de vérifier l'installation",
         updates: "Mises à jour",

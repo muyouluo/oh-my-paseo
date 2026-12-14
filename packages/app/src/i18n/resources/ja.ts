@@ -3812,6 +3812,18 @@ export const ja: TranslationResources = {
         installed: "インストール済み",
         notInstalled: "未インストール",
         install: "インストール",
+        installLocally: "この PC にインストール",
+        installing: "インストール中…",
+        loginHint:
+          "ログインが必要な場合は PowerShell で次のコマンドを実行してください\n{{command}}",
+        installFailed: "インストールできませんでした。再試行するか、手順を確認してください。",
+        downloadFailed: "ダウンロードできませんでした。接続を確認して再試行してください。",
+        integrityFailed: "チェックサムが配布元の値と一致しないため、インストールを中止しました。",
+        packageFailed:
+          "npm パッケージをインストールできません。registry.npmjs.org への接続を確認してください。",
+        verifyFailed: "CLI のバージョン確認に失敗したため、インストールを中止しました。",
+        detectionFailed:
+          "インストール済みですが、ホストが CLI を検出できません。起動コマンドを確認して更新してください。",
         checking: "確認中...",
         failed: "インストールを確認できませんでした",
         updates: "アップデート",

@@ -137,7 +137,7 @@ describe("settings content presentation", () => {
     expect(adapter.transitionListenerCount("transitionEnd")).toBe(0);
   });
 
-  it("opens the sidebar over compact native Settings root on Back when closed", () => {
+  it("allows native back and swipe to pop Settings while restoring the sidebar", () => {
     const adapter = createTestNavigationAdapter();
     let sidebarOpen = false;
     let openCalls = 0;
@@ -158,7 +158,7 @@ describe("settings content presentation", () => {
     expect(adapter.emitBeforeRemove("POP_TO")).toBe(false);
     expect(openCalls).toBe(0);
 
-    expect(adapter.emitBeforeRemove("GO_BACK")).toBe(true);
+    expect(adapter.emitBeforeRemove("GO_BACK")).toBe(false);
     expect(openCalls).toBe(1);
     expect(sidebarOpen).toBe(true);
 
@@ -167,7 +167,7 @@ describe("settings content presentation", () => {
     expect(openCalls).toBe(1);
 
     sidebarOpen = false;
-    expect(adapter.emitBeforeRemove("POP")).toBe(true);
+    expect(adapter.emitBeforeRemove("POP")).toBe(false);
     expect(openCalls).toBe(2);
 
     detachBack();

@@ -3851,6 +3851,18 @@ export const es: TranslationResources = {
         installed: "Instalado",
         notInstalled: "No instalado",
         install: "Instalar",
+        installLocally: "Instalar en este equipo",
+        installing: "Instalando…",
+        loginHint: "Si necesitas iniciar sesión, ejecuta este comando en PowerShell\n{{command}}",
+        installFailed: "No se pudo instalar. Vuelve a intentarlo o consulta las instrucciones.",
+        downloadFailed: "No se pudo descargar. Comprueba la conexión e inténtalo de nuevo.",
+        integrityFailed:
+          "Se detuvo la instalación porque la suma de verificación no coincide con la del proveedor.",
+        packageFailed:
+          "No se pudo instalar el paquete npm. Comprueba el acceso a registry.npmjs.org.",
+        verifyFailed: "Se detuvo la instalación porque falló la comprobación de versión de la CLI.",
+        detectionFailed:
+          "Instalado, pero el host no encuentra la CLI. Revisa el comando de inicio y actualiza.",
         checking: "Comprobando...",
         failed: "No se pudo comprobar la instalación",
         updates: "Actualizaciones",

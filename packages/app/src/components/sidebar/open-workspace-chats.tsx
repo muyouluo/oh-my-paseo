@@ -1,4 +1,6 @@
 import FilePenLine from "lucide-react-native/icons/file-pen-line";
+import Plus from "lucide-react-native/icons/plus";
+import { generateDraftId } from "@/stores/draft-keys";
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -151,7 +153,6 @@ export function OpenWorkspaceChats({
     () => workspaceChats(currentTabs, autoOpen, hidden),
     [currentTabs, autoOpen, hidden],
   );
-  if (!chats.length) return children;
   const focused =
     selected && layout
       ? (findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId ?? null)
@@ -184,28 +185,52 @@ function ChatGroup({
   const onToggle = useCallback(() => toggle(workspaceKey), [toggle, workspaceKey]);
   const expanded = useMemo(() => ({ expanded: !collapsed }), [collapsed]);
   const label = workspace.name + ", " + t("workspace.tabs.switcher.title");
+  const createChat = useCallback(() => {
+    if (collapsed) toggle(workspaceKey);
+    navigateToWorkspace({
+      serverId,
+      workspaceId,
+      target: { kind: "draft", draftId: generateDraftId() },
+    });
+  }, [collapsed, serverId, workspaceId, toggle, workspaceKey]);
+  const hasChats = chats.length > 0;
+  if (!hasChats && compact) return children;
   // Siblings: disclosing a group must never activate the workspace, drag it or open its preview.
   return (
     <>
       <View style={styles.groupRow}>
         <View style={styles.workspace}>{children}</View>
-        <PressHighlight
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={expanded}
-          aria-expanded={!collapsed}
-          testID={`sidebar-chats-toggle-${workspaceKey}`}
-          onPress={onToggle}
-          style={styles.toggle}
-          highlightStyle={styles.hover}
-        >
-          <SidebarGroupChevron
-            collapsed={collapsed}
-            testID={`sidebar-chats-chevron-${workspaceKey}`}
-          />
-        </PressHighlight>
+        {!compact ? (
+          <PressHighlight
+            accessibilityRole="button"
+            accessibilityLabel={t("workspace.tabs.actions.newAgent") + " · " + workspace.name}
+            testID={`sidebar-new-chat-${workspaceKey}`}
+            onPress={createChat}
+            style={styles.addChat}
+            highlightStyle={styles.hover}
+          >
+            <DensityIcon icon={Plus} color="foregroundMuted" size="sm" />
+          </PressHighlight>
+        ) : null}
+        {hasChats ? (
+          <PressHighlight
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={expanded}
+            aria-expanded={!collapsed}
+            testID={`sidebar-chats-toggle-${workspaceKey}`}
+            onPress={onToggle}
+            style={styles.toggle}
+            highlightStyle={styles.hover}
+          >
+            <SidebarGroupChevron
+              collapsed={collapsed}
+              testID={`sidebar-chats-chevron-${workspaceKey}`}
+            />
+          </PressHighlight>
+        ) : null}
       </View>
-      {!collapsed ? (
+      {hasChats && !collapsed ? (
         <View style={[sidebarGroupStyles.children, styles.tree]} testID="sidebar-open-chats">
           <View accessibilityRole="tablist" accessibilityLabel={label} aria-orientation="vertical">
             {chats.map((chat) => (
@@ -229,6 +254,13 @@ function ChatGroup({
 const styles = StyleSheet.create((theme) => ({
   groupRow: { flexDirection: "row", alignItems: "stretch" },
   workspace: { flex: 1, minWidth: 0 },
+  addChat: {
+    width: bySizing({ pointer: 26, touch: 44 }),
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: theme.spacing[0.5],
+    borderRadius: theme.borderRadius.lg,
+  },
   toggle: {
     width: bySizing({ pointer: 28, touch: 44 }),
     paddingRight: theme.spacing[3],

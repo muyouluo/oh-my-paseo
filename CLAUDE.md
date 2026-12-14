@@ -6,6 +6,8 @@ Oh My Paseo is a local customization of Paseo 0.21.1. It is a mobile app for mon
 
 Use [the local build guide](scripts/oh-my-paseo/README.md) and the [web service guide](oh-my-paseo/README.md) for this fork. The commands below describe upstream development. The signed-in desktop can pass a live `PASEO_HOME` to a shell. Use an isolated home, profile, project and port for tests. Do not stop or replace live services from a development session. Never publish from these workspaces or run upstream deployment workflows.
 
+For Oh My Paseo, keep the R number unchanged during development. Advance it once per planned public release with `scripts/oh-my-paseo/release.py begin --previous <last published number>`. Rebuild candidates with the same number until published. Follow [the fork release guide](scripts/oh-my-paseo/RELEASE.md) from a separate release workspace.
+
 ## Repository map
 
 This is an npm workspace monorepo:

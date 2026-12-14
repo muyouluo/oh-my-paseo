@@ -100,19 +100,36 @@ def validate_release(folder, stamp, tools, java):
     return "".join(f"{digest(file)}  {file.name}\n" for file in files).encode("ascii")
 
 
+def begin_release(manifest, stamp, previous):
+    """Reserve the next release once, even when the build needs several attempts."""
+    require(previous is not None and 0 < previous < 2098999999, "Pass the last published R number with --previous")
+    target = previous + 1
+    require(stamp["revision"] in (previous, target), "Check the last published revision and the manifest")
+    if stamp["revision"] != target:
+        updated = {**stamp, "revision": target}
+        content = "{ " + json.dumps(updated, ensure_ascii=False)[1:-1] + " }\n"
+        manifest.write_bytes(content.encode("utf-8"))
+    return target
+
+
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("mode", choices=("prepare", "verify"))
+    args.add_argument("mode", choices=("begin", "prepare", "verify"))
+    args.add_argument("--previous", type=int, help="Last published R number, only for begin")
     args.add_argument("--folder", type=Path)
     args.add_argument("--tag")
     args.add_argument("--sha256", help="SHA-256 of the original SHA256SUMS file")
     args.add_argument("--sdk", type=Path)
     args.add_argument("--java", type=Path)
     opts = args.parse_args()
-    stamp = json.loads((ROOT / "packages/app/oh-my-paseo.json").read_bytes())
+    manifest = ROOT / "packages/app/oh-my-paseo.json"
+    stamp = json.loads(manifest.read_bytes())
     revision = stamp["revision"]
     require(stamp["product"] == "Oh My Paseo" and type(revision) is int and 0 < revision <= 2098999999,
             "Invalid revision manifest")
+    if opts.mode == "begin":
+        print("Release candidate R", begin_release(manifest, stamp, opts.previous), sep="")
+        return
     tag = f"oh-my-paseo-r{revision}"
     if opts.mode == "verify":
         require(opts.tag == tag, "Tag does not match source revision")
@@ -122,7 +139,8 @@ def main():
                        else Path(os.environ["ANDROID_HOME"]))
     local_java = base / "jdk-21.0.13.1+2/bin/java.exe"
     java = opts.java or (local_java if local_java.is_file() else "java")
-    folder = opts.folder or ROOT / "artifacts" / tag
+    default_dir = f"oh-my-paseo-candidate{revision}" if opts.mode == "prepare" else tag
+    folder = opts.folder or ROOT / "artifacts" / default_dir
     sums = folder / "SHA256SUMS"
     expected = validate_release(folder, stamp, sdk / "build-tools/36.0.0", java)
     if opts.mode == "prepare":

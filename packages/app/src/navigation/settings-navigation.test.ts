@@ -97,7 +97,7 @@ describe("settings navigation sidebar handoff", () => {
     expect(pushed).toEqual(["/settings"]);
   });
 
-  it("opens the sidebar over Settings root on compact without leaving /settings", () => {
+  it("leaves Settings before showing the sidebar so closing it reveals the workspace", () => {
     usePanelStore.getState().showMobileAgent();
     let fallbackCalls = 0;
     const replaced: unknown[] = [];
@@ -108,6 +108,7 @@ describe("settings navigation sidebar handoff", () => {
         canOpenSidebar: true,
         navigateToLastWorkspace: () => {
           fallbackCalls += 1;
+          usePanelStore.getState().showMobileAgent();
           return true;
         },
         replace: (route) => replaced.push(route),
@@ -115,8 +116,26 @@ describe("settings navigation sidebar handoff", () => {
     );
 
     expect(usePanelStore.getState().mobilePanel.target).toBe("agent-list");
-    expect(fallbackCalls).toBe(0);
+    expect(fallbackCalls).toBe(1);
     expect(replaced).toEqual([]);
+    usePanelStore.getState().showMobileAgent();
+    expect(usePanelStore.getState().mobilePanel.target).toBe("agent");
+  });
+
+  it("leaves a compact root with no previous workspace before opening the sidebar", () => {
+    const steps: unknown[] = [];
+    returnFromSettings(
+      { kind: "root" },
+      {
+        canOpenSidebar: true,
+        navigateToLastWorkspace: () => false,
+        canDismiss: () => true,
+        dismissAll: () => steps.push("dismiss"),
+        replace: (route) => steps.push(route),
+        openSidebar: () => steps.push("sidebar"),
+      },
+    );
+    expect(steps).toEqual(["dismiss", "/new", "sidebar"]);
   });
 
   it("returns to last workspace or new workspace when sidebar cannot open (wide or hostless)", () => {

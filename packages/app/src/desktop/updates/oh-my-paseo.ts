@@ -16,7 +16,7 @@ export type UpdateTarget = "web" | "windows" | "android";
 export type ForkUpdate =
   | { kind: "current" }
   | { kind: "preview" }
-  | { kind: "migrate" }
+  | { kind: "migrate"; serverId: string | null }
   | { kind: "reload" | "install"; revision: number }
   | { kind: "download"; revision: number; url: string; digest?: string };
 

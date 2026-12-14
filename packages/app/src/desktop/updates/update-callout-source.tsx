@@ -2,6 +2,8 @@ import Gift from "lucide-react-native/icons/gift";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { Platform, View } from "react-native";
 import { isOhMyPaseoBuild } from "@/constants/build-profile";
+import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
+import { useSessionStore } from "@/stores/session-store";
 import { invokeDesktopCommand } from "@/desktop/electron/invoke";
 import { forkPlatform, forkPresentation, useForkUpdates } from "./fork-install";
 import { useTranslation } from "react-i18next";
@@ -97,6 +99,18 @@ function ForkCallout() {
       testID: "fork-update-callout",
     });
   }, [callouts, phase, state, t, update]);
+  return update?.kind === "migrate" && update.serverId ? (
+    <MigrationObserver serverId={update.serverId} />
+  ) : null;
+}
+
+function MigrationObserver({ serverId }: { serverId: string }) {
+  const connected = useHostRuntimeIsConnected(serverId);
+  const info = useSessionStore((state) => state.sessions[serverId]?.serverInfo);
+  const observeHost = useForkUpdates((state) => state.observeHost);
+  useEffect(() => {
+    if (connected && info) observeHost(info);
+  }, [connected, info, observeHost]);
   return null;
 }
 

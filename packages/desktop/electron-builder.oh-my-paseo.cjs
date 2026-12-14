@@ -6,8 +6,10 @@ const { parse } = require("yaml");
 const original = parse(readFileSync(path.join(__dirname, "electron-builder.yml"), "utf8"));
 const productName = "Oh My Paseo";
 const { revision } = require("../app/oh-my-paseo.json");
-const edition = process.env.OH_MY_PASEO_EDITION ?? "oh-my-paseo-r" + revision;
-if (!/^oh-my-paseo(?:-[a-z0-9]+)*$/i.test(edition)) throw new Error("Invalid Oh My Paseo edition");
+const edition = process.env.OH_MY_PASEO_EDITION ?? "oh-my-paseo-dev";
+if (!/^oh-my-paseo(?:-[a-z0-9]+)*$/i.test(edition) || /^oh-my-paseo-r\d+$/i.test(edition)) {
+  throw new Error("Invalid or reserved Oh My Paseo edition");
+}
 module.exports = {
   ...original,
   appId: "io.github.muyouluo.ohmypaseo",

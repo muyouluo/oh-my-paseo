@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { ProviderInstallationSection } from "@/components/provider-installation-section";
 import { useProviderInstallation } from "@/components/provider-installation";
+import { useLocalProviderInstall } from "./use-local-provider-install";
 import {
   SettingsCard,
   SettingsDetailRow,
@@ -96,6 +97,12 @@ export function ProviderDetail({
   const { provider, presence, label } = detail;
   const { refresh, isRefreshing } = useProvidersSnapshot(serverId);
   const installation = useProviderInstallation({ serverId, provider, visible: true });
+  const install = useLocalProviderInstall({
+    serverId,
+    provider,
+    refresh,
+    reinspect: installation.reinspect,
+  });
   const refreshInstallation = installation.refresh;
   const handleRefresh = useCallback(() => {
     void refresh([provider]);
@@ -126,6 +133,7 @@ export function ProviderDetail({
         state={shownInstallation}
         updates={installation.updates}
         action={installation.action}
+        install={install}
       />
       {sections.models ? (
         <ProviderModels

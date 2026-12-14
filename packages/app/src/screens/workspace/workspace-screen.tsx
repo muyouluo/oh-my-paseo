@@ -3087,14 +3087,14 @@ function WorkspaceScreenContent({
     [normalizedServerId, normalizedWorkspaceId],
   );
   const renderWorkspaceScreenHeader = useCallback(
-    (single?: TabHeaderSlot) =>
-      showScreenHeader && (!single || !isWorkspaceHeaderLoading) ? (
+    (headerTabs?: TabHeaderSlot) =>
+      showScreenHeader ? (
         <ScreenHeader
           left={
             <>
               <SidebarMenuToggle />
               <WorkspaceHeaderTitleBar
-                inlineTab={single}
+                inlineTab={headerTabs}
                 isLoading={isWorkspaceHeaderLoading}
                 title={workspaceHeaderTitle}
                 subtitle={workspaceHeaderSubtitle}

@@ -15,7 +15,7 @@ vi.mock("@getpaseo/server/daemon-control", () => ({
 }));
 vi.mock("node:child_process", () => ({ execFile: host.image, spawn: vi.fn() }));
 
-const instance = { pid: 501, startedAt: 100, listen: "127.0.0.1:61001" };
+const instance = { pid: 501, startedAt: 100, listen: "127.0.0.1:61001", serverId: "local" };
 function harness() {
   const stop = vi.fn().mockResolvedValue(undefined);
   const start = vi.fn().mockResolvedValue(true);
@@ -48,7 +48,7 @@ describe.runIf(process.platform === "win32")("legacy host handover", () => {
   afterEach(() => vi.unstubAllEnvs());
   it("keeps the current host live when a task starts between the probes", async () => {
     const c = harness();
-    expect(await c.check()).toEqual({ kind: "migrate" });
+    expect(await c.check()).toEqual({ kind: "migrate", serverId: "local" });
     host.list.mockResolvedValueOnce([]).mockResolvedValueOnce([{ status: "running" }]);
     expect(await c.apply()).toEqual({ kind: "busy", count: 1 });
     expect(c.stop).not.toHaveBeenCalled();

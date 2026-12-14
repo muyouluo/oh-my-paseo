@@ -7,7 +7,9 @@ import GitBranch from "lucide-react-native/icons/git-branch";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
 import QrCode from "lucide-react-native/icons/qr-code";
-import SquarePen from "lucide-react-native/icons/square-pen";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { SidebarFooterMenuTrigger } from "@/components/sidebar/sidebar-footer-menu-trigger";
 import { PairDeviceModal } from "@/devices/pair-device-modal";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { useHosts } from "@/runtime/host-runtime";
@@ -685,6 +687,12 @@ function DesktopSidebarTopChrome({
     setCommandCenterOpen(true);
   }, [setCommandCenterOpen]);
   const handleNewWorkspace = useOpenNewWorkspace(closeSidebar);
+  const { t } = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const shortcut = useMemo(
+    () => (newWorkspaceKeys ? <Shortcut chord={newWorkspaceKeys} /> : null),
+    [newWorkspaceKeys],
+  );
   const showSidebarToggle = !hasTopLeftWindowControls && (isDocked || active);
 
   return (
@@ -706,14 +714,23 @@ function DesktopSidebarTopChrome({
             shortcutKeys={searchKeys}
           />
         </View>
-        <SidebarQuickAction
-          onPress={handleNewWorkspace}
-          testID="sidebar-global-new-workspace"
-          label={newWorkspaceLabel}
-          icon={SquarePen}
-          shortcutKeys={newWorkspaceKeys}
-          iconOnly
-        />
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <SidebarFooterMenuTrigger
+            icon={Ellipsis}
+            label={t("sidebar.actions.moreActions")}
+            menuOpen={menuOpen}
+            testID="sidebar-global-new-workspace"
+          />
+          <DropdownMenuContent side="bottom" align="end" offset={6} width={222}>
+            <DropdownMenuItem
+              testID="sidebar-global-new-workspace-item"
+              onSelect={handleNewWorkspace}
+              trailing={shortcut}
+            >
+              {newWorkspaceLabel}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </View>
     </View>
   );

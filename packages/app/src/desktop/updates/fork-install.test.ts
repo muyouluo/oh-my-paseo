@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useForkUpdates } from "./fork-install";
-import { readForkUpdate } from "./oh-my-paseo";
+import { currentRevision, readForkUpdate } from "./oh-my-paseo";
 
 const mocks = vi.hoisted(() => ({ platform: { OS: "web" }, invoke: vi.fn(), installer: vi.fn() }));
 vi.mock("react-native", () => ({ Platform: mocks.platform }));
@@ -37,7 +37,7 @@ describe("Oh My Paseo in-app updates", () => {
   });
   it("switches an older local host only after a deliberate action", async () => {
     mocks.invoke
-      .mockResolvedValueOnce({ kind: "migrate" })
+      .mockResolvedValueOnce({ kind: "migrate", serverId: "local" })
       .mockResolvedValueOnce({ kind: "busy", count: 1 })
       .mockResolvedValueOnce({ kind: "migrated" });
     await get().check(true);
@@ -47,6 +47,35 @@ describe("Oh My Paseo in-app updates", () => {
     get().toggleWait();
     await get().apply();
     expect(mocks.invoke).toHaveBeenLastCalledWith("oh_my_paseo_apply", { revision: 0 });
+    expect(get().phase).toBe("migrated");
+    expect(get().update).toBeNull();
+  });
+  it.each(["idle", "busy", "queued", "failed"] as const)(
+    "withdraws a stale %s prompt only for the same upgraded, desktop-managed host",
+    async (phase) => {
+      useForkUpdates.setState({ phase, update: { kind: "migrate", serverId: "local" } });
+      const info = { serverId: "local", desktopManaged: true, ohMyPaseoRevision: currentRevision };
+      get().observeHost({ ...info, serverId: "remote" });
+      get().observeHost({ ...info, desktopManaged: false });
+      get().observeHost({ ...info, ohMyPaseoRevision: currentRevision - 1 });
+      expect(get().phase).toBe(phase);
+      get().observeHost(info);
+      expect(get().phase).toBe("migrated");
+      expect(get().update).toBeNull();
+      await get().apply();
+      expect(mocks.invoke).not.toHaveBeenCalled();
+    },
+  );
+  it("ignores a late migration error after the upgraded host has reconnected", async () => {
+    useForkUpdates.setState({ update: { kind: "migrate", serverId: "local" } });
+    mocks.invoke.mockRejectedValueOnce(new Error("No legacy host selected"));
+    const pending = get().apply();
+    get().observeHost({
+      serverId: "local",
+      desktopManaged: true,
+      ohMyPaseoRevision: currentRevision,
+    });
+    await pending;
     expect(get().phase).toBe("migrated");
     expect(get().update).toBeNull();
   });

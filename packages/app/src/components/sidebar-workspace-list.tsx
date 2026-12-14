@@ -51,6 +51,7 @@ import { useWorkspaceClipboardActions } from "@/hooks/use-workspace-clipboard-ac
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Settings from "lucide-react-native/icons/settings";
 import Plus from "lucide-react-native/icons/plus";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Trash2 from "lucide-react-native/icons/trash";
 import { DraggableList, type DraggableRenderItemInfo } from "./draggable-list";
 import type { DraggableListDragHandleProps } from "./draggable-list.types";
@@ -184,6 +185,7 @@ const WORKSPACE_STATUS_DOT_WIDTH = 14;
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedPlus = withUnistyles(Plus);
+const ThemedEllipsis = withUnistyles(Ellipsis);
 const ThemedTrash2 = withUnistyles(Trash2);
 const ThemedSettings = withUnistyles(Settings);
 
@@ -434,21 +436,24 @@ function ProjectRowTrailingActions({
 }) {
   const revealsWithoutHover = useRevealsWithoutHover();
   const actionsVisible = isHovered || revealsWithoutHover;
-  if (isTouchSizing && !worktreeTarget) {
+  const isCompact = useIsCompactFormFactor();
+  if (isCompact && !worktreeTarget) {
     return null;
   }
   return (
     <View style={styles.projectTrailingActions}>
-      {worktreeTarget ? (
+      {!isCompact ? (
+        <ProjectMoreButton visible={actionsVisible} projectViewKey={projectViewKey} />
+      ) : (
         <NewWorktreeButton
           displayName={displayName}
           onPress={onBeginWorkspaceSetup}
           visible={actionsVisible}
           testID={`sidebar-project-new-worktree-${projectViewKey}`}
         />
-      ) : null}
+      )}
       {/* Touch puts the fold chevron inline after the title; pointer keeps it on the right rail
-          (and reserves its slot when hidden so '+' keeps its column). */}
+          and reserves its slot when hidden so the menu keeps its column. */}
       {!isTouchSizing ? (
         <SidebarGroupChevron collapsed={chevron === "expand"} hidden={chevron === null} />
       ) : null}
@@ -462,7 +467,48 @@ const openInNewWindowLeadingIcon = (
   <ThemedExternalLink size={14} uniProps={foregroundMutedColorMapping} />
 );
 
+function ProjectMoreButton({
+  visible,
+  projectViewKey,
+}: {
+  visible: boolean;
+  projectViewKey: string;
+}) {
+  const { t } = useTranslation();
+  const menu = useContextMenu();
+  const open = useCallback(
+    (event: GestureResponderEvent) => {
+      event.stopPropagation();
+      const { pageX, pageY } = event.nativeEvent;
+      menu.setAnchorRect({ x: pageX, y: pageY, width: 0, height: 0 });
+      menu.setOpen(true);
+    },
+    [menu],
+  );
+  const style = useMemo(
+    () => [styles.projectIconActionButton, !visible && styles.projectIconActionButtonHidden],
+    [visible],
+  );
+  return (
+    <View style={styles.projectTrailingControlSlot} pointerEvents={visible ? "auto" : "none"}>
+      <Pressable
+        accessibilityRole={platformIsWeb ? undefined : "button"}
+        accessibilityLabel={t("sidebar.actions.moreActions")}
+        onPress={open}
+        style={style}
+        testID={`sidebar-project-more-${projectViewKey}`}
+      >
+        <ThemedEllipsis size={16} uniProps={foregroundMutedColorMapping} />
+      </Pressable>
+    </View>
+  );
+}
+
+const plusLeadingIcon = <ThemedPlus size={14} uniProps={foregroundMutedColorMapping} />;
+
 function ProjectMenuItems({
+  onNewWorkspace,
+  worktreeTarget,
   projectViewKey,
   settingsTarget,
   projectPath,
@@ -470,6 +516,8 @@ function ProjectMenuItems({
   removeProjectStatus,
 }: {
   projectViewKey: string;
+  onNewWorkspace: () => void;
+  worktreeTarget: SidebarProjectHostTarget | null;
   settingsTarget: { serverId: string; projectId: string } | null;
   projectPath: string;
   onRemoveProject: () => void;
@@ -478,6 +526,7 @@ function ProjectMenuItems({
   const { t } = useTranslation();
   const toast = useToast();
   const localDaemonServerId = useLocalDaemonServerId();
+  const isCompact = useIsCompactFormFactor();
   const handleOpenProjectSettings = useCallback(() => {
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
@@ -496,6 +545,15 @@ function ProjectMenuItems({
 
   return (
     <>
+      {!isCompact && worktreeTarget ? (
+        <ContextMenuItem
+          testID={`sidebar-project-new-worktree-${projectViewKey}`}
+          leading={plusLeadingIcon}
+          onSelect={onNewWorkspace}
+        >
+          {t("sidebar.workspace.actions.newWorkspace")}
+        </ContextMenuItem>
+      ) : null}
       {settingsTarget ? (
         <ContextMenuItem
           testID={`sidebar-project-menu-open-settings-${projectViewKey}`}
@@ -744,6 +802,7 @@ function NewWorkspaceGhostRow({
   onWorkspacePress?: () => void;
 }) {
   const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
   const handlePress = useCallback(() => {
     onWorkspacePress?.();
     router.navigate(
@@ -755,6 +814,7 @@ function NewWorkspaceGhostRow({
       }) as Href,
     );
   }, [displayName, onWorkspacePress, worktreeTarget]);
+  if (!compact) return null;
   return (
     <SidebarGroupLink
       label={t("sidebar.workspace.actions.newWorkspace")}
@@ -960,6 +1020,8 @@ function ProjectHeaderRow({
         testID={`sidebar-project-context-menu-${project.viewKey}`}
       >
         <ProjectMenuItems
+          onNewWorkspace={handleBeginWorkspaceSetup}
+          worktreeTarget={worktreeTarget}
           projectViewKey={project.viewKey}
           settingsTarget={settingsTarget}
           projectPath={projectPath}

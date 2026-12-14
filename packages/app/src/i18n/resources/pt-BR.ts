@@ -3832,6 +3832,18 @@ export const ptBR: TranslationResources = {
         installed: "Instalado",
         notInstalled: "Não instalado",
         install: "Instalar",
+        installLocally: "Instalar neste computador",
+        installing: "Instalando…",
+        loginHint: "Se precisar entrar, execute este comando no PowerShell\n{{command}}",
+        installFailed: "Falha na instalação. Tente novamente ou consulte as instruções.",
+        downloadFailed: "Falha no download. Verifique sua conexão e tente novamente.",
+        integrityFailed:
+          "Instalação interrompida porque a soma de verificação difere da publicada pelo fornecedor.",
+        packageFailed:
+          "Não foi possível instalar o pacote npm. Verifique o acesso a registry.npmjs.org.",
+        verifyFailed: "Instalação interrompida porque a verificação da versão da CLI falhou.",
+        detectionFailed:
+          "Instalação concluída, mas o host não encontrou a CLI. Confira o comando de inicialização e atualize.",
         checking: "Verificando...",
         failed: "Não foi possível verificar a instalação",
         updates: "Atualizações",

@@ -3,12 +3,7 @@ import { gotoAppShell } from "../support/helpers/app";
 import { delayBrowserAgentCreatedStatus } from "../support/helpers/new-workspace";
 import { expectComposerVisible, submitMessageWithButton } from "../support/helpers/composer";
 import { openCommandCenterWithShortcut } from "../support/helpers/command-center";
-import {
-  gotoWorkspace,
-  clickNewTerminal,
-  clickNewChat,
-  expectAgentTabActive,
-} from "../support/helpers/launcher";
+import { gotoWorkspace, clickNewTerminal, expectAgentTabActive } from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
@@ -44,7 +39,7 @@ async function seedSecondWorkspace(seeded: SeededWorkspace, title: string): Prom
 test.describe("Model B sidebar shape", () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test("git and non-git projects both render as expandable parents, both show a per-row New workspace icon, and the global button covers both", async ({
+  test("git and non-git projects expose New workspace through the menu and right click", async ({
     page,
   }) => {
     const gitProject = await seedWorkspace({ repoPrefix: "model-b-git-" });
@@ -68,26 +63,66 @@ test.describe("Model B sidebar shape", () => {
       await expect(workspaceRow(page, nonGitProject.workspaceId)).toBeVisible({ timeout: 30_000 });
       await expect(workspaceRow(page, nonGitSecondId)).toBeVisible({ timeout: 30_000 });
 
-      // Both projects show a per-row New workspace icon (revealed on hover): the
-      // git project can branch off a worktree, and the non-git project can add
-      // another workspace because the host supports workspaceMultiplicity.
       await projectRow(page, gitProject.projectKey).hover();
+      await expect(projectNewWorktreeIcon(page, gitProject.projectKey)).toHaveCount(0);
+      await page
+        .getByTestId(`sidebar-project-more-${projectEquivalenceViewKey(gitProject.projectKey)}`)
+        .click();
       await expect(projectNewWorktreeIcon(page, gitProject.projectKey)).toBeVisible({
         timeout: 30_000,
       });
-      await projectRow(page, nonGitProject.projectKey).hover();
+      await page.keyboard.press("Escape");
+      await projectRow(page, nonGitProject.projectKey).click({ button: "right" });
       await expect(projectNewWorktreeIcon(page, nonGitProject.projectKey)).toBeVisible({
         timeout: 30_000,
       });
 
-      // The global new-workspace button is the universal entry — present for both
-      // kinds regardless of their per-row affordance.
+      await page.keyboard.press("Escape");
+      await workspaceRow(page, gitSecondId).click({ button: "right" });
+      await expect(
+        page.getByTestId(`sidebar-workspace-menu-new-workspace-${getServerId()}:${gitSecondId}`),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
       await expect(page.getByTestId("sidebar-global-new-workspace")).toBeVisible({
         timeout: 30_000,
       });
     } finally {
       await gitProject.cleanup();
       await nonGitProject.cleanup();
+    }
+  });
+
+  test("the plus on an inactive workspace opens its own draft and leaves the original chat intact", async ({
+    page,
+  }, info) => {
+    const origin = await seedMockAgentWorkspace({
+      repoPrefix: "sidebar-source-",
+      title: "Current conversation",
+    });
+    const other = await seedWorkspace({
+      repoPrefix: "sidebar-target-",
+      title: "Separate workspace",
+    });
+    try {
+      await openAgentRoute(page, origin);
+      await expectAgentTabActive(page, origin.agentId);
+      const plus = page.getByTestId(`sidebar-new-chat-${getServerId()}:${other.workspaceId}`);
+      await expect(plus).toBeVisible();
+      await plus.click();
+      await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "true");
+      await expectComposerVisible(page);
+      const rail = page.getByTestId("workspace-inline-tab").filter({ visible: true });
+      await expect(
+        rail.locator('[data-testid^="workspace-tab-draft_"][aria-selected="true"]'),
+      ).toBeVisible();
+      await workspaceRow(page, origin.workspaceId).click();
+      await expectAgentTabActive(page, origin.agentId);
+      await page.getByTestId(`sidebar-new-chat-${getServerId()}:${origin.workspaceId}`).click();
+      await expect(rail.locator('[data-testid^="workspace-tab-"][aria-selected]')).toHaveCount(2);
+      await page.screenshot({ path: info.outputPath("workspace-tabs.png") });
+    } finally {
+      await other.cleanup();
+      await origin.cleanup();
     }
   });
 
@@ -133,11 +168,16 @@ test.describe("Model B sidebar shape", () => {
     try {
       await openAgentRoute(page, mock);
       await expectAgentTabActive(page, mock.agentId);
-      await clickNewChat(page);
+      const rail = page.getByTestId("workspace-inline-tab").filter({ visible: true });
+      await expect(rail).toBeVisible();
+      const before = await rail.boundingBox();
+      await page.getByTestId(`sidebar-new-chat-${getServerId()}:${mock.workspaceId}`).click();
       await expectComposerVisible(page);
       const tree = page.getByTestId("sidebar-open-chats");
       const chats = tree.getByRole("tab");
       await expect(chats).toHaveCount(2);
+      await expect(rail.locator('[data-testid^="workspace-tab-"][aria-selected]')).toHaveCount(2);
+      expect(Math.abs((await rail.boundingBox())!.y - before!.y)).toBeLessThan(2);
       const draft = chats.nth(1);
       await expect(draft).toHaveAttribute("aria-selected", "true");
       const draftLabel = await draft.innerText();

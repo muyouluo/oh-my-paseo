@@ -1,4 +1,17 @@
-import { useMemo, type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
+import {
+  useCallback,
+  useMemo,
+  type ComponentProps,
+  type PropsWithChildren,
+  type ReactNode,
+} from "react";
+import { router } from "expo-router";
+import { useIsCompactFormFactor } from "@/constants/layout";
+import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
+import { useHostFeature } from "@/runtime/host-features";
+import { useWorkspace } from "@/stores/session-store-hooks";
+import { buildNewWorkspaceRoute } from "@/utils/host-routes";
+import Plus from "lucide-react-native/icons/plus";
 import { useTranslation } from "react-i18next";
 import type { GestureResponderEvent, PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -170,6 +183,50 @@ function WorkspaceMenuItem({
   return <DropdownMenuItem {...props}>{children}</DropdownMenuItem>;
 }
 
+const NewWorkspaceIcon = withUnistyles(Plus);
+const newWorkspaceIcon = <NewWorkspaceIcon size={14} uniProps={foregroundMutedColorMapping} />;
+
+function NewWorkspaceMenuItem({
+  serverId,
+  workspaceId,
+  surface,
+}: {
+  serverId: string;
+  workspaceId: string;
+  surface: MenuSurface;
+}) {
+  const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
+  const workspace = useWorkspace(serverId, workspaceId);
+  const multiple = useHostFeature(serverId, "workspaceMultiplicity");
+  const open = useCallback(() => {
+    if (!workspace) return;
+    router.navigate(
+      buildNewWorkspaceRoute({
+        serverId,
+        sourceDirectory: workspace.projectRootPath,
+        projectId: workspace.projectId,
+      }),
+    );
+  }, [workspace, serverId]);
+  if (
+    compact ||
+    !workspace ||
+    (!multiple && !canCreateWorktreeForProjectKind(workspace.projectKind))
+  )
+    return null;
+  return (
+    <WorkspaceMenuItem
+      surface={surface}
+      leading={newWorkspaceIcon}
+      testID={`sidebar-workspace-menu-new-workspace-${serverId}:${workspaceId}`}
+      onSelect={open}
+    >
+      {t("sidebar.workspace.actions.newWorkspace")}
+    </WorkspaceMenuItem>
+  );
+}
+
 function SidebarWorkspaceMenuItems({
   surface,
   workspaceKey,
@@ -202,6 +259,9 @@ function SidebarWorkspaceMenuItems({
 
   return (
     <>
+      {serverId && workspaceId ? (
+        <NewWorkspaceMenuItem serverId={serverId} workspaceId={workspaceId} surface={surface} />
+      ) : null}
       {onCopyPath ? (
         <WorkspaceMenuItem
           surface={surface}

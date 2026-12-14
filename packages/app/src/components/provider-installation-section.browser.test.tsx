@@ -6,6 +6,7 @@ import { i18n as testI18n } from "@/i18n/i18next";
 import {
   ProviderInstallationSection,
   type ProviderInstallationState,
+  type ProviderInstallAction,
   type ProviderUpdateAction,
   type ProviderUpdatesState,
 } from "./provider-installation-section";
@@ -31,12 +32,20 @@ function mount(
   state: ProviderInstallationState,
   updates: ProviderUpdatesState = { status: "hidden" },
   action?: ProviderUpdateAction,
+  install?: ProviderInstallAction,
 ) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
   act(() =>
-    root.render(<ProviderInstallationSection state={state} updates={updates} action={action} />),
+    root.render(
+      <ProviderInstallationSection
+        state={state}
+        updates={updates}
+        action={action}
+        install={install}
+      />,
+    ),
   );
   mounted.push({ root, container });
   const view = within(container);
@@ -48,7 +57,7 @@ function mount(
           <ProviderInstallationSection state={state} updates={nextUpdates} action={nextAction} />,
         ),
       ),
-    installButton: () => view.queryByRole("button", { name: "Install" }),
+    installButton: () => view.queryByRole("button", { name: "Install locally" }),
     installLink: () => view.queryByRole("link", { name: "Install instructions" }),
   };
 }
@@ -58,15 +67,36 @@ function ready(installation: ProviderInstallationState & { status: "ready" }) {
 }
 
 describe("install link visibility", () => {
-  it("offers the Install button when the provider reports it is not installed", () => {
-    const section = mount(
-      ready({
-        status: "ready",
-        installation: { installUrl: INSTALL_URL, inspection: { status: "not_installed" } },
-      }),
-    );
+  const missing = ready({
+    status: "ready",
+    installation: { installUrl: INSTALL_URL, inspection: { status: "not_installed" } },
+  });
+  it("only shows instructions when installation is not available on this host", () => {
+    const section = mount(missing);
+    expect(section.installButton()).toBeNull();
+    expect(section.installLink()).not.toBeNull();
+  });
+  it("installs locally without following an external link", () => {
+    const start = vi.fn();
+    const section = mount(missing, undefined, undefined, { busy: false, error: null, start });
     expect(section.installButton()).not.toBeNull();
     expect(section.installLink()).toBeNull();
+    act(() => section.installButton()?.click());
+    expect(start).toHaveBeenCalledOnce();
+  });
+  it("keeps pending installs read only and offers a manual fallback on failure", () => {
+    const start = vi.fn();
+    const pending = mount(missing, undefined, undefined, { busy: true, error: null, start });
+    expect(pending.view.getByText("Installing…")).toBeTruthy();
+    expect(pending.installButton()).toBeNull();
+    const failed = mount(missing, undefined, undefined, {
+      busy: false,
+      error: "Download failed",
+      start,
+    });
+    expect(failed.view.getByText("Download failed")).toBeTruthy();
+    expect(failed.installLink()).not.toBeNull();
+    expect(failed.installButton()).not.toBeNull();
   });
 
   it("offers a quiet install link when the installation check failed", async () => {

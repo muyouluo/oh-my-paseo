@@ -1,15 +1,69 @@
 import { generateKeyPairSync, sign } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   busyAgents,
   classifyImage,
   remoteRevision,
+  checkRemoteUpdate,
   verifySetup,
   createForkUpdateHandlers,
 } from "./oh-my-paseo-update.js";
 
 vi.mock("electron", () => ({ app: { isPackaged: false } }));
 vi.mock("./cli/external.js", () => ({ runExternalCliJsonCommand: vi.fn() }));
+
+describe("Windows release check when the GitHub API quota is exhausted", () => {
+  const releases = "https://github.com/muyouluo/oh-my-paseo/releases/";
+  const limited = () =>
+    new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0" } });
+  const redirect = (url: string) => new Response(null, { status: 302, headers: { location: url } });
+  const asset = () => redirect("https://release-assets.githubusercontent.com/example");
+  afterEach(() => vi.unstubAllGlobals());
+  it("recognizes an installed release without downloading the setup", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(limited())
+      .mockResolvedValueOnce(redirect(releases + "tag/oh-my-paseo-r11"));
+    vi.stubGlobal("fetch", request);
+    expect(await checkRemoteUpdate(11)).toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenLastCalledWith(
+      releases + "latest",
+      expect.objectContaining({ method: "HEAD", redirect: "manual" }),
+    );
+  });
+  it("checks for both expected assets before offering a newer version", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(redirect(releases + "tag/oh-my-paseo-r12"))
+      .mockResolvedValue(asset());
+    vi.stubGlobal("fetch", request);
+    expect(await checkRemoteUpdate(11)).toEqual({ revision: 12 });
+    for (const suffix of ["", ".sig"]) {
+      expect(request).toHaveBeenCalledWith(
+        releases + "download/oh-my-paseo-r12/Oh-My-Paseo-r12-setup.exe" + suffix,
+        expect.objectContaining({ method: "HEAD", redirect: "manual" }),
+      );
+    }
+  });
+  it("rejects a missing signature, unrelated redirect or ordinary access denial", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(limited())
+      .mockResolvedValueOnce(redirect(releases + "tag/oh-my-paseo-r12"))
+      .mockResolvedValueOnce(asset())
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(limited())
+      .mockResolvedValueOnce(redirect("https://example.com/tag/oh-my-paseo-r11"))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", request);
+    await expect(checkRemoteUpdate(11)).rejects.toThrow();
+    await expect(checkRemoteUpdate(11)).rejects.toThrow();
+    await expect(checkRemoteUpdate(11)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(7);
+  });
+});
 
 describe("Windows update safeguards", () => {
   it("recognizes running, starting, waiting and background work, ignoring completed tasks", () => {

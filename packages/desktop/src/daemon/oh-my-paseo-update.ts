@@ -17,7 +17,8 @@ import {
 } from "@getpaseo/server/daemon-control";
 import { runExternalCliJsonCommand } from "./cli/external.js";
 
-const github = "https://github.com/muyouluo/oh-my-paseo/releases/download/";
+const releases = "https://github.com/muyouluo/oh-my-paseo/releases/";
+const github = releases + "download/";
 const api = "https://api.github.com/repos/muyouluo/oh-my-paseo/releases/latest";
 const stamp = z.object({
   product: z.literal("Oh My Paseo"),
@@ -137,7 +138,41 @@ export function remoteRevision(data: unknown) {
 async function getCandidate(installed: number): Promise<Candidate | null> {
   const local = await findLocal(installed);
   if (local) return local;
-  const response = await fetch(api, { signal: AbortSignal.timeout(10000), redirect: "error" });
+  return checkRemoteUpdate(installed);
+}
+
+// The public release page remains available when the anonymous API quota is exhausted.
+// Never use a redirect target as the installer URL. stage() verifies the signed bytes.
+async function checkReleasePage(installed: number, signal: AbortSignal): Promise<Candidate | null> {
+  const head = async (url: string) => {
+    const response = await fetch(url, { method: "HEAD", redirect: "manual", signal });
+    if (response.status !== 302) throw new Error("Release redirect unavailable");
+    return response.headers.get("location") ?? "";
+  };
+  const location = await head(releases + "latest");
+  const prefix = releases + "tag/";
+  if (!location.startsWith(prefix)) throw new Error("Unexpected release redirect");
+  const tag = location.slice(prefix.length);
+  const revision = Number(/^oh-my-paseo-r([1-9]\d*)$/.exec(tag)?.[1]);
+  if (!Number.isSafeInteger(revision)) throw new Error("Invalid release tag");
+  if (revision <= installed) return null;
+  const setup = github + tag + "/" + name(revision);
+  const assets = await Promise.all([head(setup), head(setup + ".sig")]);
+  if (!assets.every((url) => url.startsWith("https://release-assets.githubusercontent.com/")))
+    throw new Error("Missing signed Windows setup");
+  return { revision };
+}
+
+export async function checkRemoteUpdate(installed: number): Promise<Candidate | null> {
+  const signal = AbortSignal.timeout(10000);
+  const response = await fetch(api, { signal, redirect: "error" });
+  if (
+    response.status === 429 ||
+    (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")
+  ) {
+    await response.body?.cancel();
+    return checkReleasePage(installed, signal);
+  }
   if (!response.ok) throw new Error("Release feed unavailable");
   const payload = await response.json();
   const match = /^oh-my-paseo-r([1-9]\d*)$/.exec(release.parse(payload).tag_name);
@@ -331,7 +366,7 @@ async function check(controls: Controls) {
   const host = await inspect(controls);
   if (host.kind === "legacy") {
     migration = host.instance;
-    return { kind: "migrate" };
+    return { kind: "migrate", serverId: host.instance?.serverId ?? null };
   }
   offered = await getCandidate(await current());
   return offered ? { kind: "install", revision: offered.revision } : { kind: "current" };

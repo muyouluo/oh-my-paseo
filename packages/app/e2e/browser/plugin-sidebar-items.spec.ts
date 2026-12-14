@@ -490,19 +490,17 @@ test.describe("Plugin sidebar items", () => {
     await expect(page.getByTestId("sidebar-global-new-workspace")).toBeVisible();
   });
 
-  test("the top bar New workspace button advertises its shortcut and opens New workspace", async ({
-    page,
-  }) => {
+  test("the top bar menu shows the shortcut and opens New workspace", async ({ page }) => {
     await page.setViewportSize(WIDE);
     await gotoWorkspace(page, workspaceId);
     await approveSidebarPluginsInUi(page);
     const newWorkspace = visibleTestId(page, "sidebar-global-new-workspace");
     await expect(newWorkspace).toBeVisible({ timeout: 30_000 });
-    await newWorkspace.hover();
-    const tooltip = page.getByTestId("sidebar-global-new-workspace-tooltip");
-    await expect(tooltip.getByText("Ctrl+N", { exact: true })).toBeVisible();
-    await qaScreenshot(page, "phase7-header-row-hint", newWorkspace.locator("xpath=../.."));
     await newWorkspace.click();
+    const item = page.getByTestId("sidebar-global-new-workspace-item");
+    await expect(item.getByText("Ctrl+N", { exact: true })).toBeVisible();
+    await qaScreenshot(page, "phase7-header-row-hint", item);
+    await item.click();
     await expect(page).toHaveURL(/\/new(\?|$)/);
   });
 

@@ -45,28 +45,38 @@ export interface ProviderUpdateAction {
   start(): void;
 }
 
+export interface ProviderInstallAction {
+  busy: boolean;
+  error: string | null;
+  command?: string | null;
+  start(): void;
+}
+
+function canShowInstallation(state: ProviderInstallationState) {
+  if (state.status === "unsupported") return false;
+  if (state.status !== "ready") return true;
+  return Boolean(state.installation?.inspection || state.installation?.installUrl);
+}
+
 export function ProviderInstallationSection({
   state,
   updates,
   action,
+  install,
 }: {
   state: ProviderInstallationState;
   updates: ProviderUpdatesState;
   action?: ProviderUpdateAction;
+  install?: ProviderInstallAction;
 }) {
   const { t } = useTranslation();
-  if (state.status === "unsupported") return null;
-  if (
-    state.status === "ready" &&
-    !state.installation?.inspection &&
-    !state.installation?.installUrl
-  )
-    return null;
+  if (!canShowInstallation(state)) return null;
   const installation = state.status === "ready" ? state.installation : null;
   const run = action ? readUpdateRun(action) : null;
   // A running update keeps its row, so Update shows its progress whatever the inspection reads
   // meanwhile; the binary may be mid-replacement.
   const updating = action ? isUpdating(action) : false;
+  const installed = installation?.inspection?.status === "installed";
 
   return (
     <SettingsSection
@@ -74,8 +84,9 @@ export function ProviderInstallationSection({
       testID="provider-installation"
     >
       <SettingsCard>
-        <InstallationRow state={state} />
-        {installation?.inspection?.status === "installed" || updating ? (
+        <InstallationRow state={state} install={install} />
+        {installed && <LoginHint command={install?.command} />}
+        {installed || updating ? (
           <UpdatesRow
             updates={updates}
             updateUrl={installation?.updateUrl}
@@ -86,6 +97,19 @@ export function ProviderInstallationSection({
       </SettingsCard>
     </SettingsSection>
   );
+}
+
+function LoginHint({ command }: { command?: string | null }) {
+  const { t } = useTranslation();
+  const hint = useMemo(
+    () => (
+      <Text style={styles.hintText} selectable>
+        {t("settings.providers.installation.loginHint", { command })}
+      </Text>
+    ),
+    [command, t],
+  );
+  return command ? <SettingsRow hint={hint} /> : null;
 }
 
 function InstallInstructionsLink({ installUrl }: { installUrl: string }) {
@@ -99,13 +123,46 @@ function InstallInstructionsLink({ installUrl }: { installUrl: string }) {
   );
 }
 
-function InstallationRow({ state }: { state: ProviderInstallationState }) {
+function MissingInstallationRow({
+  install,
+  guide,
+}: {
+  install?: ProviderInstallAction;
+  guide?: { href: string; label: string; testID: string };
+}) {
+  const { t } = useTranslation();
+  if (install?.busy) {
+    return (
+      <SettingsRow label={t("settings.providers.installation.installing")}>
+        <ThemedLoadingSpinner size="small" uniProps={foregroundMutedColorMapping} />
+      </SettingsRow>
+    );
+  }
+  return (
+    <SettingsRow
+      label={t("settings.providers.installation.notInstalled")}
+      hint={install?.error ?? undefined}
+      link={!install || install.error ? guide : undefined}
+    >
+      {install ? (
+        <Button variant="outline" onPress={install.start}>
+          {t("settings.providers.installation.installLocally")}
+        </Button>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+function InstallationRow({
+  state,
+  install,
+}: {
+  state: ProviderInstallationState;
+  install?: ProviderInstallAction;
+}) {
   const { t } = useTranslation();
   const installation = state.status === "ready" ? state.installation : null;
   const installUrl = installation?.installUrl;
-  const handleInstall = useCallback(() => {
-    if (installUrl) void openExternalUrl(installUrl);
-  }, [installUrl]);
 
   const installLink = useMemo(
     () => (installUrl ? <InstallInstructionsLink installUrl={installUrl} /> : undefined),
@@ -135,15 +192,7 @@ function InstallationRow({ state }: { state: ProviderInstallationState }) {
   }
   const inspection = installation?.inspection;
   if (inspection?.status === "not_installed") {
-    return (
-      <SettingsRow label={t("settings.providers.installation.notInstalled")}>
-        {installUrl ? (
-          <Button variant="outline" onPress={handleInstall}>
-            {t("settings.providers.installation.install")}
-          </Button>
-        ) : null}
-      </SettingsRow>
-    );
+    return <MissingInstallationRow install={install} guide={errorLink} />;
   }
   if (inspection?.status === "installed") {
     return (

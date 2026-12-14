@@ -478,13 +478,14 @@ export function InlineWorkspaceTab({ title, slot }: { title: string; slot: TabHe
   );
 }
 export interface TabHeaderSlot {
-  label: string;
+  /** Only a single resolved chat can supply the workspace title. */
+  label?: string;
   row: React.ReactNode;
 }
 
 export interface WorkspaceDesktopTabsRowProps {
-  /** A wide, single-chat pane can lend its interactive tab to the window title. */
-  renderFrame?: (row: React.ReactNode, single?: TabHeaderSlot) => React.ReactNode;
+  /** An unsplit desktop workspace places its entire tab row in the header. */
+  renderFrame?: (tabs: TabHeaderSlot) => React.ReactNode;
   host?: PaneHost;
   launchPurpose?: WorkspaceTabLaunchPurpose;
   paneId?: string;
@@ -1044,16 +1045,16 @@ export function WorkspaceDesktopTabsRow(props: WorkspaceDesktopTabsRowProps) {
     />
   );
   const only = props.tabs.length === 1 ? resolvedTabs[0] : null;
-  const single =
-    only?.tab.kind === "agent" && only.presentation.titleState === "ready"
-      ? {
-          label: only.presentation.label,
-          row,
-        }
-      : undefined;
+  const headerSlot = {
+    label:
+      only?.tab.kind === "agent" && only.presentation.titleState === "ready"
+        ? only.presentation.label
+        : undefined,
+    row,
+  };
   return (
     <>
-      {props.renderFrame ? props.renderFrame(row, single) : row}
+      {props.renderFrame ? props.renderFrame(headerSlot) : row}
       {props.tabs.map(({ tab }) => (
         <WorkspaceDesktopTabPresentationSlot
           key={`${tab.key}:${tab.kind}`}

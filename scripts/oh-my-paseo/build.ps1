@@ -4,6 +4,7 @@ param(
     [ValidateSet('Windows', 'Android', 'Web', 'All')][string]$Target = 'All',
     [string]$ToolchainRoot,
     [ValidatePattern('^oh-my-paseo(?:-[a-z0-9]+)*$')][string]$Edition,
+    [switch]$Candidate,
     [switch]$RebuildDeps,
     [switch]$SkipZip
 )
@@ -15,8 +16,12 @@ $manifest = Join-Path $root 'packages\app\oh-my-paseo.json'
 $revision = (Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).revision
 if ($revision -isnot [int] -and $revision -isnot [long]) { throw 'Invalid revision' }
 if ($revision -lt 1 -or $revision -gt 2098999999) { throw 'Invalid revision' }
-if (!$Edition) { $Edition = "oh-my-paseo-r$revision" }
-if ($Edition -match '^oh-my-paseo-r(\d+)$' -and $Matches[1] -ne "$revision") { throw 'Edition must match packages/app/oh-my-paseo.json' }
+if ($Candidate -and $Edition) { throw 'Choose either -Candidate or -Edition' }
+if ($Candidate) { $Edition = "oh-my-paseo-candidate$revision" }
+if (!$Edition) { $Edition = 'oh-my-paseo-dev' }
+# Installed clients scan r<N> directories. Only promote verified files after publication.
+if ($Edition -match '^oh-my-paseo-r\d+$') { throw 'Published updates are read-only. Use -Candidate to stage a release.' }
+if ($Edition -match '^oh-my-paseo-candidate(\d+)$' -and $Matches[1] -ne "$revision") { throw 'Candidate must match packages/app/oh-my-paseo.json' }
 $output = Join-Path (Join-Path $root 'artifacts') $Edition
 [void][IO.Directory]::CreateDirectory($output)
 $prefix = Join-Path $output "Oh-My-Paseo-r$revision"

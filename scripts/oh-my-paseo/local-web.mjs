@@ -19,7 +19,10 @@ function currentSite() {
     readFileSync(join(root, "packages/app/oh-my-paseo.json"), "utf8"),
   );
   if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid build number");
-  const directory = join(root, "artifacts", "oh-my-paseo-r" + revision, "web");
+  const dev = join(root, "artifacts", "oh-my-paseo-dev", "web");
+  const directory = existsSync(join(dev, "oh-my-paseo.json"))
+    ? dev
+    : join(root, "artifacts", "oh-my-paseo-r" + revision, "web");
   const index = join(directory, "index.html");
   const info = join(directory, "oh-my-paseo.json");
   if (

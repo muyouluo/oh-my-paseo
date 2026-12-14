@@ -68,6 +68,7 @@ import {
 import { setupDarwinCompositorWatchdog } from "./window/compositor-watchdog/index.js";
 import { reloadWhenRendererExits } from "./window/renderer-recovery.js";
 import { showWindowWhenReady } from "./window/show-when-ready.js";
+import { createCloseToTray } from "./window/close-to-tray.js";
 import { resolveDesktopWindowChromeMode, windowChromeModeArgument } from "./window/chrome.js";
 import { registerDialogHandlers, showExternalProtocolPrompt } from "./features/dialogs.js";
 import { createExternalProtocolPolicy } from "./features/external-protocol-policy.js";
@@ -172,6 +173,7 @@ const bootstrapComplete = new Promise<void>((resolve) => {
   resolveBootstrapComplete = resolve;
 });
 let bootstrapIsComplete = false;
+let windowTray: ReturnType<typeof createCloseToTray> | undefined;
 
 app.setName(APP_NAME);
 if (isOhMyPaseoDesktop && process.platform === "win32") {
@@ -878,6 +880,18 @@ const desktopOsVersion = resolveDesktopOsVersion();
 const browserHostSessionCode = randomBytes(3).toString("hex").toUpperCase();
 let browserHostWindowNumber = 0;
 
+function registerTrayWindow(win: BrowserWindow, iconPath: string | null, title: string) {
+  if (!isOhMyPaseoDesktop || process.platform !== "win32" || !iconPath) return;
+  try {
+    const trayTitle = previewId ? title + " · Preview " + previewId.slice(0, 6) : title;
+    windowTray ??= createCloseToTray(iconPath, trayTitle);
+    windowTray.register(win);
+  } catch (error) {
+    // A failed tray must never leave a window with no way to restore it.
+    log.warn("[window] close to tray unavailable", error);
+  }
+}
+
 async function createWindow(
   options: {
     initialRoute?: string | null;
@@ -936,6 +950,7 @@ async function createWindow(
     });
   }
   applyDesktopWindowChromeMode({ win: mainWindow, mode: DESKTOP_WINDOW_CHROME_MODE });
+  registerTrayWindow(mainWindow, iconPath, title);
 
   const webContentsId = mainWindow.webContents.id;
   desktopAttachments.registerWindow(webContentsId);
@@ -1179,6 +1194,7 @@ function setupSingleInstanceLock(): boolean {
       isDefaultApp: false,
     });
     log.info("[open-project] second-instance openProjectPath:", openProjectPath);
+    if (!openProjectPath && windowTray?.restoreHidden()) return;
     if (previewId && !openProjectPath) {
       void bootstrapComplete
         .then(() => {

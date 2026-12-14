@@ -4,7 +4,8 @@ import { requireNativeModule } from "expo-modules-core";
 import type { TFunction } from "i18next";
 import { isElectronRuntime } from "@/desktop/host";
 import { invokeDesktopCommand } from "@/desktop/electron/invoke";
-import { checkForkUpdate, type ForkUpdate } from "./oh-my-paseo";
+import type { DaemonServerInfo } from "@/stores/session-store";
+import { checkForkUpdate, currentRevision, type ForkUpdate } from "./oh-my-paseo";
 
 type Phase =
   | "idle"
@@ -21,6 +22,9 @@ type Result = { kind: "busy"; count: number } | { kind: "restarting" | "migrated
 interface State {
   phase: Phase;
   update: ForkUpdate | null;
+  observeHost: (
+    info: Pick<DaemonServerInfo, "serverId" | "desktopManaged" | "ohMyPaseoRevision">,
+  ) => void;
   check: (silent?: boolean) => Promise<void>;
   apply: () => Promise<void>;
   toggleWait: () => void;
@@ -56,6 +60,18 @@ async function perform(update: ForkUpdate): Promise<Phase> {
 export const useForkUpdates = create<State>((set, get) => ({
   phase: "idle",
   update: null,
+  observeHost: (info) => {
+    const { update } = get();
+    if (
+      update?.kind === "migrate" &&
+      update.serverId &&
+      update.serverId === info.serverId &&
+      info.desktopManaged === true &&
+      info.ohMyPaseoRevision === currentRevision
+    ) {
+      set({ phase: "migrated", update: null });
+    }
+  },
   check: async (silent = false) => {
     const { phase, update } = get();
     if (
@@ -82,13 +98,15 @@ export const useForkUpdates = create<State>((set, get) => ({
     set({ phase: "applying" });
     try {
       const next = await perform(update);
+      // The upgraded host may have reconnected before the IPC response.
+      if (get().update !== update) return;
       if (next === "migrated") {
         set({ phase: next, update: null });
         return;
       }
       set({ phase: queued && next === "busy" ? "queued" : next });
     } catch {
-      set({ phase: "failed" });
+      if (get().update === update) set({ phase: "failed" });
     }
   },
   toggleWait: () => {

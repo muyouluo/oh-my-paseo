@@ -3939,6 +3939,17 @@ export const en = {
         installed: "Installed",
         notInstalled: "Not installed",
         install: "Install",
+        installLocally: "Install locally",
+        installing: "Installing…",
+        loginHint: "If you need to sign in, run this in PowerShell\n{{command}}",
+        installFailed: "Installation failed. Retry or use the instructions.",
+        downloadFailed: "Could not download the installer. Check your connection and retry.",
+        integrityFailed:
+          "The download did not match the publisher’s checksum. Installation stopped.",
+        packageFailed: "Could not install the npm package. Check access to registry.npmjs.org.",
+        verifyFailed: "The CLI did not pass the version check. Installation stopped.",
+        detectionFailed:
+          "Installed, but the host could not find the CLI. Check the configured command and refresh.",
         checking: "Checking...",
         failed: "Couldn't check this installation",
         updates: "Updates",

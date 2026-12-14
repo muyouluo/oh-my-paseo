@@ -3,6 +3,7 @@ import path from "node:path";
 import { isOhMyPaseoDesktop } from "../distribution.js";
 import { app, ipcMain, powerMonitor, shell } from "electron";
 import { createForkUpdateHandlers } from "./oh-my-paseo-update.js";
+import { createProviderInstaller, providerEnvironment } from "./provider-installer.js";
 import { latestPortableBuild } from "../preview.js";
 import log from "electron-log/main";
 import {
@@ -59,6 +60,8 @@ import {
 import { tailFile } from "../diagnostics/tail-file.js";
 
 const DAEMON_LOG_FILENAME = "daemon.log";
+const providerInstallsEnabled =
+  isOhMyPaseoDesktop && process.platform === "win32" && process.arch === "x64";
 let ownedLaunch: { home: string; instance: DaemonInstance } | null = null;
 
 type DesktopDaemonState = "starting" | "running" | "stopped" | "errored";
@@ -325,7 +328,10 @@ async function startDaemon(): Promise<DesktopDaemonStatus> {
       home,
       timeoutMs: 30_000,
       ...invocation,
-      env: { ...invocation.env, PASEO_CLI: getBundledCliShimPath() },
+      env: {
+        ...(providerInstallsEnabled ? providerEnvironment(invocation.env, home) : invocation.env),
+        PASEO_CLI: getBundledCliShimPath(),
+      },
       mode: "managed",
       desktopManaged: true,
       onAcquired: (instance) => {
@@ -513,6 +519,10 @@ export function createDaemonCommandHandlers(options?: {
   const attachments = options?.attachments ?? createDesktopAttachmentManager();
   return {
     ...createDesktopSettingsCommandHandlers({ settingsStore: getDesktopSettingsStore() }),
+    ...createProviderInstaller({
+      enabled: providerInstallsEnabled,
+      status: resolveDesktopDaemonStatus,
+    }),
     ...createForkUpdateHandlers({
       home: getPaseoHome,
       managed: async () => (await getDesktopSettingsStore().get()).daemon.manageBuiltInDaemon,
