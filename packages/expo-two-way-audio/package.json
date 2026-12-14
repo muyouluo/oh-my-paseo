@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
-    "@types/react": "^18.0.25",
+    "@types/react": "^19.3.3",
     "expo-modules-core": "^2.0.4"
   },
   "peerDependencies": {
