@@ -32,6 +32,87 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 release.zip_entries([ZipInfo(path)])
 
+    def test_draft_dispatch_is_non_publishing_and_uses_main(self):
+        import ship
+        for publish in (False, True):
+            with patch.object(ship.subprocess, "check_output", return_value='{"workflow_run_id": 123}') as send, \
+                    patch.object(ship, "execute") as watch:
+                ship.dispatch(self.tag, self.checksum, publish=publish)
+                request = json.loads(send.call_args.kwargs["input"])
+                self.assertEqual(request["ref"], "main")
+                self.assertEqual(request["inputs"]["publish"], str(publish).lower())
+                self.assertEqual(request["inputs"]["tag"], self.tag)
+                self.assertEqual(request["inputs"]["checksum"], self.checksum)
+                self.assertIn("--exit-status", watch.call_args.args)
+
+    def test_only_explicit_assets_are_promoted_and_feed_is_never_replaced(self):
+        import ship
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidate = root / "local"
+            candidate.mkdir()
+            files = [candidate / n for n in gh.names(14)]
+            for f in files:
+                f.write_text(f.name)
+            (candidate / "private.log").write_text("private")
+            feed = root / "artifacts"
+            feed.mkdir()
+            ship.promote(feed, self.tag, files)
+            self.assertEqual(sorted(f.name for f in (feed / self.tag).iterdir()), sorted(gh.names(14)))
+            with self.assertRaises(ValueError):
+                ship.promote(feed, self.tag, files)
+            with self.assertRaises(ValueError):
+                ship.promote(feed, "oh-my-paseo-r15", files)
+
+    def test_anonymous_api_distinguishes_rate_limits_from_wrong_permissions(self):
+        with patch.object(gh, "run", return_value='{"id":42}\n200'):
+            self.assertEqual(gh.anonymous_latest(), {"id": 42})
+        with patch.object(gh, "run", return_value='{"message":"API rate limit exceeded"}\n403'), \
+                patch("builtins.print") as warning:
+            self.assertIsNone(gh.anonymous_latest())
+            warning.assert_called_once()
+        with patch.object(gh, "run", return_value='{"message":"private"}\n403'):
+            with self.assertRaises(ValueError):
+                gh.anonymous_latest()
+
+    def test_simulated_draft_and_publication(self):
+        import ship
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            stamp = folder / "stamp.json"
+            stamp.write_text('{"revision":14}')
+            notes = folder / "notes.md"
+            notes.write_text("Approved changes")
+            (folder / "build.json").write_text(json.dumps({"checksum": self.checksum, "base": "base"}))
+            for name in gh.names(14):
+                (folder / name).write_text(name)
+            previous = {"tag_name": "oh-my-paseo-r13"}
+            public = {**self.draft, "draft": False}
+            with (
+                patch.object(ship, "STAMP", stamp),
+                patch.object(ship, "candidate", return_value=folder),
+                patch.object(ship, "ensure_checkout"),
+                patch.object(ship, "check_source"),
+                patch.object(ship, "draft_for", return_value=self.draft),
+                patch.object(ship, "digest", return_value=self.checksum),
+                patch.object(ship, "execute") as cmd,
+                patch.object(ship, "run", side_effect=["base", "", "build", "build", "base",
+                             "packages/app/oh-my-paseo.json", "build", "base", "packages/app/oh-my-paseo.json"]),
+                patch.object(ship, "api", side_effect=[previous, [], previous, public]),
+                patch.object(ship, "main_ci", return_value={"id": 123, "conclusion": None}),
+                patch.object(ship, "dispatch") as send,
+            ):
+                with patch("sys.argv", ["ship.py", "draft", "--notes", str(notes)]):
+                    ship.main()
+                send.assert_called_once_with(self.tag, self.checksum, publish=False)
+                create = next(c.args for c in cmd.call_args_list if c.args[:3] == ("gh", "release", "create"))
+                self.assertIn("--draft", create)
+                self.assertEqual([p.name for p in create[-6:]], gh.names(14))
+                with patch("sys.argv", ["ship.py", "publish"]):
+                    ship.main()
+                send.assert_called_with(self.tag, self.checksum, publish=True)
+                self.assertTrue(any(c.args[:4] == ("gh", "run", "watch", "123") for c in cmd.call_args_list))
+
     def setUp(self):
         self.tag = "oh-my-paseo-r14"
         self.checksum = "a" * 64

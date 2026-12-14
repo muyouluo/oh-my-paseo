@@ -82,8 +82,9 @@ def draft_for(tag, build):
 def verify_files(release, checksum, folder, *, draft):
     tag = release["tag_name"]
     if draft:
+        patterns = [arg for name in names(revision(tag)) for arg in ("--pattern", name)]
         subprocess.run(["gh", "release", "download", tag, "--repo", REPO, "--dir", folder,
-                        "--pattern", "Oh-My-Paseo-r*", "--pattern", "SHA256SUMS"], check=True)
+                        *patterns], check=True)
     else:
         for asset in release["assets"]:
             # No gh credentials on the public download path. Only URLs validated by snapshot().
@@ -98,13 +99,26 @@ def verify_files(release, checksum, folder, *, draft):
                     "--folder", folder, "--tag", tag, "--sha256", checksum], check=True)
 
 
+def anonymous_latest():
+    raw = run("curl", "-q", "-sS", "--max-time", "15", "--retry", "1", "--write-out",
+              "\n%{response_code}", f"https://api.github.com/repos/{REPO}/releases/latest")
+    body, code = raw.rsplit("\n", 1)
+    if code == "429" or (code == "403" and "rate limit" in body.lower()):
+        print("::warning::Anonymous GitHub API rate-limited. Android update discovery unconfirmed.")
+        return None
+    require(code == "200", f"Anonymous update API returned {code}")
+    return json.loads(body)
+
+
 def verify_public(tag, checksum):
     # A published release can take a little time to reach GitHub's anonymous redirect cache.
     for attempt in range(9):
         latest = api("releases/latest")
         target = run("curl", "-q", "-fsSI", "--max-time", "15", "--retry", "2", "--output",
                      os.devnull, "--write-out", "%{redirect_url}", WEB + "/latest")
-        if latest["tag_name"] == tag and target == f"{WEB}/tag/{tag}":
+        public = anonymous_latest()
+        if latest["tag_name"] == tag and target == f"{WEB}/tag/{tag}" and (
+                public is None or public["id"] == latest["id"]):
             break
         if attempt == 8:
             raise ValueError("Latest release API and public update redirect do not match the tag")
@@ -112,6 +126,9 @@ def verify_public(tag, checksum):
     if not checksum:
         checksum = next(a["digest"] for a in latest["assets"] if a["name"] == "SHA256SUMS").removeprefix("sha256:")
     before = snapshot(latest, tag, checksum, draft=False)
+    if public is not None:
+        require(snapshot(public, tag, checksum, draft=False) == before, "Anonymous API metadata differs")
+        print("Anonymous update API matches the latest release")
     with TemporaryDirectory() as folder:
         verify_files(latest, checksum, Path(folder), draft=False)
     require(before == snapshot(api("releases/latest"), tag, checksum, draft=False),
@@ -119,10 +136,15 @@ def verify_public(tag, checksum):
     print(f"{tag}: all six anonymous downloads and client update metadata passed")
 
 
-def publish(tag, checksum, build, expected):
+def main_ci(build):
     runs = api(f"actions/workflows/ci.yml/runs?head_sha={build}&branch=main&per_page=50")
     checks = [r for r in runs["workflow_runs"] if r["event"] in ("push", "workflow_dispatch")]
-    require(checks and checks[0]["conclusion"] == "success", "Wait for green CI on this main commit")
+    require(checks, "Missing CI on the main build commit")
+    return checks[0]
+
+
+def publish(tag, checksum, build, expected):
+    require(main_ci(build)["conclusion"] == "success", "Wait for green CI on this main commit")
     release = draft_for(tag, build)
     require(snapshot(release, tag, checksum, draft=True) == expected, "Verified draft has changed")
     result = api(f"releases/{release['id']}", "--method", "PATCH", "-F", "draft=false",

@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: oh-my-paseo-release
+  group: omp-signed-releases
   cancel-in-progress: false
 
 env:
