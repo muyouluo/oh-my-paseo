@@ -6,9 +6,10 @@ import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
 import { buildHostWorkspaceRoute } from "@/utils/host-routes";
 import {
-  closeActiveAgentWithShortcut,
+  archiveAgentFromSidebar,
+  selectWorkspaceAgentTab,
   archiveAgentFromDaemon,
-  createIdleAgent,
+  createMockIdleAgent,
   expectWorkspaceArchiveOutcome,
   expectWorkspaceTabHidden,
   fetchAgentArchivedAt,
@@ -51,7 +52,7 @@ test.describe("Archive tab reconciliation", () => {
     await tempRepo?.cleanup();
   });
 
-  test("restoring a closed agent retains its unsent composer draft after reload", async ({
+  test("restoring an archived agent retains its unsent composer draft after reload", async ({
     page,
   }) => {
     const agent = await seedMockAgentWorkspace({
@@ -65,7 +66,7 @@ test.describe("Archive tab reconciliation", () => {
       await expectAgentIdle(page);
       await fillComposerDraft(page, "Keep this unsent message after closing");
       await expectComposerDraft(page, "Keep this unsent message after closing");
-      await closeActiveAgentWithShortcut(page, agent.agentId);
+      await archiveAgentFromSidebar(page, agent.agentId);
       await expect.poll(() => fetchAgentArchivedAt(agent.client, agent.agentId)).not.toBeNull();
       await page.reload();
       await openArchivedAgent(page, { agentId: agent.agentId });
@@ -77,12 +78,12 @@ test.describe("Archive tab reconciliation", () => {
   });
 
   test("non-UI archive prunes the archived tab across open pages and reload", async ({ page }) => {
-    const archived = await createIdleAgent(client, {
+    const archived = await createMockIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `cli-archive-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createIdleAgent(client, {
+    const surviving = await createMockIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `cli-control-${randomUUID().slice(0, 8)}`,
@@ -104,7 +105,7 @@ test.describe("Archive tab reconciliation", () => {
         archivedAgentId: archived.id,
         survivingAgentId: surviving.id,
       });
-      await reloadWorkspace(passivePage, surviving.workspaceId);
+      await reloadWorkspace(passivePage, surviving);
       await expectWorkspaceTabHidden(passivePage, archived.id);
     } finally {
       await passivePage.close();
@@ -112,12 +113,12 @@ test.describe("Archive tab reconciliation", () => {
   });
 
   test("UI archive prunes the archived tab across open pages", async ({ page }) => {
-    const archived = await createIdleAgent(client, {
+    const archived = await createMockIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `ui-archive-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createIdleAgent(client, {
+    const surviving = await createMockIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `ui-control-${randomUUID().slice(0, 8)}`,
@@ -130,14 +131,10 @@ test.describe("Archive tab reconciliation", () => {
       await resetSeededPageState(passivePage);
       await openWorkspaceWithAgents(page, [archived, surviving]);
       await openWorkspaceWithAgents(passivePage, [archived, surviving]);
-      await page
-        .getByTestId(`workspace-tab-agent_${archived.id}`)
-        .filter({ visible: true })
-        .first()
-        .click();
-      await closeActiveAgentWithShortcut(page, archived.id);
+      await selectWorkspaceAgentTab(page, archived.id);
+      await archiveAgentFromSidebar(page, archived.id);
       await expect.poll(() => fetchAgentArchivedAt(client, archived.id)).not.toBeNull();
-      await reloadWorkspace(page, surviving.workspaceId);
+      await reloadWorkspace(page, surviving);
       await expectWorkspaceTabHidden(page, archived.id);
       await expectWorkspaceArchiveOutcome(passivePage, {
         archivedAgentId: archived.id,
@@ -149,12 +146,12 @@ test.describe("Archive tab reconciliation", () => {
   });
 
   test("opening an archived agent navigates without unarchiving it", async ({ page }) => {
-    const archived = await createIdleAgent(client, {
+    const archived = await createMockIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `unarchive-archived-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createIdleAgent(client, {
+    const surviving = await createMockIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `unarchive-control-${randomUUID().slice(0, 8)}`,

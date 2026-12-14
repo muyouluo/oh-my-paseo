@@ -43,6 +43,7 @@ import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-s
 import { SidebarToastRegion, SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
 import { SidebarSelectionHost } from "@/sidebar-selection";
 import { SidebarNavRows, useVisibleSidebarNavItems } from "@/components/sidebar/sidebar-nav-rows";
+import { ArchiveBin, ArchiveBinButton } from "@/archive-bin";
 import { SidebarFooterIconHighlight } from "@/components/sidebar/sidebar-footer-icon-highlight";
 import { SidebarHelpMenu } from "@/components/sidebar/sidebar-help-menu";
 import { SidebarHostPicker } from "@/components/sidebar/sidebar-host-picker";
@@ -393,6 +394,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
             />
           </SidebarListTopScrimProvider>
 
+          <ArchiveBin />
           {!isCompactLayout ? <SidebarCalloutSlot /> : null}
 
           {!isCompactLayout ? (
@@ -864,6 +866,7 @@ export function SidebarFooter({
   return (
     <UsageSidebarRoot>
       <View style={styles.footerContainer} testID="sidebar-footer">
+        <ArchiveBinButton />
         <SidebarFooterRows onBeforeNavigate={onBeforeNavigate} />
         <View style={styles.sidebarFooter} testID="sidebar-footer-bottom-line">
           {isInline("add-project") ? (

@@ -1312,6 +1312,7 @@ export class AgentManager {
   private readonly draftControlsInFlight = new Map<string, Promise<AgentDraftControls>>();
   private readonly providerEnabled = new Map<AgentProvider, boolean>();
   private readonly providerDefinitions = new Map<AgentProvider, ProviderEnabledFlag>();
+  private readonly removedWorkspaceIds = new Set<string>();
   private readonly agents = new Map<string, LiveManagedAgent>();
   private readonly timeline: AgentTimeline;
   private readonly providerSubagents: ProviderSubagentStore;
@@ -6552,6 +6553,60 @@ export class AgentManager {
     return submittedRow.providerMessageId;
   }
 
+  // A session opened before removal may finish registration after the registry write.
+  // Opaque workspace ids are never reused, even if the same directory is opened again.
+  async removingWorkspaceRecords<T extends { deleted: boolean }>(
+    workspaceId: string,
+    remove: () => Promise<T>,
+  ): Promise<T> {
+    if (this.removedWorkspaceIds.has(workspaceId)) throw new Error("Workspace removed");
+    this.removedWorkspaceIds.add(workspaceId);
+    let removed = false;
+    try {
+      const result = await remove();
+      removed = result.deleted;
+      return result;
+    } finally {
+      if (!removed) this.removedWorkspaceIds.delete(workspaceId);
+    }
+  }
+
+  recordBusy(agentId: string): boolean {
+    const agent = this.agents.get(agentId);
+    return (
+      this.hasInFlightRun(agentId) ||
+      !!(agent && (isStartingOrRunning(agent.lifecycle) || agent.pendingPermissions.size))
+    );
+  }
+
+  async deleteIdleRecord(expected: StoredAgentRecord): Promise<boolean> {
+    const id = expected.id;
+    const storage = this.requireRegistry();
+    return this.runLifecycleMutation(id, async () => {
+      const current = await storage.get(id);
+      if (
+        !current ||
+        current.workspaceId !== expected.workspaceId ||
+        current.archivedAt !== expected.archivedAt ||
+        current.updatedAt !== expected.updatedAt ||
+        this.recordBusy(id)
+      )
+        return false;
+      const live = this.agents.get(id);
+      if (live && live.workspaceId !== current.workspaceId) return false;
+      storage.beginDelete(id);
+      try {
+        if (live && !(await this.closeAgentRuntime(id, () => !this.recordBusy(id)))) return false;
+        await this.deleteAgentState(id);
+        await storage.remove(id);
+        this.notifyAgentRemoved(current);
+        return true;
+      } finally {
+        if (await storage.get(id)) storage.abandonDelete(id);
+      }
+    });
+  }
+
   async deleteAgentState(agentId: string): Promise<void> {
     await this.discardRetainedAgentState(agentId);
   }
@@ -6921,6 +6976,9 @@ export class AgentManager {
       });
 
       this.assertAcceptingAgentRegistrations();
+      if (managed.workspaceId && this.removedWorkspaceIds.has(managed.workspaceId)) {
+        throw new Error("Workspace was removed while the session was starting");
+      }
       this.runtimeCleanupIdentities.set(session, Object.freeze({ openedAt: Date.now() }));
       this.agents.set(resolvedAgentId, managed);
       registered = true;

@@ -2,6 +2,19 @@ import type { TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const zhCN: TranslationResources = {
+  archiveBin: {
+    title: "归档箱",
+    deleteChat: "删除会话",
+    deleteWorkspace: "删除工作区",
+    chatPrompt:
+      "永久删除「{{name}}」及其在 Oh My Paseo 中的历史记录？项目文件会保留。此操作无法撤销。",
+    workspacePrompt:
+      "永久删除「{{name}}」和其中全部 {{count}} 个会话（含已归档）？工作区终端会关闭，项目文件和 Git 工作树会保留。此操作无法撤销。",
+    busy: "请先停止正在运行的会话，并处理待确认的请求。",
+    changed: "记录已变化，请重新核对后再删除。",
+    failed: "删除未完成，请刷新后检查剩余记录。",
+    upgrade: "请更新主机后再删除记录。",
+  },
   workbenchIcons: {
     change: "更换图标",
     theme: "图标主题",
@@ -365,18 +378,18 @@ export const zhCN: TranslationResources = {
       showAgainWhenReachable: "主机可访问后将再次显示此智能体。",
     },
     archived: {
-      callout: "此智能体已归档",
+      callout: "此会话已归档",
       unarchive: "取消归档",
       unarchiving: "正在取消归档…",
     },
   },
   archivedAgents: {
-    title: "已归档的智能体",
-    placeholder: "搜索已归档的智能体…",
-    empty: "没有已归档的智能体",
+    title: "已归档会话",
+    placeholder: "搜索已归档会话…",
+    empty: "没有已归档会话",
     showAll: "全部显示",
     loading: "加载中…",
-    loadFailed: "无法加载已归档的智能体：{{message}}",
+    loadFailed: "无法加载已归档会话：{{message}}",
   },
   agentList: {
     fallbackTitle: "新会话",

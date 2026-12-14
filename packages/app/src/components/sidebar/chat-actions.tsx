@@ -11,6 +11,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem } from "@/components/u
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { useToast } from "@/contexts/toast-api-context";
+import { useDeleteRecords } from "@/archive-bin/delete-records";
 import { useArchiveAgent } from "@/hooks/use-archive-agent";
 import { runAgentUnarchive } from "@/hooks/use-unarchive-agent";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
@@ -110,6 +111,10 @@ export function ChatActions(props: Props) {
       : false;
   });
   const archive = useArchiveChat(props);
+  const remove = useDeleteRecords();
+  const deleteChat = useCallback(() => {
+    if (agentId) void remove({ serverId, workspaceId, title, target: { kind: "chat", agentId } });
+  }, [serverId, workspaceId, agentId, title, remove]);
   const rename = useCallback(() => {
     if (agentId) editIcon({ kind: "rename", agentId, title, serverId });
   }, [agentId, title, serverId]);
@@ -155,6 +160,16 @@ export function ChatActions(props: Props) {
             {agentId ? t("common.actions.close") : t("workbenchIcons.discard")}
           </ContextMenuItem>
         )}
+        {agentId && !child ? (
+          <ContextMenuItem
+            testID="sidebar-delete-chat"
+            leading={discardGlyph}
+            destructive
+            onSelect={deleteChat}
+          >
+            {t("archiveBin.deleteChat")}
+          </ContextMenuItem>
+        ) : null}
       </ContextMenuContent>
     </ContextMenu>
   );

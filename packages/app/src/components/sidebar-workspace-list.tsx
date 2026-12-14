@@ -409,6 +409,10 @@ const prBadgeStyles = StyleSheet.create((theme) => ({
 }));
 
 function ProjectRowTrailingActions({
+  onAdd,
+  busy,
+  dragging,
+  addLabel,
   projectViewKey,
   chevron,
   hasMenu,
@@ -416,10 +420,32 @@ function ProjectRowTrailingActions({
   projectViewKey: string;
   chevron: "expand" | "collapse" | null;
   hasMenu: boolean;
+  onAdd?: () => void;
+  addLabel: string;
+  busy?: boolean;
+  dragging?: boolean;
 }) {
   const revealsWithoutHover = useRevealsWithoutHover();
+  const add = useCallback(
+    (event: GestureResponderEvent) => {
+      event.stopPropagation();
+      onAdd?.();
+    },
+    [onAdd],
+  );
   return (
     <View style={styles.projectTrailingActions}>
+      {onAdd && !busy && !dragging ? (
+        <Pressable
+          accessibilityLabel={addLabel}
+          accessibilityRole={platformIsWeb ? undefined : "button"}
+          testID={`sidebar-project-add-workspace-${projectViewKey}`}
+          onPress={add}
+          style={styles.projectIconActionButton}
+        >
+          <ThemedPlus size={16} uniProps={foregroundMutedColorMapping} />
+        </Pressable>
+      ) : null}
       {hasMenu && revealsWithoutHover ? (
         <ProjectMoreButton projectViewKey={projectViewKey} />
       ) : null}
@@ -752,6 +778,7 @@ function ProjectHeaderRow({
   const projectPath = resolveSidebarProjectLocalPath(project, localDaemonServerId);
   const settingsTarget = project.hosts[0] ?? null;
 
+  const { t } = useTranslation();
   const handleBeginWorkspaceSetup = useCallback(() => {
     if (!worktreeTarget) {
       return;
@@ -839,6 +866,10 @@ function ProjectHeaderRow({
         </View>
       </View>
       <ProjectRowTrailingActions
+        onAdd={worktreeTarget ? handleBeginWorkspaceSetup : undefined}
+        busy={isArchiving}
+        dragging={isDragging}
+        addLabel={t("sidebar.workspace.actions.createWorkspaceFor", { projectName: displayName })}
         projectViewKey={project.viewKey}
         hasMenu={Boolean(onRemoveProject)}
         chevron={chevron}
@@ -889,7 +920,7 @@ function ProjectHeaderRow({
         onPointerLeave={handlePointerLeave}
       >
         <ContextMenuTrigger
-          enabledOnMobile={false}
+          enabledOnMobile
           accessibilityRole="button"
           aria-expanded={expanded}
           aria-selected={selected}

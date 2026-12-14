@@ -1,6 +1,6 @@
 import FilePenLine from "lucide-react-native/icons/file-pen-line";
 import Plus from "lucide-react-native/icons/plus";
-import { generateDraftId } from "@/stores/draft-keys";
+import { newSidebarChat } from "./new-chat";
 import { memo, useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   getWorkspaceArchiveUndoArchivedAgentIds,
@@ -233,14 +233,10 @@ export function useWorkspaceChats(workspace: SidebarWorkspaceEntry, selected: bo
   const toggle = useSidebarCollapsedSectionsStore((state) => state.toggleWorkspaceChatsCollapsed);
   const onToggle = useCallback(() => toggle(workspaceKey), [toggle, workspaceKey]);
   const label = workspace.name + ", " + t("workspace.tabs.switcher.title");
-  const createChat = useCallback(() => {
-    if (collapsed) toggle(workspaceKey);
-    navigateToWorkspace({
-      serverId,
-      workspaceId,
-      target: { kind: "draft", draftId: generateDraftId() },
-    });
-  }, [collapsed, serverId, workspaceId, toggle, workspaceKey]);
+  const createChat = useCallback(
+    () => newSidebarChat(serverId, workspaceId),
+    [serverId, workspaceId],
+  );
   const hasChats = chats.length > 0;
   const expandedChats = hasChats && !collapsed;
   const badge = useSessionStore((state) => {
@@ -316,7 +312,7 @@ export function WorkspaceChatControls({
       {showAdd ? (
         <PressHighlight
           accessibilityRole="button"
-          accessibilityLabel={t("workspace.tabs.actions.newAgent") + " · " + workspace.name}
+          accessibilityLabel={t("workbenchIcons.new") + " · " + workspace.name}
           testID={`sidebar-new-chat-${workspace.workspaceKey}`}
           onPress={onAdd}
           style={styles.addChat}

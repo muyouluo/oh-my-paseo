@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ja: TranslationResources = {
+  archiveBin: {
+    title: "アーカイブ",
+    deleteChat: "会話を削除",
+    deleteWorkspace: "ワークスペースを削除",
+    chatPrompt:
+      "「{{name}}」と Oh My Paseo の履歴を完全に削除しますか？プロジェクトのファイルは残ります。取り消せません。",
+    workspacePrompt:
+      "「{{name}}」とアーカイブ済みを含む全 {{count}} 件の会話を完全に削除しますか？端末を閉じます。ファイルと Git ワークツリーは残ります。取り消せません。",
+    busy: "実行中の会話を停止し、保留中のリクエストを処理してください。",
+    changed: "記録が変更されました。再確認してください。",
+    failed: "削除が完了しませんでした。更新して残りを確認してください。",
+    upgrade: "ホストを更新してください。",
+  },
   workbenchIcons: {
     change: "アイコンを変更",
     theme: "アイコンのテーマ",

@@ -1362,6 +1362,18 @@ export const WorkspaceRecoveryRestoreRequestSchema = z.object({
   requestId: z.string(),
 });
 
+// A null revision asks for a preview. A mutation must match that exact set of records.
+export const WorkspaceRecordsDeleteRequestSchema = z.object({
+  type: z.literal("workspace.records.delete.request"),
+  requestId: z.string(),
+  workspaceId: z.string().min(1),
+  target: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("workspace") }),
+    z.object({ kind: z.literal("chat"), agentId: z.string().min(1) }),
+  ]),
+  revision: z.string().min(1).nullable(),
+});
+
 // Archived workspaces, latest archive first. `query` searches all of them by workspace name,
 // project, branch and agent title; `workspaceId` asks about one, however old its archive is.
 export const WorkspaceArchiveListRequestSchema = z.object({
@@ -2760,6 +2772,17 @@ export const ArchivedWorkspacePayloadSchema = z.object({
   agents: z.array(z.object({ id: z.string(), title: z.string().nullable(), provider: z.string() })),
 });
 
+export const WorkspaceRecordsDeleteResponseSchema = z.object({
+  type: z.literal("workspace.records.delete.response"),
+  payload: z.object({
+    requestId: z.string(),
+    count: z.number().int().nonnegative(),
+    revision: z.string().nullable(),
+    deleted: z.boolean(),
+    error: z.enum(["changed", "busy", "failed"]).nullable(),
+  }),
+});
+
 export const WorkspaceArchiveListResponseSchema = z.object({
   type: z.literal("workspace.archive.list.response"),
   payload: z.object({
@@ -4005,6 +4028,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceLabelDeleteInspectRequestSchema,
   WorkspaceRecoveryInspectRequestSchema,
   WorkspaceRecoveryRestoreRequestSchema,
+  WorkspaceRecordsDeleteRequestSchema,
   WorkspaceArchiveListRequestSchema,
   WorkspaceArchiveUndoRequestSchema,
   SetVoiceModeMessageSchema,
@@ -4556,6 +4580,7 @@ export const ServerInfoStatusPayloadSchema = z
         workspaceArchiveUndo: z.boolean().optional(),
         // COMPAT(workspaceArchiveList): added in v0.21.0, remove gate after 2027-06-07.
         workspaceArchiveList: z.boolean().optional(),
+        workspaceRecordDeletion: z.boolean().optional(),
         // COMPAT(workspaceFileEditing): added in v0.2.0, remove after 2027-01-18 once daemon floor >= v0.2.0.
         workspaceFileEditing: z.boolean().optional(),
         // COMPAT(fileByteWrites): added in v0.13.0, remove gate after 2027-04-20.
@@ -8584,6 +8609,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
+  WorkspaceRecordsDeleteResponseSchema,
   WorkspaceArchiveListResponseSchema,
   WorkspaceArchiveUndoResponseSchema,
   WaitForFinishResponseMessageSchema,
@@ -9010,6 +9036,7 @@ export type WorkspaceMetadataUpdateResponse = z.infer<typeof WorkspaceMetadataUp
 export type WorkspaceBaseBranchSetRequest = z.infer<typeof WorkspaceBaseBranchSetRequestSchema>;
 export type WorkspaceRecoveryInspectRequest = z.infer<typeof WorkspaceRecoveryInspectRequestSchema>;
 export type WorkspaceRecoveryRestoreRequest = z.infer<typeof WorkspaceRecoveryRestoreRequestSchema>;
+export type WorkspaceRecordsDeleteRequest = z.infer<typeof WorkspaceRecordsDeleteRequestSchema>;
 export type WorkspaceArchiveListRequest = z.infer<typeof WorkspaceArchiveListRequestSchema>;
 export type WorkspaceArchiveUndoRequest = z.infer<typeof WorkspaceArchiveUndoRequestSchema>;
 export type SetAgentModeRequestMessage = z.infer<typeof SetAgentModeRequestMessageSchema>;

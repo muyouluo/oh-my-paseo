@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ar: TranslationResources = {
+  archiveBin: {
+    title: "الأرشيف",
+    deleteChat: "حذف المحادثة",
+    deleteWorkspace: "حذف مساحة العمل",
+    chatPrompt:
+      "هل تريد حذف «{{name}}» وسجلها في Oh My Paseo نهائيًا؟ ستبقى ملفات المشروع. لا يمكن التراجع.",
+    workspacePrompt:
+      "هل تريد حذف «{{name}}» وجميع المحادثات ({{count}}) بما فيها المؤرشفة نهائيًا؟ ستغلق الطرفيات وستبقى الملفات وأشجار Git. لا يمكن التراجع.",
+    busy: "أوقف المحادثات الجارية وعالج الطلبات المعلقة.",
+    changed: "تغيّرت السجلات. راجع القائمة.",
+    failed: "لم يكتمل الحذف. حدّث القائمة.",
+    upgrade: "حدّث المضيف لحذف السجلات.",
+  },
   workbenchIcons: {
     change: "تغيير الأيقونة",
     theme: "سمة الأيقونات",

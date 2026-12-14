@@ -3,6 +3,7 @@
  * again. Integration points: the workspace header menu (`useArchivedAgentsMenu`) and Command
  * Center (`buildArchivedAgentsContribution`, `useArchivedAgentsCommandCenterList`).
  */
+export { openArchivedAgent } from "./internal/open";
 export type { ArchivedAgent } from "./internal/fetch";
 export { useCanListArchivedAgents, type WorkspaceRef } from "./internal/use-archived-agents";
 export {

@@ -3,7 +3,6 @@ import { expect, type Page } from "@playwright/test";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { getE2EDaemonPort } from "./daemon-port";
 import { getServerId } from "./server-id";
-import { waitForWorkspaceTabsVisible } from "./workspace-tabs";
 import { buildHostAgentDetailRoute, buildHostWorkspaceRoute } from "@/utils/host-routes";
 
 export interface ArchiveTabAgent {
@@ -219,8 +218,9 @@ export async function selectWorkspaceAgentTab(page: Page, agentId: string): Prom
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-export async function closeActiveAgentWithShortcut(page: Page, agentId: string): Promise<void> {
-  await page.keyboard.press("Alt+Shift+w");
+export async function archiveAgentFromSidebar(page: Page, agentId: string): Promise<void> {
+  await page.getByTestId(`sidebar-chat-agent_${agentId}`).filter({ visible: true }).hover();
+  await page.getByTestId(`sidebar-archive-agent_${agentId}`).click();
   await expectWorkspaceTabHidden(page, agentId);
 }
 
@@ -246,10 +246,10 @@ export async function unarchiveAgentFromConversation(page: Page): Promise<void> 
   await page.getByRole("button", { name: "Unarchive", exact: true }).click();
 }
 
-export async function reloadWorkspace(page: Page, workspaceId: string): Promise<void> {
+export async function reloadWorkspace(page: Page, surviving: ArchiveTabAgent): Promise<void> {
   const serverId = getServerId();
-  await page.goto(buildHostWorkspaceRoute(serverId, workspaceId));
-  await waitForWorkspaceTabsVisible(page);
+  await page.goto(buildHostWorkspaceRoute(serverId, surviving.workspaceId));
+  await expectWorkspaceTabVisible(page, surviving.id);
 }
 
 export async function openArchivedAgent(

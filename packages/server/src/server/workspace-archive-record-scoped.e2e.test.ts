@@ -346,6 +346,37 @@ test("changing a worktree base refreshes its diff and persists across restart", 
   expect((await ctx.client.getCheckoutStatus(cwd)).baseRefExact).toBe("refs/heads/release");
 }, 30_000);
 
+test("deleting even the last managed workspace record keeps its dirty Git checkout", async () => {
+  const repo = createGitRepo();
+  const made = await ctx.client.createWorkspace({
+    source: { kind: "worktree", cwd: repo, worktreeSlug: "kept-after-delete", baseBranch: "main" },
+  });
+  if (!made.workspace) throw Error(made.error ?? "Missing workspace");
+  const { id: workspaceId, workspaceDirectory: cwd } = made.workspace;
+  const filename = path.join(cwd, "work-in-progress.txt");
+  writeFileSync(filename, "uncommitted");
+  const target = { kind: "workspace" } as const;
+  const preview = await ctx.client.deleteWorkspaceRecords({ workspaceId, target, revision: null });
+  expect(preview).toMatchObject({ count: 0, deleted: false, error: null });
+  expect(preview.revision).toBeTruthy();
+  expect(await activeWorkspaceIds()).toContain(workspaceId);
+  const result = await ctx.client.deleteWorkspaceRecords({
+    workspaceId,
+    target,
+    revision: preview.revision,
+  });
+  expect(result.deleted).toBe(true);
+  expect(await activeWorkspaceIds()).not.toContain(workspaceId);
+  expect(readFileSync(filename, "utf8")).toBe("uncommitted");
+  expect(execFileSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" })).toContain(
+    "work-in-progress.txt",
+  );
+  expect(
+    (await ctx.client.deleteWorkspaceRecords({ workspaceId, target, revision: preview.revision }))
+      .error,
+  ).toBe("changed");
+}, 30000);
+
 test("a managed workspace restores its changed base after archival removes the checkout", async () => {
   const repo = createGitRepo();
   execFileSync("git", ["branch", "release"], { cwd: repo });

@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ru: TranslationResources = {
+  archiveBin: {
+    title: "Архив",
+    deleteChat: "Удалить разговор",
+    deleteWorkspace: "Удалить рабочую область",
+    chatPrompt:
+      "Удалить «{{name}}» и историю Oh My Paseo навсегда? Файлы останутся. Действие необратимо.",
+    workspacePrompt:
+      "Удалить «{{name}}» и все разговоры ({{count}}), включая архивные? Терминалы закроются. Файлы и рабочие деревья Git останутся. Действие необратимо.",
+    busy: "Остановите активные разговоры и обработайте запросы.",
+    changed: "Записи изменились. Проверьте список.",
+    failed: "Удаление не завершено. Обновите список.",
+    upgrade: "Обновите хост для удаления записей.",
+  },
   workbenchIcons: {
     change: "Сменить значок",
     theme: "Тема значков",

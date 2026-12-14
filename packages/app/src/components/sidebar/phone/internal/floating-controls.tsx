@@ -1,3 +1,5 @@
+import Archive from "lucide-react-native/icons/archive";
+import { openArchiveBin } from "@/archive-bin";
 import Settings from "lucide-react-native/icons/settings";
 import { memo, useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,11 +43,12 @@ export function phoneFloatingControlsInsets(bottomSafeArea: number): SidebarList
   };
 }
 
+const ThemedArchive = withUnistyles(Archive);
 const ThemedSearch = withUnistyles(builtinSidebarNavIcon("search"));
 const ThemedSettings = withUnistyles(Settings);
 
 /**
- * Search, Settings and More in a capsule on the left, New workspace as a plus button on the right, floating
+ * Search, Archive, Settings and More in a capsule on the left, New workspace as a plus button on the right, floating
  * over the list. Rows scroll behind all of it.
  */
 export const PhoneFloatingControls = memo(function PhoneFloatingControls({
@@ -83,6 +86,15 @@ export const PhoneFloatingControls = memo(function PhoneFloatingControls({
                 testID="sidebar-search"
               >
                 <ThemedSearch size={glyphSize} uniProps={foregroundIconColorMapping} />
+              </ToolbarButton>
+              <ToolbarButton
+                size="floating"
+                compact
+                label={t("archiveBin.title")}
+                onPress={openArchiveBin}
+                testID="sidebar-archive-bin"
+              >
+                <ThemedArchive size={glyphSize} uniProps={foregroundIconColorMapping} />
               </ToolbarButton>
               <ToolbarButton
                 size="floating"

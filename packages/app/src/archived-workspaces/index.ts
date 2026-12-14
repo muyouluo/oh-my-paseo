@@ -1,3 +1,4 @@
+export { useArchiveHosts, refreshArchivedWorkspaces } from "./internal/live-hosts";
 export type { ArchivedWorkspace, ArchivedWorkspaceAgent } from "./internal/hosts";
 export {
   useArchivedWorkspace,

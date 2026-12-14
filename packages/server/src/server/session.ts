@@ -265,6 +265,7 @@ import {
   archiveWorkspaceContents,
   unarchiveWorkspaceAgents,
 } from "./workspace-archive-service.js";
+import { deleteWorkspaceRecords, rejectedDeletion } from "./workspace-records.js";
 import { listArchivedWorkspaces } from "./workspace-archive-list.js";
 import { renameCurrentBranch as renameCurrentBranchDefault } from "../utils/checkout-git.js";
 import {
@@ -3911,6 +3912,8 @@ export class Session {
     switch (msg.type) {
       case "workspace.recovery.inspect.request":
         return this.handleWorkspaceRecoveryInspectRequest(msg);
+      case "workspace.records.delete.request":
+        return this.handleRecordsDelete(msg);
       case "workspace.archive.list.request":
         return this.handleWorkspaceArchiveListRequest(msg);
       case "workspace.recovery.restore.request":
@@ -4877,6 +4880,33 @@ export class Session {
         },
       });
       emitResponse(false, null, getErrorMessageOr(error, "Failed to pin workspace"));
+    }
+  }
+
+  private async handleRecordsDelete(
+    request: Extract<SessionInboundMessage, { type: "workspace.records.delete.request" }>,
+  ): Promise<void> {
+    const { workspaceId, requestId } = request;
+    const result = await this.withWorkspaceCheckout(workspaceId, () =>
+      deleteWorkspaceRecords(
+        {
+          registry: this.workspaceRegistry,
+          storage: this.agentStorage,
+          manager: this.agentManager,
+          stop: async (id) => {
+            await this.workspaceSetupRuntime.stop(id);
+            await this.terminalController.killTerminalsForWorkspace(id);
+          },
+        },
+        request,
+      ),
+    ).catch((err: unknown) => {
+      this.sessionLogger.warn({ err, workspaceId }, "Failed to delete workspace records");
+      return rejectedDeletion("failed");
+    });
+    this.emit({ type: "workspace.records.delete.response", payload: { requestId, ...result } });
+    if (result.deleted && request.target.kind === "workspace") {
+      await this.publishWorkspaceArchiveUpdates([workspaceId]);
     }
   }
 

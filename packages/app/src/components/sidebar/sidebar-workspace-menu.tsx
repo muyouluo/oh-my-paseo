@@ -5,13 +5,11 @@ import {
   type PropsWithChildren,
   type ReactNode,
 } from "react";
-import { router } from "expo-router";
-import { useIsCompactFormFactor } from "@/constants/layout";
-import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
-import { useHostFeature } from "@/runtime/host-features";
 import { useWorkspace } from "@/stores/session-store-hooks";
-import { buildNewWorkspaceRoute } from "@/utils/host-routes";
-import Plus from "lucide-react-native/icons/plus";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
+import Trash from "lucide-react-native/icons/trash";
+import { newSidebarChat } from "./new-chat";
+import { useDeleteRecords } from "@/archive-bin/delete-records";
 import { useTranslation } from "react-i18next";
 import type { GestureResponderEvent, PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -28,7 +26,7 @@ import PinOff from "lucide-react-native/icons/pin-off";
 import Tag from "lucide-react-native/icons/tag";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { isWeb } from "@/constants/platform";
-import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
+
 import { getForgePresentation, normalizeForge } from "@/git/forge";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { useAppSettings } from "@/hooks/use-settings";
@@ -181,51 +179,15 @@ function WorkspaceMenuItem({
   return <DropdownMenuItem {...props}>{children}</DropdownMenuItem>;
 }
 
-const NewWorkspaceIcon = withUnistyles(Plus);
-const newWorkspaceIcon = <NewWorkspaceIcon size={14} uniProps={foregroundMutedColorMapping} />;
-
-function NewWorkspaceMenuItem({
-  serverId,
-  workspaceId,
-  surface,
-}: {
-  serverId: string;
-  workspaceId: string;
-  surface: MenuSurface;
-}) {
-  const { t } = useTranslation();
-  const compact = useIsCompactFormFactor();
-  const workspace = useWorkspace(serverId, workspaceId);
-  const multiple = useHostFeature(serverId, "workspaceMultiplicity");
-  const open = useCallback(() => {
-    if (!workspace) return;
-    router.navigate(
-      buildNewWorkspaceRoute({
-        serverId,
-        sourceDirectory: workspace.projectRootPath,
-        projectId: workspace.projectId,
-      }),
-    );
-  }, [workspace, serverId]);
-  if (
-    compact ||
-    !workspace ||
-    (!multiple && !canCreateWorktreeForProjectKind(workspace.projectKind))
-  )
-    return null;
-  return (
-    <WorkspaceMenuItem
-      surface={surface}
-      leading={newWorkspaceIcon}
-      testID={`sidebar-workspace-menu-new-workspace-${serverId}:${workspaceId}`}
-      onSelect={open}
-    >
-      {t("sidebar.workspace.actions.newWorkspace")}
-    </WorkspaceMenuItem>
-  );
-}
+const ChatIcon = withUnistyles(MessageSquarePlus);
+const TrashIcon = withUnistyles(Trash);
+const newChatIcon = <ChatIcon size={14} uniProps={foregroundMutedColorMapping} />;
+const trashIcon = <TrashIcon size={14} uniProps={foregroundMutedColorMapping} />;
 
 import { editIcon } from "@/workbench-icons/dialogs";
+function useMenuWorkspace(serverId?: string, workspaceId?: string) {
+  return useWorkspace(serverId ?? null, workspaceId ?? null);
+}
 function SidebarWorkspaceMenuItems({
   surface,
   workspaceKey,
@@ -247,6 +209,15 @@ function SidebarWorkspaceMenuItems({
   openInFileManagerPath,
 }: SidebarWorkspaceMenuItemsProps & { surface: MenuSurface }): ReactNode {
   const { t } = useTranslation();
+  const workspace = useMenuWorkspace(serverId, workspaceId);
+  const createChat = useCallback(() => {
+    if (serverId && workspaceId) newSidebarChat(serverId, workspaceId);
+  }, [serverId, workspaceId]);
+  const remove = useDeleteRecords();
+  const deleteWorkspace = useCallback(() => {
+    if (serverId && workspaceId && workspace)
+      void remove({ serverId, workspaceId, title: workspace.name, target: { kind: "workspace" } });
+  }, [serverId, workspaceId, workspace, remove]);
   const changeSymbol = useCallback(() => {
     if (serverId && workspaceId) editIcon({ kind: "symbol", serverId, workspaceId });
   }, [serverId, workspaceId]);
@@ -261,8 +232,45 @@ function SidebarWorkspaceMenuItems({
 
   return (
     <>
+      {workspace ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-new-chat-${workspaceKey}`}
+          leading={newChatIcon}
+          onSelect={createChat}
+        >
+          {t("workbenchIcons.new")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {onRename ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-rename-${workspaceKey}`}
+          leading={renameLeadingIcon}
+          onSelect={onRename}
+        >
+          {t("sidebar.workspace.actions.rename")}
+        </WorkspaceMenuItem>
+      ) : null}
       {serverId && workspaceId ? (
-        <NewWorkspaceMenuItem serverId={serverId} workspaceId={workspaceId} surface={surface} />
+        <WorkspaceMenuItem
+          surface={surface}
+          leading={changeIconLeading}
+          onSelect={changeSymbol}
+          testID="sidebar-workspace-icon"
+        >
+          {t("workbenchIcons.change")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {onTogglePin ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-pin-${workspaceKey}`}
+          leading={isPinned ? unpinLeadingIcon : pinLeadingIcon}
+          onSelect={onTogglePin}
+        >
+          {isPinned ? t("sidebar.workspace.actions.unpin") : t("sidebar.workspace.actions.pin")}
+        </WorkspaceMenuItem>
       ) : null}
       {onCopyPath ? (
         <WorkspaceMenuItem
@@ -284,26 +292,6 @@ function SidebarWorkspaceMenuItems({
           {t("sidebar.workspace.actions.copyBranchName")}
         </WorkspaceMenuItem>
       ) : null}
-      {serverId && workspaceId ? (
-        <WorkspaceMenuItem
-          surface={surface}
-          leading={changeIconLeading}
-          onSelect={changeSymbol}
-          testID="sidebar-workspace-icon"
-        >
-          {t("workbenchIcons.change")}
-        </WorkspaceMenuItem>
-      ) : null}
-      {onRename ? (
-        <WorkspaceMenuItem
-          surface={surface}
-          testID={`sidebar-workspace-menu-rename-${workspaceKey}`}
-          leading={renameLeadingIcon}
-          onSelect={onRename}
-        >
-          {t("sidebar.workspace.actions.rename")}
-        </WorkspaceMenuItem>
-      ) : null}
       {onMarkAsRead ? (
         <WorkspaceMenuItem
           surface={surface}
@@ -322,16 +310,6 @@ function SidebarWorkspaceMenuItems({
           onSelect={onMarkAsUnread}
         >
           {t("sidebar.workspace.actions.markAsUnread")}
-        </WorkspaceMenuItem>
-      ) : null}
-      {onTogglePin ? (
-        <WorkspaceMenuItem
-          surface={surface}
-          testID={`sidebar-workspace-menu-pin-${workspaceKey}`}
-          leading={isPinned ? unpinLeadingIcon : pinLeadingIcon}
-          onSelect={onTogglePin}
-        >
-          {isPinned ? t("sidebar.workspace.actions.unpin") : t("sidebar.workspace.actions.pin")}
         </WorkspaceMenuItem>
       ) : null}
       {serverId && workspaceId ? (
@@ -370,6 +348,17 @@ function SidebarWorkspaceMenuItems({
           onSelect={onArchive}
         >
           {archiveLabel ?? t("sidebar.workspace.actions.archive")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {workspace && onArchive ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-delete-${workspaceKey}`}
+          leading={trashIcon}
+          destructive
+          onSelect={deleteWorkspace}
+        >
+          {t("archiveBin.deleteWorkspace")}
         </WorkspaceMenuItem>
       ) : null}
     </>
@@ -417,6 +406,7 @@ export function SidebarWorkspaceMenu({
         {renderTriggerIcon}
       </DropdownMenuTrigger>
       <DropdownMenuContent
+        scrollable
         align="end"
         width={260}
         pages={pages}
@@ -512,17 +502,13 @@ export function SidebarWorkspaceContextMenu({
       : null,
     t,
   });
-  const { finePointer } = usePointerCapabilities();
-  const workspaceTarget = useMemo<WorkspaceLabelTarget | null>(
-    () =>
-      finePointer
-        ? {
-            serverId: workspace.serverId,
-            workspaceId: workspace.workspaceId,
-            labels: workspace.labels ?? [],
-          }
-        : null,
-    [finePointer, workspace],
+  const workspaceTarget = useMemo<WorkspaceLabelTarget>(
+    () => ({
+      serverId: workspace.serverId,
+      workspaceId: workspace.workspaceId,
+      labels: workspace.labels ?? [],
+    }),
+    [workspace],
   );
   const pages = useWorkspaceLabelMenuPages(workspaceTarget);
   const checkboxSpaceKeyProps = useMemo(() => {
@@ -552,11 +538,7 @@ export function SidebarWorkspaceContextMenu({
   }, [triggerProps.accessibilityRole, triggerProps.disabled, triggerProps.onPress]);
 
   return (
-    <ContextMenu
-      open={contextMenuOpen}
-      onOpenChange={onContextMenuOpenChange}
-      enabledOnMobile={false}
-    >
+    <ContextMenu open={contextMenuOpen} onOpenChange={onContextMenuOpenChange} enabledOnMobile>
       <ContextMenuTrigger
         {...triggerProps}
         {...checkboxSpaceKeyProps}
@@ -565,36 +547,35 @@ export function SidebarWorkspaceContextMenu({
       >
         {children}
       </ContextMenuTrigger>
-      {finePointer ? (
-        <ContextMenuContent
-          align="start"
-          width={260}
-          testID={`sidebar-workspace-context-menu-${workspaceKey}`}
-          pages={pages}
-        >
-          <SidebarWorkspaceMenuItems
-            surface="context"
-            workspaceKey={workspaceKey}
-            serverId={workspace.serverId}
-            workspaceId={workspace.workspaceId}
-            workspaceLabels={workspace.labels ?? []}
-            onCopyPath={onCopyPath}
-            onCopyBranchName={onCopyBranchName}
-            onRename={onRename}
-            onMarkAsRead={onMarkAsRead}
-            onMarkAsUnread={onMarkAsUnread}
-            onSelectWorkspace={onSelectWorkspace}
-            onArchive={onArchive}
-            archiveLabel={archiveLabel}
-            archiveStatus={archiveStatus}
-            archivePendingLabel={archivePendingLabel}
-            archiveShortcutKeys={archiveShortcutKeys}
-            isPinned={isPinned}
-            onTogglePin={onTogglePin}
-            openInFileManagerPath={openInFileManagerPath}
-          />
-        </ContextMenuContent>
-      ) : null}
+      <ContextMenuContent
+        scrollable
+        align="start"
+        width={260}
+        testID={`sidebar-workspace-context-menu-${workspaceKey}`}
+        pages={pages}
+      >
+        <SidebarWorkspaceMenuItems
+          surface="context"
+          workspaceKey={workspaceKey}
+          serverId={workspace.serverId}
+          workspaceId={workspace.workspaceId}
+          workspaceLabels={workspace.labels ?? []}
+          onCopyPath={onCopyPath}
+          onCopyBranchName={onCopyBranchName}
+          onRename={onRename}
+          onMarkAsRead={onMarkAsRead}
+          onMarkAsUnread={onMarkAsUnread}
+          onSelectWorkspace={onSelectWorkspace}
+          onArchive={onArchive}
+          archiveLabel={archiveLabel}
+          archiveStatus={archiveStatus}
+          archivePendingLabel={archivePendingLabel}
+          archiveShortcutKeys={archiveShortcutKeys}
+          isPinned={isPinned}
+          onTogglePin={onTogglePin}
+          openInFileManagerPath={openInFileManagerPath}
+        />
+      </ContextMenuContent>
     </ContextMenu>
   );
 }

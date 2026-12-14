@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ko: TranslationResources = {
+  archiveBin: {
+    title: "보관함",
+    deleteChat: "대화 삭제",
+    deleteWorkspace: "작업 공간 삭제",
+    chatPrompt:
+      "‘{{name}}’ 및 Oh My Paseo 기록을 영구 삭제할까요? 프로젝트 파일은 유지됩니다. 되돌릴 수 없습니다.",
+    workspacePrompt:
+      "‘{{name}}’ 및 보관된 대화를 포함한 대화 {{count}}개를 영구 삭제할까요? 터미널은 닫히고 프로젝트 파일과 Git 작업 트리는 유지됩니다. 되돌릴 수 없습니다.",
+    busy: "실행 중인 대화를 중지하고 대기 중인 요청을 처리하세요.",
+    changed: "기록이 변경되었습니다. 다시 확인하세요.",
+    failed: "삭제가 완료되지 않았습니다. 새로 고침해 확인하세요.",
+    upgrade: "삭제하려면 호스트를 업데이트하세요.",
+  },
   workbenchIcons: {
     change: "아이콘 변경",
     theme: "아이콘 테마",

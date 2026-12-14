@@ -116,14 +116,17 @@ test.describe("Project with no workspaces persists", () => {
       await gotoAppShell(page);
       await waitForSidebarProjectListReady(page);
 
-      projectId = await addProjectFromPicker(page, repo.path);
-      const projectRow = page.getByTestId(`sidebar-project-row-${projectId}`);
+      const projectViewKey = await addProjectFromPicker(page, repo.path);
+      const { projects } = await client.listProjects();
+      projectId = projects.find((item) => item.projectKey === projectViewKey)?.projectId ?? null;
+      if (!projectId) throw new Error("Project missing after picker selection");
+      const projectRow = page.getByTestId(`sidebar-project-row-${projectViewKey}`);
       await expect(projectRow).toBeVisible({ timeout: 30_000 });
       await expect(projectRow).toContainText(path.basename(repo.path));
-      await expect(page.getByTestId(`sidebar-workspace-list-${projectId}`)).toHaveCount(0);
+      await expect(page.getByTestId(`sidebar-workspace-list-${projectViewKey}`)).toHaveCount(0);
 
-      await openProjectContextMenu(page, projectId);
-      const newWorkspaceRow = page.getByTestId(`sidebar-project-new-worktree-${projectId}`);
+      await openProjectContextMenu(page, projectViewKey);
+      const newWorkspaceRow = page.getByTestId(`sidebar-project-new-worktree-${projectViewKey}`);
       await expect(newWorkspaceRow).toBeVisible({ timeout: 30_000 });
       await expect(newWorkspaceRow).toContainText("New workspace");
 

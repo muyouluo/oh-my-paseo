@@ -1,6 +1,19 @@
 import { pluginGallery } from "./plugin-gallery";
 
 export const en = {
+  archiveBin: {
+    title: "Archive",
+    deleteChat: "Delete conversation",
+    deleteWorkspace: "Delete workspace",
+    chatPrompt:
+      "Permanently delete “{{name}}” and its history from Oh My Paseo? Project files will stay on disk. This cannot be undone.",
+    workspacePrompt:
+      "Permanently delete “{{name}}” and all its conversations ({{count}}), including archived ones? Terminals will close. Project files and Git worktrees will stay on disk. This cannot be undone.",
+    busy: "Stop running conversations and resolve pending requests before deleting.",
+    changed: "The records changed. Review the list and try again.",
+    failed: "Could not finish deleting. Refresh to check which records remain.",
+    upgrade: "Update the host to delete records.",
+  },
   workbenchIcons: {
     change: "Change icon",
     theme: "Icon theme",

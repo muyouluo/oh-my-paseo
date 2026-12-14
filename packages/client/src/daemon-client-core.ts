@@ -4346,6 +4346,18 @@ export class DaemonClientCore {
     return payload.state;
   }
 
+  async deleteWorkspaceRecords(
+    input: Pick<
+      import("@getpaseo/protocol/messages").WorkspaceRecordsDeleteRequest,
+      "workspaceId" | "target" | "revision"
+    >,
+  ) {
+    return this.sendNamespacedCorrelatedSessionRequest<"workspace.records.delete.response">({
+      message: { type: "workspace.records.delete.request", ...input },
+      timeout: 0,
+    });
+  }
+
   /** Latest archive first. Gate on `server_info.features.workspaceArchiveList`. */
   async listArchivedWorkspaces(
     options: {

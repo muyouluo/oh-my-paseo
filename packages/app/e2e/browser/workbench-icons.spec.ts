@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
 import {
@@ -90,7 +91,9 @@ test("running conversation needs confirmation and passes status up on collapse",
     await page.setViewportSize({ width: 1440, height: 860 });
     await gotoWorkspace(page, seed.workspaceId);
     const tab = "agent_" + seed.agentId;
-    const project = page.locator('[data-testid^="sidebar-project-row-"]').first();
+    const project = page
+      .locator('[data-testid^="sidebar-project-row-"]')
+      .filter({ hasText: basename(seed.cwd) });
     const chat = page.getByTestId("sidebar-chat-" + tab);
     const key = getServerId() + ":" + seed.workspaceId;
     const row = page.getByTestId("sidebar-workspace-row-" + key).first();
@@ -165,7 +168,9 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     const key = getServerId() + ":" + seed.workspaceId;
     const row = page.getByTestId("sidebar-workspace-row-" + key).first();
     const current = page.getByTestId("workspace-current-conversation").filter({ visible: true });
-    const project = page.locator('[data-testid^="sidebar-project-row-"]').first();
+    const project = page
+      .locator('[data-testid^="sidebar-project-row-"]')
+      .filter({ hasText: basename(seed.cwd) });
     await first.click({ timeout: 18000 });
     await project.hover();
     await expect(project.getByTestId(/^sidebar-project-more-/)).toHaveCount(0);
@@ -254,7 +259,10 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
       const clone = peer.getByTestId("sidebar-chat-agent_" + seed.agentId);
       await expect(clone.getByTestId("symbol-fox")).toBeVisible({ timeout: 15000 });
       await expect(
-        peer.locator('[data-testid^="sidebar-project-row-"]').first().getByTestId("symbol-owl"),
+        peer
+          .locator('[data-testid^="sidebar-project-row-"]')
+          .filter({ hasText: basename(seed.cwd) })
+          .getByTestId("symbol-owl"),
       ).toBeVisible();
       await clone.click();
       await expect(

@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ptBR: TranslationResources = {
+  archiveBin: {
+    title: "Arquivo",
+    deleteChat: "Excluir conversa",
+    deleteWorkspace: "Excluir espaço de trabalho",
+    chatPrompt:
+      "Excluir permanentemente “{{name}}” e seu histórico no Oh My Paseo? Os arquivos serão mantidos. Não é possível desfazer.",
+    workspacePrompt:
+      "Excluir “{{name}}” e todas as conversas ({{count}}), inclusive as arquivadas? Os terminais serão fechados. Arquivos e árvores Git serão mantidos. Não é possível desfazer.",
+    busy: "Pare as conversas em execução e resolva as solicitações pendentes.",
+    changed: "Os registros mudaram. Confira a lista.",
+    failed: "Exclusão incompleta. Atualize a lista.",
+    upgrade: "Atualize o host para excluir registros.",
+  },
   workbenchIcons: {
     change: "Alterar ícone",
     theme: "Tema dos ícones",

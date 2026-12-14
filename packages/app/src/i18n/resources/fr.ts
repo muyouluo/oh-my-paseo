@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const fr: TranslationResources = {
+  archiveBin: {
+    title: "Archives",
+    deleteChat: "Supprimer la conversation",
+    deleteWorkspace: "Supprimer l’espace de travail",
+    chatPrompt:
+      "Supprimer définitivement « {{name}} » et son historique Oh My Paseo ? Les fichiers sont conservés. Cette action est irréversible.",
+    workspacePrompt:
+      "Supprimer « {{name}} » et toutes ses conversations ({{count}}), archives comprises ? Les terminaux seront fermés. Les fichiers et arbres Git sont conservés. Cette action est irréversible.",
+    busy: "Arrêtez les conversations et traitez les demandes en attente.",
+    changed: "Les données ont changé. Vérifiez la liste.",
+    failed: "Suppression incomplète. Actualisez la liste.",
+    upgrade: "Mettez à jour l’hôte pour supprimer des éléments.",
+  },
   workbenchIcons: {
     change: "Changer d’icône",
     theme: "Thème des icônes",
