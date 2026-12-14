@@ -1636,7 +1636,8 @@ export const ja: TranslationResources = {
     testsPrompt: "今回の変更に関連するテストと実行方法を、ファイルを変更せずに教えてください。",
     connect: "パソコンを接続",
     connectBody: "パソコンのワークスペースと会話をスマートフォンで引き継げます。",
-    scanHelp: "パソコンの Oh My Paseo のサイドバーで「スマホとペアリング」を選びます。",
+    scanHelp:
+      "パソコンの Oh My Paseo で「設定」→「デバイス」→「デバイスをペアリング」を開き、QR コードをスキャンします。",
     systemSettings: "システム設定を開く",
     newChat: "新規チャット",
   },

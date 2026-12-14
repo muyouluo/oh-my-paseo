@@ -1627,7 +1627,7 @@ export const ko: TranslationResources = {
       "현재 변경 사항과 관련된 테스트를 찾고 실행 방법을 알려주세요. 파일은 변경하지 마세요.",
     connect: "컴퓨터 연결",
     connectBody: "휴대폰에서 컴퓨터의 작업 공간과 대화를 이어가세요.",
-    scanHelp: "컴퓨터의 Oh My Paseo 사이드바에서 ‘휴대폰 페어링’을 선택하세요.",
+    scanHelp: "컴퓨터의 Oh My Paseo에서 설정 → 기기 → 기기 페어링을 열고 QR 코드를 스캔하세요.",
     systemSettings: "시스템 설정 열기",
     newChat: "새 채팅",
   },

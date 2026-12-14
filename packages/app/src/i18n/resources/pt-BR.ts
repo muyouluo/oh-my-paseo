@@ -1649,7 +1649,8 @@ export const ptBR: TranslationResources = {
       "Identifique os testes relevantes e explique como executá-los sem editar arquivos.",
     connect: "Conectar um computador",
     connectBody: "Continue suas conversas e acesse os espaços de trabalho pelo celular.",
-    scanHelp: "No computador, escolha “Parear celular” na barra lateral do Oh My Paseo.",
+    scanHelp:
+      "No computador, abra Oh My Paseo → Configurações → Dispositivos → Parear um dispositivo e escaneie o código QR.",
     systemSettings: "Abrir configurações do sistema",
     newChat: "Nova conversa",
   },

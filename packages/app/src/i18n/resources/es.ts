@@ -1659,7 +1659,8 @@ export const es: TranslationResources = {
     testsPrompt: "Busca las pruebas pertinentes e indica cómo ejecutarlas, sin editar archivos.",
     connect: "Conecta un ordenador",
     connectBody: "Continúa tus conversaciones y consulta los espacios de trabajo en el teléfono.",
-    scanHelp: "Elige «Vincular teléfono» en la barra lateral de Oh My Paseo en tu equipo.",
+    scanHelp:
+      "En tu equipo, abre Oh My Paseo → Ajustes → Dispositivos → Emparejar un dispositivo y escanea el código QR.",
     systemSettings: "Abrir ajustes del sistema",
     newChat: "Nuevo chat",
   },

@@ -1653,7 +1653,7 @@ export const fr: TranslationResources = {
     connect: "Connecter un ordinateur",
     connectBody: "Retrouvez vos espaces de travail et vos conversations sur votre téléphone.",
     scanHelp:
-      "Dans la barre latérale d’Oh My Paseo sur l’ordinateur, choisissez « Associer un téléphone ».",
+      "Sur votre ordinateur, ouvrez Oh My Paseo → Paramètres → Appareils → Associer un appareil, puis scannez le code QR.",
     systemSettings: "Ouvrir les réglages système",
     newChat: "Nouveau chat",
   },

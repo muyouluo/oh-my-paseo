@@ -1635,7 +1635,8 @@ export const en = {
     connect: "Connect a computer",
     connectBody:
       "Start on a computer and continue on your phone with the same workspaces and conversations.",
-    scanHelp: "On your computer, select “Pair phone” in the Oh My Paseo sidebar.",
+    scanHelp:
+      "On your computer, open Oh My Paseo → Settings → Devices → Pair a device, then scan the QR code.",
     systemSettings: "Open system settings",
     newChat: "New chat",
   },

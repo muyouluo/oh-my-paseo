@@ -1607,7 +1607,7 @@ export const zhCN: TranslationResources = {
     testsPrompt: "请找出与当前改动相关的测试，说明怎么运行以及还缺哪些覆盖。只读分析，不修改文件。",
     connect: "连接你的电脑",
     connectBody: "在手机上继续电脑里的对话，随时查看工作区和任务进度。",
-    scanHelp: "在电脑端 Oh My Paseo 侧栏点「配对手机」，再扫描屏幕上的二维码。",
+    scanHelp: "在电脑端 Oh My Paseo 打开「设置 → 设备 → 配对设备」，再扫描屏幕上的二维码。",
     systemSettings: "打开系统设置",
     newChat: "新建对话",
   },

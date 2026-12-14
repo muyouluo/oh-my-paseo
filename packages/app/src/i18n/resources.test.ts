@@ -903,6 +903,8 @@ describe("Oh My Paseo product name", () => {
     (locale) => {
       expect(locale.workbench.welcome).toContain("Oh My Paseo");
       expect(locale.workbench.scanHelp).toContain("Oh My Paseo");
+      expect(locale.workbench.scanHelp).toContain(locale.devices.title);
+      expect(locale.workbench.scanHelp).toContain(locale.settings.host.pairDevices.rowTitle);
       expect(locale.onboarding.title).toContain("Oh My Paseo");
       const labels = Object.values(flattenStrings(locale)).join("\\n");
       expect(labels.replaceAll("Oh My Paseo", "")).not.toContain("Paseo");
