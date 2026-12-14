@@ -6,7 +6,7 @@ import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
 import { buildHostWorkspaceRoute } from "@/utils/host-routes";
 import {
-  archiveAgentFromSidebar,
+  archiveAgentFromTab,
   selectWorkspaceAgentTab,
   archiveAgentFromDaemon,
   createMockIdleAgent,
@@ -66,7 +66,7 @@ test.describe("Archive tab reconciliation", () => {
       await expectAgentIdle(page);
       await fillComposerDraft(page, "Keep this unsent message after closing");
       await expectComposerDraft(page, "Keep this unsent message after closing");
-      await archiveAgentFromSidebar(page, agent.agentId);
+      await archiveAgentFromTab(page, agent.agentId);
       await expect.poll(() => fetchAgentArchivedAt(agent.client, agent.agentId)).not.toBeNull();
       await page.reload();
       await openArchivedAgent(page, { agentId: agent.agentId });
@@ -132,7 +132,7 @@ test.describe("Archive tab reconciliation", () => {
       await openWorkspaceWithAgents(page, [archived, surviving]);
       await openWorkspaceWithAgents(passivePage, [archived, surviving]);
       await selectWorkspaceAgentTab(page, archived.id);
-      await archiveAgentFromSidebar(page, archived.id);
+      await archiveAgentFromTab(page, archived.id);
       await expect.poll(() => fetchAgentArchivedAt(client, archived.id)).not.toBeNull();
       await reloadWorkspace(page, surviving);
       await expectWorkspaceTabHidden(page, archived.id);

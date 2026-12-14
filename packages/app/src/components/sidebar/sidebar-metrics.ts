@@ -228,6 +228,11 @@ export const SIDEBAR_CONTENT_END_INSET = 12;
 /** Trailing glyphs centre this far in from the content's end: a row kebab's place. */
 export const TRAILING_GLYPH_INSET = 2;
 
+/** Larger on touch so the kebab is an easy tap target. */
+export const KEBAB_BOX = { touch: 32, pointer: 18 };
+/** Trimmed top slop prevents overlap with the touch project '+' button immediately above. */
+export const KEBAB_HIT_SLOP = { top: 4, bottom: 8, left: 8, right: 8 } as const;
+
 /**
  * The right margin that centres a trailing control of this box size on the sidebar's glyph rail,
  * when its container ends at `SIDEBAR_CONTENT_END_INSET`. The box grows out from the glyph; the

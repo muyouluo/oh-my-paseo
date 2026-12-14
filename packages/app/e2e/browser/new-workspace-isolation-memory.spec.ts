@@ -58,6 +58,7 @@ test.describe("New workspace isolation memory", () => {
       await gotoAppShell(page);
       await waitForSidebarHydration(page);
       await openNewWorkspaceComposer(page, project);
+      await page.getByTestId("new-workspace-name-toggle").click();
       const name = page.getByTestId("new-workspace-name");
       await expect(name).toHaveValue("");
       await name.fill("  首页改版  ");
@@ -86,6 +87,8 @@ test.describe("New workspace isolation memory", () => {
       await page.screenshot({ path: info.outputPath("workspace-menu.png") });
       await page.keyboard.press("Escape");
       await openNewWorkspaceComposer(page, project);
+      await expect(name).toHaveCount(0);
+      await page.getByTestId("new-workspace-name-toggle").click();
       await expect(name).toHaveValue("");
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(name).toBeInViewport();
@@ -125,6 +128,7 @@ test.describe("New workspace isolation memory", () => {
         projectDisplayName: openedProject.projectDisplayName,
       });
       await expectWorkspaceIsolationSelected(page, "local");
+      await page.getByTestId("new-workspace-name-toggle").click();
       const name = page.getByTestId("new-workspace-name");
       await name.fill("Release review");
       await page.getByTestId("workspace-create-isolation-trigger").click();
@@ -158,6 +162,8 @@ test.describe("New workspace isolation memory", () => {
         projectDisplayName: openedProject.projectDisplayName,
       });
       await expectWorkspaceIsolationSelected(page, "worktree");
+      await expect(name).toHaveCount(0);
+      await page.getByTestId("new-workspace-name-toggle").click();
       await expect(name).toHaveValue("");
     } finally {
       await tempRepo.cleanup();

@@ -5,7 +5,10 @@ import {
   openArchivedAgentFromMenu,
   openArchivedAgentsMenu,
 } from "../support/helpers/archived-agents";
-import { unarchiveAgentFromConversation } from "../support/helpers/archive-tab";
+import {
+  closeWorkspaceAgentTab,
+  unarchiveAgentFromConversation,
+} from "../support/helpers/archive-tab";
 import { gotoWorkspace } from "../support/helpers/launcher";
 import {
   seedMockAgentWorkspace,
@@ -44,19 +47,19 @@ test("restores the conversation icon from archived history and supports the bran
     });
     await page.setViewportSize({ width: 1440, height: 870 });
     await gotoWorkspace(page, seed.workspaceId);
-    const chat = page.getByTestId("sidebar-chat-agent_" + seed.agentId);
+    const chat = page.getByTestId("workspace-tab-agent_" + seed.agentId);
     await chat.click();
     const message = page
       .getByTestId("user-message")
       .filter({ hasText: "Keep this line in the history" });
     await expect(message).toBeVisible();
     await chat.click({ button: "right" });
-    await page.getByTestId("sidebar-change-chat-icon").click();
+    await page.getByTestId("workspace-chat-icon").click();
     await page.getByTestId("icon-choice-rocket").click();
     const icon = chat.getByTestId("symbol-rocket");
     await expect(icon).toBeVisible();
-    await chat.hover();
-    await page.getByTestId("sidebar-archive-agent_" + seed.agentId).click();
+    await chat.click({ button: "right" });
+    await page.getByTestId("workspace-chat-archive").click();
     await expect(chat).toHaveCount(0);
     await openArchivedAgentsMenu(page);
     await openArchivedAgentFromMenu(page, "History sample");
@@ -94,26 +97,34 @@ test("running conversation needs confirmation and passes status up on collapse",
     const project = page
       .locator('[data-testid^="sidebar-project-row-"]')
       .filter({ hasText: basename(seed.cwd) });
-    const chat = page.getByTestId("sidebar-chat-" + tab);
+    const chat = page.getByTestId("workspace-tab-" + tab);
     const key = getServerId() + ":" + seed.workspaceId;
     const row = page.getByTestId("sidebar-workspace-row-" + key).first();
     const badge = "project-status-badge";
-    await expect(chat.getByTestId(badge)).toBeVisible({ timeout: 18000 });
-    await expect(row.getByTestId(badge)).toHaveCount(0);
+    await expect(row.getByTestId(badge)).toBeVisible({ timeout: 18000 });
     await page
       .getByText("Check the latest test results", { exact: true })
       .first()
       .waitFor({ state: "visible", timeout: 8000 });
     await page.screenshot({ path: info.outputPath("running.png") });
     await row.click();
+    await chat.click();
+    await page.keyboard.press("Alt+Shift+w");
+    await expect(chat).toHaveCount(0);
+    await page.reload();
+    await expect(row.getByTestId(badge)).toBeVisible({ timeout: 18000 });
+    await expect(chat).toHaveCount(0);
+    expect((await seed.client.fetchAgent({ agentId: seed.agentId }))?.agent.status).toBe("running");
+    await page.getByTestId("workspace-all-conversations").filter({ visible: true }).first().click();
+    await page.getByTestId("workspace-conversation-" + tab).click();
+    await expect(chat).toBeVisible();
     await expect(row.getByTestId(badge)).toBeVisible();
     await expect(project.getByTestId(badge)).toHaveCount(0);
     await project.click();
     await expect(project.getByTestId(badge)).toBeVisible();
     await project.click();
-    await row.click();
-    const archive = page.getByTestId("sidebar-archive-" + tab);
-    await chat.hover();
+    await chat.click({ button: "right" });
+    const archive = page.getByTestId("workspace-chat-archive");
     const dialogs: string[] = [];
     page.once("dialog", (d) => {
       dialogs.push(d.message());
@@ -126,6 +137,7 @@ test("running conversation needs confirmation and passes status up on collapse",
       dialogs.push(d.message());
       void d.accept();
     });
+    await chat.click({ button: "right" });
     await archive.click();
     expect(dialogs).toHaveLength(2);
     await expect(chat).toHaveCount(0);
@@ -144,7 +156,7 @@ test("running conversation needs confirmation and passes status up on collapse",
   }
 });
 
-test("sidebar owns conversations, icon sync, archive and undo", async ({
+test("workspace tabs own conversations, icon sync, archive and undo", async ({
   page,
   browser,
   baseURL,
@@ -163,11 +175,13 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     });
     await page.setViewportSize({ width: 1440, height: 860 });
     await gotoWorkspace(page, seed.workspaceId);
-    const first = page.getByTestId("sidebar-chat-agent_" + seed.agentId);
-    const second = page.getByTestId("sidebar-chat-agent_" + other.id);
+    const first = page.getByTestId("workspace-tab-agent_" + seed.agentId);
+    const second = page.getByTestId("workspace-tab-agent_" + other.id);
     const key = getServerId() + ":" + seed.workspaceId;
     const row = page.getByTestId("sidebar-workspace-row-" + key).first();
-    const current = page.getByTestId("workspace-current-conversation").filter({ visible: true });
+    const current = page
+      .locator('[data-testid^="workspace-tab-agent_"][aria-selected="true"]')
+      .first();
     const project = page
       .locator('[data-testid^="sidebar-project-row-"]')
       .filter({ hasText: basename(seed.cwd) });
@@ -182,11 +196,9 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     await expect(page.getByTestId("sidebar-pair-phone")).toHaveCount(0);
     await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
     await expect(current).toHaveText("对比 CI 耗时");
-    await expect(row).toHaveAttribute("aria-selected", "false");
-    await expect(page.locator('[data-testid^="workspace-tab-agent_"]')).toHaveCount(0);
-    await row.click();
-    await expect(first).toHaveCount(0);
     await expect(row).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator('[data-testid^="workspace-tab-agent_"]')).toHaveCount(2);
+    await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
     await project.click();
     await expect(row).toHaveCount(0);
     await expect(project).toHaveAttribute("aria-selected", "true");
@@ -194,18 +206,20 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     await row.click();
     await second.click();
     await expect(current).toHaveText("讨论会话状态图标");
-    await current.click();
-    await page.getByTestId("conversation-switch-agent_" + seed.agentId).click();
+    await first.click();
     await expect(first).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("Control+w");
     await expect(first).toBeVisible();
     await first.click({ button: "right" });
-    for (const id of ["sidebar-rename-chat", "sidebar-change-chat-icon", "sidebar-archive-chat"]) {
+    for (const id of [
+      "workspace-tab-context-agent_" + seed.agentId + "-rename",
+      "workspace-chat-icon",
+      "workspace-chat-archive",
+    ]) {
       await expect(page.getByTestId(id).locator("svg")).toBeVisible();
     }
-    await page.getByTestId("sidebar-change-chat-icon").hover();
+    await page.getByTestId("workspace-chat-icon").hover();
     await page.screenshot({ path: info.outputPath("chat-menu.png"), animations: "disabled" });
-    await page.getByTestId("sidebar-change-chat-icon").click({ timeout: 6000 });
+    await page.getByTestId("workspace-chat-icon").click({ timeout: 6000 });
     await page.getByTestId("icon-theme-picker").click();
     await page.getByTestId("icon-theme-forest").click();
     await page.getByTestId("icon-choice-fox").hover();
@@ -214,9 +228,11 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     await expect(first.getByTestId("symbol-fox")).toBeVisible();
     await expect(current.getByTestId("symbol-fox")).toBeVisible();
     await first.click({ button: "right" });
-    await page.getByTestId("sidebar-rename-chat").click();
-    await page.getByTestId("sidebar-rename-modal-input").fill("核对 CI 耗时");
-    await page.getByTestId("sidebar-rename-modal-submit").click();
+    await page.getByTestId("workspace-tab-context-agent_" + seed.agentId + "-rename").click();
+    await page
+      .getByTestId("workspace-tab-rename-modal-agent-" + seed.agentId + "-input")
+      .fill("核对 CI 耗时");
+    await page.getByTestId("workspace-tab-rename-modal-agent-" + seed.agentId + "-submit").click();
     await expect(current).toHaveText("核对 CI 耗时");
     await expect(current.getByTestId("symbol-fox")).toBeVisible();
     await row.click({ button: "right" });
@@ -256,7 +272,7 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
       await peer.route(/:6767\b/, (route) => route.abort());
       await peer.routeWebSocket(/:6767\b/, (socket) => socket.close());
       await gotoWorkspace(peer, seed.workspaceId);
-      const clone = peer.getByTestId("sidebar-chat-agent_" + seed.agentId);
+      const clone = peer.getByTestId("workspace-tab-agent_" + seed.agentId);
       await expect(clone.getByTestId("symbol-fox")).toBeVisible({ timeout: 15000 });
       await expect(
         peer
@@ -265,25 +281,32 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
           .getByTestId("symbol-owl"),
       ).toBeVisible();
       await clone.click();
-      await expect(
-        peer.getByTestId("workspace-current-conversation").filter({ visible: true }),
-      ).toHaveText("核对 CI 耗时");
+      await expect(clone).toHaveText("核对 CI 耗时");
       await peer.mouse.move(600, 350);
       await peer.screenshot({ path: info.outputPath("second-client.png") });
+      await clone.hover();
+      await closeWorkspaceAgentTab(peer, seed.agentId);
+      await expect(clone).toHaveCount(0);
+      await expect(first).toBeVisible();
+      expect(
+        (await seed.client.fetchAgent({ agentId: seed.agentId }))?.agent.archivedAt,
+      ).toBeNull();
     } finally {
       await peer.close();
     }
-    await second.hover();
-    await page.getByTestId("sidebar-archive-agent_" + other.id).click();
+    await second.click({ button: "right" });
+    await page.getByTestId("workspace-chat-archive").click();
     await expect(second).toHaveCount(0);
     await expect(first).toBeVisible();
     await page.getByTestId("undo-chat-archive").click();
-    await expect(second).toBeVisible();
+    await expect(second).toHaveAttribute("aria-selected", "true");
+    await first.click();
+    await expect(current).toHaveText("核对 CI 耗时");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
-    await expect(first).toBeInViewport({ ratio: 0.97 });
+    await expect(row).toBeInViewport({ ratio: 0.97 });
     await expect(project).toBeInViewport({ ratio: 0.99 });
-    await expect.poll(async () => (await first.boundingBox())?.x ?? -1).toBeGreaterThan(25);
+    await expect.poll(async () => (await row.boundingBox())?.x ?? -1).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath("phone.png") });
     const more = project.locator('[data-testid^="sidebar-project-more-"]');
     await more.click();
@@ -293,7 +316,7 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
       .last();
     await backdrop.click({ position: { x: 50, y: 85 } });
     await expect(page.getByTestId("sidebar-project-icon")).toHaveCount(0);
-    await first.click();
+    await row.click();
     await expect(
       page.getByTestId("workspace-header-title").filter({ visible: true }).first(),
     ).toHaveText("核对 CI 耗时");
@@ -303,7 +326,7 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
       .first()
       .click();
     await expect(page.getByTestId("workspace-tab-switcher-new-terminal")).toBeVisible();
-    await expect(page.getByTestId("workspace-tab-switcher-new-agent")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-tab-switcher-new-agent")).toBeVisible();
     await page.goto("about:blank");
     expect(queueErrors).toEqual([]);
   } finally {

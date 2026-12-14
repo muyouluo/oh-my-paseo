@@ -16,6 +16,8 @@ export const ko: TranslationResources = {
     upgrade: "삭제하려면 호스트를 업데이트하세요.",
   },
   workbenchIcons: {
+    reselect: "선택한 작업 트리를 사용할 수 없습니다. 위치를 다시 선택하세요.",
+    allChats: "모든 대화",
     change: "아이콘 변경",
     theme: "아이콘 테마",
     shuffle: "무작위",

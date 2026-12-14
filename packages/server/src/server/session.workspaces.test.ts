@@ -10018,7 +10018,7 @@ test("workspace auto-name keeps a manual title written before the scheduled titl
   }
 });
 
-test("workspace auto-name replaces the unchanged prompt title", async () => {
+test("directory workspace keeps the local prompt title without model generation", async () => {
   vi.useFakeTimers();
   const workspace = createPersistedWorkspaceRecord({
     workspaceId: "ws-prompt-title",
@@ -10060,7 +10060,7 @@ test("workspace auto-name replaces the unchanged prompt title", async () => {
     });
     await vi.runAllTimersAsync();
 
-    expect(stored.get(workspace.workspaceId)?.title).toBe("Generated login fix");
+    expect(stored.get(workspace.workspaceId)?.title).toBe("Fix login bug");
   } finally {
     vi.useRealTimers();
   }
@@ -10234,7 +10234,7 @@ test("checkout.rename_branch.request renames the branch without a denormalized b
   expect(persisted?.title).toBe("Refactor auth flow");
 });
 
-test("workspace creation includes inline image count in the naming context", async () => {
+test("directory workspace creation does not send inline images for naming", async () => {
   const generateWorkspaceName = vi.fn(async () => null);
   const session = createSessionForWorkspaceTests({ generateWorkspaceName });
   await session.handleMessage({
@@ -10247,11 +10247,8 @@ test("workspace creation includes inline image count in the naming context", asy
       images: [{ mimeType: "image/png", data: "c2NyZWVuc2hvdA==" }],
     },
   });
-  await expect
-    .poll(() => generateWorkspaceName.mock.calls)
-    .toContainEqual([
-      expect.objectContaining({ firstAgentContext: expect.objectContaining({ imageCount: 1 }) }),
-    ]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(generateWorkspaceName).not.toHaveBeenCalled();
 });
 
 test("a directory title matching the first prompt line skips automatic naming", async () => {

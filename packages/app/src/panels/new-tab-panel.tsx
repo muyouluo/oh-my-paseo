@@ -8,6 +8,8 @@ import {
   type ReactElement,
 } from "react";
 import { Pressable, ScrollView, Text, View, type PressableStateCallbackType } from "react-native";
+import MessagesSquare from "lucide-react-native/icons/messages-square";
+import { openConversations } from "@/workspace-tabs/conversations";
 import { useTranslation } from "react-i18next";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
@@ -144,6 +146,27 @@ function LauncherRow({ item }: { item: WorkspaceTabLaunchItem }) {
   );
 }
 
+function ConversationLauncher() {
+  const { t } = useTranslation();
+  const { serverId, workspaceId } = usePaneContext();
+  const show = useCallback(() => openConversations(serverId, workspaceId), [serverId, workspaceId]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      dataSet={ROW_DATA_SET}
+      onPress={show}
+      style={rowStyle}
+      tabIndex={-1}
+      testID="workspace-new-tab-conversations"
+    >
+      <ThemedLauncherIcon Icon={MessagesSquare} uniProps={mutedColorMapping} />
+      <Text numberOfLines={1} style={styles.rowLabel}>
+        {t("workbenchIcons.allChats")}
+      </Text>
+    </Pressable>
+  );
+}
+
 function useNewTabDescriptor() {
   const { t } = useTranslation();
   const label = t("workspace.tabs.actions.newTab");
@@ -257,6 +280,7 @@ const NewTabPanel = memo(function NewTabPanel(): ReactElement {
               {group.items.map((item) => (
                 <LauncherRow key={item.id} item={item} />
               ))}
+              {group.id === "tabs" && host === "main" ? <ConversationLauncher /> : null}
             </View>
           ))}
         </View>

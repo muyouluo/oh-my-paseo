@@ -16,6 +16,8 @@ export const ja: TranslationResources = {
     upgrade: "ホストを更新してください。",
   },
   workbenchIcons: {
+    reselect: "選択した作業ツリーが見つかりません。保存先を選び直してください。",
+    allChats: "すべての会話",
     change: "アイコンを変更",
     theme: "アイコンのテーマ",
     shuffle: "ランダム",

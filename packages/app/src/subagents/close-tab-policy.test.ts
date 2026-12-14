@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 import { resolveCloseAgentTabPolicy } from "./close-tab-policy";
 
 describe("resolveCloseAgentTabPolicy", () => {
-  it("archives root agents when their tab closes", () => {
+  it("keeps root sessions running", () => {
     expect(resolveCloseAgentTabPolicy({ parentAgentId: null })).toEqual({
-      kind: "archive-on-close",
+      kind: "local",
     });
   });
 
-  it("keeps subagent tab close layout-only", () => {
+  it("keeps subagent tab close release-label", () => {
     expect(resolveCloseAgentTabPolicy({ parentAgentId: "parent-agent" })).toEqual({
-      kind: "layout-only",
+      kind: "release-label",
     });
   });
 
-  it("preserves the existing archive fallback when the agent is missing", () => {
-    expect(resolveCloseAgentTabPolicy(null)).toEqual({ kind: "archive-on-close" });
-    expect(resolveCloseAgentTabPolicy(undefined)).toEqual({ kind: "archive-on-close" });
+  it("does not mutate an unknown session", () => {
+    expect(resolveCloseAgentTabPolicy(null)).toEqual({ kind: "local" });
+    expect(resolveCloseAgentTabPolicy(undefined)).toEqual({ kind: "local" });
   });
 });

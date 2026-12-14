@@ -48,7 +48,7 @@ import {
 
 function visibleConversationIds(page: Page) {
   return page
-    .locator('[data-testid^="sidebar-chat-agent_"]:visible')
+    .locator('[data-testid^="workspace-tab-agent_"]:visible')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
 }
 
@@ -388,9 +388,9 @@ test.describe("Workspace archive undo", () => {
       await undoButton(page).click();
       const row = workspaceRow(page, worktree.workspaceId);
       await expect(row).toBeVisible();
-      if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+      await row.click();
       const first = page
-        .getByTestId(`sidebar-chat-agent_${agents[0].id}`)
+        .getByTestId(`workspace-tab-agent_${agents[0].id}`)
         .filter({ visible: true });
       await first.click({ timeout: 15_000 });
       await expect.poll(chatIds).toEqual(tabsBefore);
@@ -450,8 +450,10 @@ test.describe("Workspace archive undo", () => {
         return win.__stopMidUndoLoadingCheck?.();
       });
       expect(sawMidUndoLoading).toBe(false);
-      // An archived chat opened for review stays out of the active conversation tree.
-      await expect.poll(chatIds).toEqual(tabsBefore);
+      // An archived chat opened for review stays open as a read-only tab.
+      await expect
+        .poll(chatIds)
+        .toEqual([...tabsBefore, "workspace-tab-agent_" + preArchivedAgent.id]);
     } finally {
       teardown.release();
       await seedClient.close().catch(() => undefined);
@@ -610,7 +612,7 @@ test.describe("Workspace archive undo", () => {
           ).some(isVisible);
           if (seen.firstRevealedTabsCount === -1 && composerVisible) {
             seen.firstRevealedTabsCount = Array.from(
-              document.querySelectorAll('[data-testid^="sidebar-chat-agent_"]'),
+              document.querySelectorAll('[data-testid^="workspace-tab-agent_"]'),
             ).filter(isVisible).length;
             const stream =
               Array.from(document.querySelectorAll('[data-testid="agent-chat-scroll"]')).find(

@@ -50,7 +50,11 @@ import { Shortcut } from "@/components/ui/shortcut";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
 import { resolveSidebarWorkspaceAccessibilityLabel } from "@/components/sidebar/sidebar-workspace-title";
 import { bySizing } from "@/components/ui/control-geometry";
-import { trailingRailMargin } from "@/components/sidebar/sidebar-metrics";
+import {
+  trailingRailMargin,
+  KEBAB_BOX,
+  KEBAB_HIT_SLOP,
+} from "@/components/sidebar/sidebar-metrics";
 import {
   workspaceServiceLabelKey,
   type WorkspaceServiceSummary,
@@ -67,10 +71,6 @@ const foregroundMutedColorMapping = (theme: Theme) => ({
 });
 
 const ThemedMoreVertical = withUnistyles(MoreVertical);
-/** Larger on touch so the kebab is an easy tap target. */
-const KEBAB_BOX = { touch: 32, pointer: 18 };
-/** Trimmed top slop prevents overlap with the touch project '+' button immediately above. */
-const KEBAB_HIT_SLOP = { top: 4, bottom: 8, left: 8, right: 8 } as const;
 const ThemedCopy = withUnistyles(Copy);
 const ThemedArchive = withUnistyles(Archive);
 const ThemedCheckSquare = withUnistyles(CheckSquare);

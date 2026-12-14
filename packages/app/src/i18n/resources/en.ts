@@ -15,6 +15,8 @@ export const en = {
     upgrade: "Update the host to delete records.",
   },
   workbenchIcons: {
+    reselect: "The selected worktree is unavailable. Select the destination again.",
+    allChats: "All conversations",
     change: "Change icon",
     theme: "Icon theme",
     shuffle: "Shuffle",

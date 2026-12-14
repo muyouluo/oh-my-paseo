@@ -16,7 +16,7 @@ import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 
-// Each workspace owns its conversation fold. Terminals stay in the main tab bar.
+// Only workspaces appear in the sidebar. Their conversations and tools share the tab bar.
 
 function workspaceRow(page: Page, workspaceId: string) {
   return page.getByTestId(`sidebar-workspace-row-${getServerId()}:${workspaceId}`);
@@ -95,7 +95,7 @@ test.describe("Model B sidebar shape", () => {
         .click();
       await expectComposerVisible(page);
       await expect(
-        page.locator('[data-testid^="sidebar-chat-draft_"][aria-selected="true"]'),
+        page.locator('[data-testid^="workspace-tab-draft_"][aria-selected="true"]'),
       ).toHaveCount(1);
       expect(page.url()).toContain(gitSecondId);
       await expect(page.getByTestId("sidebar-global-new-workspace")).toHaveCount(0);
@@ -186,16 +186,18 @@ test.describe("Model B sidebar shape", () => {
       await page.screenshot({ path: info.outputPath("archive-bin.png") });
       await restore.click();
       await expect(restore).toHaveCount(0);
+      await expectAgentTabActive(page, b.id);
+      await page.getByTestId("sidebar-archive-bin").click();
       await page.getByTestId("archive-workspaces").click();
       const destroy = page.getByTestId("archive-delete-" + sibling);
       await destroy.click();
       await expect(destroy).toHaveCount(0);
       await page.keyboard.press("Escape");
-      const chat = page.getByTestId("sidebar-chat-agent_" + b.id);
+      const chat = page.getByTestId("workspace-tab-agent_" + b.id);
       await chat.click({ button: "right" });
-      await page.getByTestId("sidebar-delete-chat").click();
+      await page.getByTestId("workspace-chat-delete").click();
       await expect(chat).toHaveCount(0);
-      await expect(page.getByTestId("sidebar-chat-agent_" + a.id)).toBeVisible();
+      await expect(page.getByTestId("workspace-tab-agent_" + a.id)).toBeVisible();
       const history = (await client.fetchAgentHistory({ page: { limit: 200 } })).entries.map(
         (e) => e.agent.id,
       );
@@ -291,6 +293,12 @@ test.describe("Model B sidebar shape", () => {
     const { client, workspaceId } = seeded;
     try {
       const sibling = await seedSecondWorkspace(seeded, "Return on phone");
+      const prior = await createMockIdleAgent(client, {
+        cwd: seeded.repoPath,
+        workspaceId: sibling,
+        title: "Individually archived",
+      });
+      await archiveAgentFromDaemon(client, prior.id);
       await client.archiveWorkspace(sibling);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(buildHostWorkspaceRoute(getServerId(), workspaceId));
@@ -307,6 +315,7 @@ test.describe("Model B sidebar shape", () => {
       await expect
         .poll(async () => (await client.fetchWorkspaces()).entries)
         .toContainEqual(expect.objectContaining({ id: sibling }));
+      expect((await client.fetchAgent({ agentId: prior.id }))?.agent.archivedAt).toBeTruthy();
     } finally {
       await seeded.cleanup();
     }
@@ -337,64 +346,56 @@ test.describe("Model B sidebar shape", () => {
       await expect(plus).toBeVisible();
       await plus.click();
       const selectedDraft = page.locator(
-        '[data-testid^="sidebar-chat-draft_"][aria-selected="true"]',
+        '[data-testid^="workspace-tab-draft_"][aria-selected="true"]',
       );
       await expect(selectedDraft).toHaveCount(1);
-      await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "false");
-      await expectComposerVisible(page);
-      await expect(page.locator('[data-testid^="workspace-tab-draft_"]')).toHaveCount(0);
-      await page.getByTestId("sidebar-chat-agent_" + origin.agentId).click();
+      await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "true");
+      await workspaceRow(page, origin.workspaceId).click();
       await expectAgentTabActive(page, origin.agentId);
-      await workspaceRow(page, origin.workspaceId).hover();
-      await page.getByTestId(`sidebar-new-chat-${getServerId()}:${origin.workspaceId}`).click();
-      await expect(
-        page
-          .getByTestId("sidebar-open-chats")
-          .filter({ has: page.getByTestId("sidebar-chat-agent_" + origin.agentId) })
-          .getByRole("tab"),
-      ).toHaveCount(2);
-      await page.screenshot({ path: info.outputPath("workspace-tabs.png") });
+      await page.screenshot({ path: info.outputPath("single.png") });
+      await target.click();
+      await expect(selectedDraft).toHaveCount(1);
     } finally {
-      await other.cleanup();
       await origin.cleanup();
+      await other.cleanup();
     }
   });
 
-  test("a single conversation stays in the tree and the terminal keeps its tab", async ({
+  test("closing the last tab is local and the conversation survives reload", async ({
     page,
-  }) => {
+  }, info) => {
     const mock = await seedMockAgentWorkspace({
-      repoPrefix: "model-b-leaf-",
-      title: "Leaf workspace",
+      repoPrefix: "local-close-",
+      title: "Review design",
     });
-
     try {
-      // Open the workspace and materialize both an agent tab and a terminal tab.
-      await gotoWorkspace(page, mock.workspaceId);
+      await openAgentRoute(page, mock);
+      await expectAgentTabActive(page, mock.agentId);
+      const tab = page.getByTestId("workspace-tab-agent_" + mock.agentId);
+      const input = page.getByRole("textbox", { name: "Message agent..." });
+      await input.fill("unsent local note");
+      await page.keyboard.press("Alt+Shift+w");
+      await expect(tab).toHaveCount(0);
+      await page.reload();
       await expect(
-        page.getByTestId(`sidebar-chat-agent_${mock.agentId}`).filter({ visible: true }),
+        page.getByTestId("workspace-all-conversations").filter({ visible: true }).first(),
       ).toBeVisible();
-
-      await clickNewTerminal(page);
-      await expect(
-        page.locator('[data-testid^="workspace-tab-terminal_"]').filter({ visible: true }).first(),
-      ).toBeVisible({ timeout: 30_000 });
-
-      const sidebar = page
-        .getByTestId("sidebar-project-workspace-list-scroll")
-        .filter({ visible: true })
-        .first();
-      await expect(workspaceRow(page, mock.workspaceId).first()).toBeVisible({ timeout: 30_000 });
-      await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
-      await expect(sidebar.getByTestId("sidebar-open-chats")).toHaveCount(1);
-      await expect(sidebar.getByTestId(`sidebar-chat-agent_${mock.agentId}`)).toBeVisible();
-      await expect(sidebar.locator('[data-testid^="sidebar-terminal-row-"]')).toHaveCount(0);
+      await expect(tab).toHaveCount(0);
+      await page.getByTestId("workspace-new-tab-conversations").click();
+      const row = page.getByTestId("workspace-conversation-agent_" + mock.agentId);
+      await expect(row).toBeVisible();
+      await page.screenshot({ path: info.outputPath("all.png") });
+      await row.click();
+      await expectAgentTabActive(page, mock.agentId);
+      await expect(input).toHaveValue("unsent local note");
+      await page.reload();
+      await expectAgentTabActive(page, mock.agentId);
     } finally {
       await mock.cleanup();
     }
   });
 
-  test("keeps one sidebar row through draft creation while the directory arrives first", async ({
+  test("keeps one tab through draft creation while the directory arrives first", async ({
     page,
   }) => {
     const queueFailures: string[] = [];
@@ -417,16 +418,19 @@ test.describe("Model B sidebar shape", () => {
       await workspaceRow(page, mock.workspaceId).hover();
       await page.getByTestId(`sidebar-new-chat-${getServerId()}:${mock.workspaceId}`).click();
       await expectComposerVisible(page);
-      const tree = page.getByTestId("sidebar-open-chats");
-      const chats = tree.getByRole("tab");
+      const tree = page.getByTestId("workspace-tabs-row");
+      const chats = tree.locator(
+        '[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-draft_"]',
+      );
       await expect(chats).toHaveCount(2);
-      await expect(rail.getByTestId("workspace-current-conversation")).toHaveCount(1);
+      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
       expect(Math.abs((await rail.boundingBox())!.y - before!.y)).toBeLessThan(2);
       const draft = chats.nth(1);
       await expect(draft).toHaveAttribute("aria-selected", "true");
       const draftLabel = await draft.innerText();
       const record = await page.evaluateHandle(() => {
-        const selector = '[data-testid="sidebar-open-chats"] [role="tab"]';
+        const selector =
+          '[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-draft_"]';
         const frames: { labels: string[]; selected: boolean }[] = [];
         function capture() {
           const rows = document.querySelectorAll(selector);
@@ -481,141 +485,55 @@ test.describe("Model B sidebar shape", () => {
     }
   });
 
-  test("the workspace conversation tree follows the parent section in every grouping", async ({
+  test("mixed tabs stay in the workspace, independent of sidebar grouping", async ({
     page,
-  }) => {
-    const mock = await seedMockAgentWorkspace({
-      repoPrefix: "sidebar-chat-tree-",
-      title: "First chat",
-    });
+  }, info) => {
+    const mock = await seedMockAgentWorkspace({ repoPrefix: "tab-mixed-", title: "First review" });
     try {
-      const other = await mock.client.createAgent({
-        provider: "mock",
+      const second = await createMockIdleAgent(mock.client, {
         cwd: mock.cwd,
         workspaceId: mock.workspaceId,
-        title: "Second chat",
-        modeId: "load-test",
-        model: "e2e-fast-stream",
+        title: "Second review",
       });
-      await gotoWorkspace(page, mock.workspaceId);
-      const row = workspaceRow(page, mock.workspaceId).first();
-      const tree = page.getByTestId("sidebar-open-chats");
-      const first = page.getByTestId(`sidebar-chat-agent_${mock.agentId}`);
-      const second = page.getByTestId(`sidebar-chat-agent_${other.id}`);
-      const section = page.getByTestId("sidebar-workspaces-section-header");
-
-      for (const mode of ["project", "status", "none"]) {
-        const view = page.getByTestId(`sidebar-view-${mode}`);
-        await view.click();
-        await expect(view).toHaveAttribute("aria-selected", "true");
-        await expect(tree).toHaveCount(1);
-        await expect(tree).toHaveCSS("border-left-width", "0px");
-        await expect(first).toBeVisible();
-        await expect(second).toBeVisible();
-        expect((await second.boundingBox())!.x).toBeGreaterThan((await row.boundingBox())!.x);
-        await second.click();
-        await expect(second).toHaveAttribute("aria-selected", "true");
-        await expect(
-          page.getByTestId("workspace-current-conversation").filter({ visible: true }),
-        ).toHaveText("Second chat");
-        await expect(page.getByTestId("workspace-hover-card")).toHaveCount(0);
-        await section.click();
-        await expect(row).toHaveCount(0);
-        await expect(tree).toHaveCount(0);
-        await view.click();
-        await expect(section).toHaveAttribute("aria-expanded", "true");
-        await expect(second).toHaveAttribute("aria-selected", "true");
-        await first.click();
-        await expect(first).toHaveAttribute("aria-selected", "true");
-      }
+      await openAgentRoute(page, mock);
+      await expectAgentTabActive(page, mock.agentId);
+      const next = page.getByTestId("workspace-tab-agent_" + second.id);
+      await next.click();
+      await expectAgentTabActive(page, second.id);
+      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath("desktop.png") });
+      await clickNewTerminal(page);
+      await expect(page.locator('[data-testid^="workspace-tab-terminal_"]').first()).toBeVisible();
+      await next.click();
+      await selectSidebarStatusGrouping(page);
+      await expect(workspaceRow(page, mock.workspaceId)).toHaveAttribute("aria-selected", "true");
+      await expect(next).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
     } finally {
       await mock.cleanup();
     }
   });
 
-  test("multiple workspaces keep independent manual folds, including on first visit and reload", async ({
-    page,
-  }) => {
-    const seeded = await seedWorkspace({ repoPrefix: "sidebar-multiple-chats-" });
+  test("phone switcher opens the directory and creates another chat", async ({ page }, info) => {
+    const mock = await seedMockAgentWorkspace({ repoPrefix: "tab-phone-", title: "Mobile review" });
     try {
-      const a = seeded.workspaceId;
-      const b = await seedSecondWorkspace(seeded, "Other workspace");
-      const chat = async (workspaceId: string, title: string) => {
-        const created = await seeded.client.createAgent({
-          provider: "mock",
-          workspaceId,
-          cwd: seeded.repoPath,
-          title,
-          modeId: "load-test",
-          model: "e2e-fast-stream",
-        });
-        return page.getByTestId(`sidebar-chat-agent_${created.id}`);
-      };
-      const a1 = await chat(a, "First");
-      const a2 = await chat(a, "Shared title");
-      const b1 = await chat(b, "Other");
-      const b2 = await chat(b, "Shared title");
-      const rowA = workspaceRow(page, a);
-      const rowB = workspaceRow(page, b);
-      await gotoWorkspace(page, a);
-      await expect(page.getByTestId("sidebar-workspaces-section-header-title")).toHaveCount(0);
-      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(2);
-      await expect(b1).toBeVisible();
-      await expect(b2).toHaveAttribute("aria-selected", "false");
-      await b2.click();
-      await expect(workspaceRow(page, b)).toHaveAttribute("aria-selected", "false");
-      await expect(b2).toHaveAttribute("aria-selected", "true");
-      await expect(a1).toHaveAttribute("aria-selected", "false");
-      await expect(a2).toBeVisible();
-      await a2.click();
-      await expect(a2).toHaveAttribute("aria-selected", "true");
-      await expect(b2).toHaveAttribute("aria-selected", "false");
-      const route = page.url();
-      const key = getServerId() + ":" + b;
-      const chevron = page.getByTestId("sidebar-chats-chevron-" + key);
-      const plus = page.getByTestId("sidebar-new-chat-" + key);
-      const archive = page.getByTestId("sidebar-workspace-archive-button-" + key);
-      const arrow = (await chevron.boundingBox())!;
-      const rowBox = (await rowB.boundingBox())!;
-      expect(arrow.x + arrow.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-      await rowB.hover();
-      await expect(archive).toBeVisible();
-      await plus.hover();
-      await expect(archive).toBeVisible();
-      await page.mouse.click(arrow.x + arrow.width / 2, arrow.y + arrow.height / 2);
-      await expect(rowB).toHaveAttribute("aria-expanded", "false");
-      await expect(b1).toHaveCount(0);
-      await expect(a2).toHaveAttribute("aria-selected", "true");
-      await expect(page).toHaveURL(route);
-      await rowB.click();
-      await expect(b2).toBeVisible();
-      await expect(a2).toHaveAttribute("aria-selected", "true");
-      await expect(page).toHaveURL(route);
-      await rowB.click();
-      await expect(b2).toHaveCount(0);
-      await expect(a1).toBeVisible();
-      for (const mode of ["status", "none", "project"]) {
-        await page.getByTestId(`sidebar-view-${mode}`).click();
-        await expect(rowB).toHaveAttribute("aria-expanded", "false");
-        await expect(a2).toBeVisible();
-        await expect(b2).toHaveCount(0);
-      }
-      await rowA.click();
-      await page.reload();
-      await expect(rowA).toHaveAttribute("aria-expanded", "false");
-      await expect(rowB).toHaveAttribute("aria-expanded", "false");
-      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
-      await rowB.focus();
-      await page.keyboard.press("Enter");
-      await expect(b2).toBeVisible();
-      await expect(b2).toHaveAttribute("aria-selected", "false");
-      await rowB.press("Space");
-      await expect(rowB).toHaveAttribute("aria-expanded", "false");
-      await expect(b2).toHaveCount(0);
-      await expect(a1).toHaveCount(0);
-      await expect(page.getByTestId("workspace-hover-card")).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAgentRoute(page, mock);
+      const trigger = page.getByTestId("workspace-tab-switcher-trigger");
+      await trigger.click();
+      await expect(page.getByTestId("workspace-switcher-conversations")).toBeInViewport({
+        ratio: 1,
+      });
+      await page.screenshot({ path: info.outputPath("mobile.png") });
+      await page.getByTestId("workspace-switcher-conversations").click();
+      await page.getByTestId("workspace-conversation-agent_" + mock.agentId).click();
+      await trigger.click();
+      await page.getByTestId("workspace-tab-switcher-new-agent").click();
+      await expectComposerVisible(page);
+      await trigger.click();
+      await expect(page.getByText("Mobile review", { exact: true }).first()).toBeVisible();
     } finally {
-      await seeded.cleanup();
+      await mock.cleanup();
     }
   });
 
@@ -670,7 +588,7 @@ test.describe("Model B sidebar shape", () => {
         /Working$/,
       );
 
-      // The expanded workspace leaves the badge on the running chat.
+      // The workspace represents all conversations.
       await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
       await expect(
         workspaceRow(page, idleProject.workspaceId)
@@ -685,11 +603,8 @@ test.describe("Model B sidebar shape", () => {
       // changing one workspace's status moved only that row.
       const workingRows = page.getByTestId("sidebar-status-group-rows-running");
       const doneRows = page.getByTestId("sidebar-status-group-rows-done");
-      await expect(
-        workingRows.getByTestId(`sidebar-chat-agent_${activeMock.agentId}`),
-      ).toBeVisible();
-      await expect(workingRows.getByTestId(`sidebar-chat-agent_${finished.id}`)).toBeVisible();
-      await expect(doneRows.getByTestId(`sidebar-chat-agent_${finished.id}`)).toHaveCount(0);
+      await expect(workingRows.getByTestId("sidebar-open-chats")).toHaveCount(0);
+      await expect(page.getByTestId("workspace-tab-agent_" + finished.id)).toBeVisible();
       await expect(
         workingRows.getByTestId(`sidebar-workspace-row-${getServerId()}:${activeMock.workspaceId}`),
       ).toBeVisible({ timeout: 60_000 });

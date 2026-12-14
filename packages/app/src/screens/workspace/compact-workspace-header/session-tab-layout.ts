@@ -1,6 +1,6 @@
-// Allow for a drag handle, header, create buttons and the bottom safe area.
+// Allow for the drag handle, header, create actions, bottom inset and the All conversations row.
 // The list can still scroll when accessibility text or a long title makes a row taller.
-const SWITCHER_CHROME = 188;
+const SWITCHER_CHROME = 188 + 52;
 const SESSION_ROW = 52;
 
 export function sessionSheetSnapPoints(count: number, windowHeight: number): string[] {

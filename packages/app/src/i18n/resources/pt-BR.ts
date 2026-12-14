@@ -16,6 +16,8 @@ export const ptBR: TranslationResources = {
     upgrade: "Atualize o host para excluir registros.",
   },
   workbenchIcons: {
+    reselect: "A árvore de trabalho está indisponível. Selecione novamente o destino.",
+    allChats: "Todas as conversas",
     change: "Alterar ícone",
     theme: "Tema dos ícones",
     shuffle: "Aleatório",

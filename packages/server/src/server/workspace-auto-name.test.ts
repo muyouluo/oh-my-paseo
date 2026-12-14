@@ -1,7 +1,8 @@
 import pino from "pino";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { AgentManager } from "./agent/agent-manager.js";
 import type { ProviderSnapshotManager } from "./agent/provider-snapshot-manager.js";
+import { resolveFirstAgentPromptTitle } from "./agent/create-agent-title.js";
 import { WorkspaceAutoName } from "./workspace-auto-name.js";
 import { createPersistedWorkspaceRecord, type WorkspaceRegistry } from "./workspace-registry.js";
 import type { WorkspaceGitService } from "./workspace-git-service.js";
@@ -35,6 +36,7 @@ test("auto-name preserves workspace archival that lands during its metadata writ
       return workspace;
     },
   } satisfies Pick<WorkspaceRegistry, "update">;
+  const generateWorkspaceName = vi.fn(async () => ({ title: "generated", branch: null }));
   const autoName = new WorkspaceAutoName({
     agentManager: {} as AgentManager,
     workspaceRegistry,
@@ -45,7 +47,7 @@ test("auto-name preserves workspace archival that lands during its metadata writ
     emitWorkspaceUpdateForCwd: async () => {},
     emitWorkspaceUpdateForWorkspaceId: async () => updateEmitted.resolve(),
     logger: pino({ level: "silent" }),
-    generateWorkspaceName: async () => ({ title: "generated", branch: null }),
+    generateWorkspaceName,
   });
 
   autoName.scheduleForDirectory({
@@ -59,8 +61,32 @@ test("auto-name preserves workspace archival that lands during its metadata writ
   allowMutation.resolve();
   await updateEmitted.promise;
 
+  expect(generateWorkspaceName).not.toHaveBeenCalled();
   expect(workspace).toMatchObject({
-    title: "generated",
+    title: "Name this workspace",
     archivedAt,
   });
+});
+
+test("automatic titles use only a short first line and skip commands, exports and credentials", () => {
+  expect(resolveFirstAgentPromptTitle({ prompt: "  Improve   search\nbody" })).toBe(
+    "Improve search",
+  );
+  for (const prompt of [
+    "API_KEY=demo",
+    "set PRIVATE=hidden",
+    "Authorization: Bearer demo",
+    "[User] shared details",
+    "<chat-history-summary>",
+    "password: secret",
+    "检查密钥：abc",
+    "https://a.test/?token=demo",
+    "git push origin HEAD",
+  ])
+    expect(resolveFirstAgentPromptTitle({ prompt })).toBeNull();
+  expect(resolveFirstAgentPromptTitle({})).toBeNull();
+  expect(resolveFirstAgentPromptTitle({ prompt: "Set up a shared workspace" })).toBe(
+    "Set up a shared workspace",
+  );
+  expect(resolveFirstAgentPromptTitle({ prompt: "🙂".repeat(90) })).toBe("🙂".repeat(60));
 });

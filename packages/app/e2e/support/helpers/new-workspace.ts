@@ -313,7 +313,7 @@ export async function submitNewWorkspacePrompt(
   await composer.fill(prompt);
   const createButton = page
     .getByTestId("message-input-root")
-    .getByRole("button", { name: "Create" });
+    .getByRole("button", { name: prompt.trim() ? "Send message" : "Create", exact: true });
   await expect(createButton).toBeVisible({ timeout: 30_000 });
   await createButton.click();
 }

@@ -166,20 +166,7 @@ export async function waitForWorkspaceTabsVisible(page: Page): Promise<void> {
 
 /** The current workspace owns the new conversation action. */
 export async function createAgentTabFromMenu(page: Page): Promise<void> {
-  const currentGroup = page
-    .getByTestId("sidebar-open-chats")
-    .filter({
-      has: page.locator('[role="tab"][aria-selected="true"]'),
-    })
-    .first();
-  const selected = page
-    .locator('[data-testid^="sidebar-workspace-row-"][aria-selected="true"]')
-    .first();
-  const row = (await currentGroup.isVisible())
-    ? currentGroup
-        .locator("xpath=preceding-sibling::*[1]")
-        .locator('[data-testid^="sidebar-workspace-row-"]')
-    : selected;
+  const row = page.locator('[data-testid^="sidebar-workspace-row-"][aria-selected="true"]').first();
   const id = await row.getAttribute("data-testid", { timeout: 1000 }).catch(() => null);
   if (id) await row.hover();
   const add = id

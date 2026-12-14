@@ -1,21 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkspaceTab } from "@/workspace-tabs/model";
-import { sidebarAutoOpenIds, workspaceChats, workspaceRowStatus } from "./workspace-chats";
-
-describe("workspace status", () => {
-  it("shows a conversation status exactly once", () => {
-    const busy = new Set(["running", "needs_input"] as const);
-    expect(workspaceRowStatus("needs_input", busy, true, "done", false)).toBe("done");
-    expect(workspaceRowStatus("running", busy, false, "done", false)).toBe("needs_input");
-  });
-  it("keeps independent terminals and scripts visible while expanded", () => {
-    const visible = new Set(["failed", "running"] as const);
-    expect(workspaceRowStatus("failed", visible, true, "running", false)).toBe("running");
-    expect(workspaceRowStatus("failed", visible, true, "done", true)).toBe("running");
-    expect(workspaceRowStatus("failed", visible, false, "running", true)).toBe("failed");
-    expect(workspaceRowStatus("done", new Set(), true, "done", false)).toBe("done");
-  });
-});
+import { sidebarAutoOpenIds, workspaceChats } from "./workspace-chats";
 
 const makeTab = (n: number): WorkspaceTab => ({
   tabId: "tab-" + n,
@@ -23,7 +8,7 @@ const makeTab = (n: number): WorkspaceTab => ({
   createdAt: n,
 });
 const tabs = Array.from({ length: 7 }, (_, i) => makeTab(i));
-describe("sidebar draft handoff", () => {
+describe("conversation draft handoff", () => {
   const draft: WorkspaceTab = { ...makeTab(1), target: { kind: "draft", draftId: "new" } };
   const open = [tabs[0], draft];
   const directory = ["id-0", "id-1"];
@@ -67,7 +52,7 @@ describe("sidebar draft handoff", () => {
   });
 });
 
-describe("workspace chat shortcuts", () => {
+describe("all conversations", () => {
   it("shows even one conversation and omits supporting panes", () => {
     expect(
       workspaceChats([
@@ -88,7 +73,7 @@ describe("workspace chat shortcuts", () => {
   it("shows all open conversations in their tab order even beyond four", () => {
     expect(workspaceChats(tabs).map((c) => c.tabId)).toEqual(tabs.map((t) => t.tabId));
   });
-  it("shows unvisited conversations and keeps existing layout order without resurrecting closed tabs", () => {
+  it("lists open tabs in layout order followed by locally closed conversations once", () => {
     const directory = ["id-0", "id-1", "id-2"];
     expect(workspaceChats([], directory).map((chat) => chat.tabId)).toEqual([
       "agent_id-0",
@@ -96,10 +81,7 @@ describe("workspace chat shortcuts", () => {
       "agent_id-2",
     ]);
     expect(
-      workspaceChats([tabs[2], tabs[0]], directory, new Set(["id-1"])).map((chat) => chat.tabId),
-    ).toEqual(["tab-2", "tab-0"]);
-    expect(workspaceChats([tabs[2], tabs[0]], directory, new Set(["id-1", "id-2"]))).toEqual([
-      { tabId: tabs[0].tabId, target: tabs[0].target },
-    ]);
+      workspaceChats([tabs[2], tabs[0]], [...directory, "id-1"]).map((chat) => chat.tabId),
+    ).toEqual(["tab-2", "tab-0", "agent_id-1"]);
   });
 });

@@ -318,7 +318,7 @@ describe("mobile sidebar project row cleanup", () => {
       views.getBoundingClientRect().left,
     );
 
-    // Project menu and workspace creation affordances leave the same trailing slot for folding.
+    // Only project rows fold. The workspace add button uses the freed trailing slot.
     const projectRow = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-row-${PROJECT_ID}"]`,
     )!;
@@ -342,7 +342,8 @@ describe("mobile sidebar project row cleanup", () => {
     )!;
     const addRect = add.getBoundingClientRect();
     expect(addRect.width).toBeCloseTo(44, 0);
-    expect(addRect.right).toBeLessThanOrEqual(projectChevronRect.left);
+    expect(addRect.right).toBeLessThanOrEqual(projectRow.getBoundingClientRect().right);
+    expect(addRect.right).toBeGreaterThan(centerX(projectChevronRect));
     const workspaceKebab1 = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-workspace-kebab-${SERVER_ID}:ws-main"]`,
     );
@@ -356,7 +357,7 @@ describe("mobile sidebar project row cleanup", () => {
     expect(kebab1Rect.width).toBeCloseTo(32, 0);
     expect(kebab1Rect.height).toBeCloseTo(32, 0);
     expect(centerX(kebab1Rect)).toBeCloseTo(centerX(kebab2Rect), 1);
-    expect(centerX(kebab1Rect)).toBeLessThan(addRect.left);
+    expect(kebab1Rect.right + 8).toBeLessThanOrEqual(addRect.left);
 
     // Keep the menu and workspace touch targets separate.
     const [firstKebabRect, secondKebabRect] = [kebab1Rect, kebab2Rect].sort(

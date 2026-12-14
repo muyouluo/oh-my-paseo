@@ -1,6 +1,6 @@
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import { isWorkspaceRootAgent } from "@/subagents/policies";
-import { deriveSidebarStateBucket } from "./sidebar-agent-state";
+import { aggregateSidebarStateBuckets, deriveSidebarStateBucket } from "./sidebar-agent-state";
 
 export interface WorkspaceAgentActivity {
   agentId: string;
@@ -13,12 +13,20 @@ function workspaceAgentStatus(agent: Agent): Agent["status"] {
   return agent.status === "running" ? "idle" : agent.status;
 }
 
+function shouldReplaceActivity(
+  current: WorkspaceAgentActivity,
+  status: WorkspaceAgentActivity["status"],
+  enteredAt: Date,
+) {
+  if (current.status === status) return !current.enteredAt || enteredAt > current.enteredAt;
+  return aggregateSidebarStateBuckets([status, current.status]) === status;
+}
+
 export function buildWorkspaceAgentActivityIndex(
   agents: ReadonlyMap<string, Agent>,
   previous?: ReadonlyMap<string, WorkspaceAgentActivity>,
 ): Map<string, WorkspaceAgentActivity> {
   const activityByWorkspaceId = new Map<string, WorkspaceAgentActivity>();
-  const latestActivityAtByWorkspaceId = new Map<string, Date>();
 
   for (const agent of agents.values()) {
     const parentAgent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
@@ -32,12 +40,6 @@ export function buildWorkspaceAgentActivityIndex(
     }
 
     const enteredAt = agent.attentionTimestamp ?? agent.updatedAt;
-    const latestActivityAt = latestActivityAtByWorkspaceId.get(agent.workspaceId);
-    if (latestActivityAt && enteredAt <= latestActivityAt) {
-      continue;
-    }
-    latestActivityAtByWorkspaceId.set(agent.workspaceId, enteredAt);
-
     const status = deriveSidebarStateBucket({
       status: workspaceAgentStatus(agent),
       backgroundWork: agent.backgroundWork,
@@ -46,6 +48,8 @@ export function buildWorkspaceAgentActivityIndex(
       requiresAttention: agent.requiresAttention,
       attentionReason: agent.attentionReason,
     });
+    const current = activityByWorkspaceId.get(agent.workspaceId);
+    if (current && !shouldReplaceActivity(current, status, enteredAt)) continue;
     activityByWorkspaceId.set(agent.workspaceId, {
       agentId: agent.id,
       status,

@@ -258,6 +258,8 @@ function RecordRow({ item, host, close }: { item: Entry; host?: string; close: (
           !(await runAgentUnarchive({ client, serverId, agentId: item.id, isConnected: !!client }))
         )
           throw Error(t("sidebar.workspace.toasts.hostDisconnected"));
+        close();
+        openArchivedAgent(item);
       } else await unarchiveWorkspace(item);
       refreshArchives(serverId);
     } catch (err) {
@@ -265,7 +267,7 @@ function RecordRow({ item, host, close }: { item: Entry; host?: string; close: (
     } finally {
       setSaving(false);
     }
-  }, [item, serverId, t, toast]);
+  }, [item, serverId, t, toast, close]);
   const deleteEntry = useCallback(async () => {
     setSaving(true);
     try {

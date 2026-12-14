@@ -1,3 +1,4 @@
+import { openConversations } from "@/workspace-tabs/conversations";
 import type { WorkspaceCompactHeaderActions } from "./adaptive-workspace-chrome";
 import React, { useCallback, useMemo, type ReactElement } from "react";
 import { View } from "react-native";
@@ -203,6 +204,10 @@ export function WorkspaceHeaderMenuDesktop({
   const { t } = useTranslation();
   // Compact sheets render through a separate portal. Read the workspace state at the trigger.
   const transcript = useWorkspaceTranscript();
+  const showConversations = useCallback(
+    () => openConversations(normalizedServerId, normalizedWorkspaceId),
+    [normalizedServerId, normalizedWorkspaceId],
+  );
   const archivedAgents = useArchivedAgentsMenu(
     useMemo(
       () => ({ serverId: normalizedServerId, workspaceId: normalizedWorkspaceId }),
@@ -226,6 +231,9 @@ export function WorkspaceHeaderMenuDesktop({
         pages={archivedAgents.pages}
       >
         {collapsedPath ? <DropdownMenuLabel>{collapsedPath}</DropdownMenuLabel> : null}
+        <DropdownMenuItem testID="workspace-menu-conversations" onSelect={showConversations}>
+          {t("workbenchIcons.allChats")}
+        </DropdownMenuItem>
         <WorkspaceHeaderWorkspaceActionItems
           {...workspaceActions}
           archivedAgentsTrigger={archivedAgents.trigger}
@@ -328,6 +336,10 @@ export function WorkspaceHeaderMenuMobile({
   const pluginMenu = usePluginWorkspaceMenu(normalizedServerId, normalizedWorkspaceId);
   // Compact sheets render through a separate portal. Read the workspace state at the trigger.
   const transcript = useWorkspaceTranscript();
+  const showConversations = useCallback(
+    () => openConversations(normalizedServerId, normalizedWorkspaceId),
+    [normalizedServerId, normalizedWorkspaceId],
+  );
   const archivedAgents = useArchivedAgentsMenu(
     useMemo(
       () => ({ serverId: normalizedServerId, workspaceId: normalizedWorkspaceId }),
@@ -401,6 +413,9 @@ export function WorkspaceHeaderMenuMobile({
             {t("workspace.header.actions.newBrowser")}
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem testID="workspace-menu-conversations" onSelect={showConversations}>
+          {t("workbenchIcons.allChats")}
+        </DropdownMenuItem>
         <WorkspaceHeaderWorkspaceActionItems
           {...workspaceActions}
           archivedAgentsTrigger={archivedAgents.trigger}

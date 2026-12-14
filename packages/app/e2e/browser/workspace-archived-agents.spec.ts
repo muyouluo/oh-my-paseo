@@ -7,7 +7,7 @@ import { createTempGitRepo } from "../support/helpers/workspace";
 import { buildHostWorkspaceRoute } from "@/utils/host-routes";
 import {
   archiveAgentFromDaemon,
-  archiveAgentFromSidebar,
+  archiveAgentFromTab,
   createMockIdleAgent,
   expectArchivedAgentFocused,
   fetchAgentArchivedAt,
@@ -78,16 +78,19 @@ test.describe("Workspace archived agents", () => {
 
     await test.step("only explicit archives are listed, latest first", async () => {
       await selectWorkspaceAgentTab(page, pelican.id);
-      // Closing a file tab must not become an implicit archive of a conversation.
       await page.keyboard.press("Alt+Shift+w");
-      await expect(page.getByTestId(`sidebar-chat-agent_${pelican.id}`)).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(page.getByTestId(`workspace-tab-agent_${pelican.id}`)).toHaveCount(0);
       expect(await fetchAgentArchivedAt(client, pelican.id)).toBeNull();
-      await archiveAgentFromSidebar(page, pelican.id);
+      await page
+        .getByTestId("workspace-all-conversations")
+        .filter({ visible: true })
+        .first()
+        .click();
+      await page.getByTestId("workspace-conversation-agent_" + pelican.id).click();
+      await selectWorkspaceAgentTab(page, pelican.id);
+      await archiveAgentFromTab(page, pelican.id);
       await selectWorkspaceAgentTab(page, quokka.id);
-      await archiveAgentFromSidebar(page, quokka.id);
+      await archiveAgentFromTab(page, quokka.id);
       await openArchivedAgentsMenu(page);
       await expectArchivedAgentsMenu(page, [quokka.title, pelican.title]);
     });

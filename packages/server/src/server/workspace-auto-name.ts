@@ -86,21 +86,20 @@ export class WorkspaceAutoName {
     );
   }
 
-  scheduleForDirectory(
-    input: {
-      workspaceId: string;
-      cwd: string;
-      firstAgentContext: FirstAgentContext;
-    },
-    context: ScheduleContext = {},
-  ): void {
+  scheduleForDirectory(input: {
+    workspaceId: string;
+    cwd: string;
+    firstAgentContext: FirstAgentContext;
+  }): void {
+    const title = resolveFirstAgentPromptTitle(input.firstAgentContext);
+    if (!title) return;
+    const { workspaceId, cwd } = input;
     this.schedule(
-      () =>
-        this.maybeAutoNameDirectoryWorkspaceTitle({
-          ...input,
-          currentSelection: context.currentSelection ?? null,
-        }),
-      { cwd: input.cwd, message: "Failed to auto-name directory workspace title" },
+      async () => {
+        await this.applyGeneratedWorkspaceTitle(workspaceId, { title });
+        await this.emitWorkspaceUpdateForWorkspaceId(workspaceId);
+      },
+      { cwd, message: "Failed to name directory workspace" },
     );
   }
 
@@ -153,30 +152,6 @@ export class WorkspaceAutoName {
       await this.gitMutation.notifyGitMutation(worktreeRoot, "rename-branch");
     }
     await this.emitWorkspaceUpdateForCwd(input.workspace.cwd);
-  }
-
-  private async maybeAutoNameDirectoryWorkspaceTitle(input: {
-    workspaceId: string;
-    cwd: string;
-    firstAgentContext: FirstAgentContext;
-    currentSelection: CurrentSelection;
-  }): Promise<void> {
-    const generated = await this.generateFromContext({
-      cwd: input.cwd,
-      firstAgentContext: input.firstAgentContext,
-      currentSelection: input.currentSelection,
-    });
-    const title = generated?.title ?? null;
-    if (!title) {
-      return;
-    }
-    // K4: applyGeneratedWorkspaceTitle re-reads from the registry before writing.
-    // Directory workspaces have no branch — write only the title.
-    await this.applyGeneratedWorkspaceTitle(input.workspaceId, {
-      title,
-      promptTitle: resolveFirstAgentPromptTitle(input.firstAgentContext),
-    });
-    await this.emitWorkspaceUpdateForWorkspaceId(input.workspaceId);
   }
 
   private async applyGeneratedWorkspaceTitle(

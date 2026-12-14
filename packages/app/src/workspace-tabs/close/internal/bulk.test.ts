@@ -42,8 +42,7 @@ describe("workspace bulk close helpers", () => {
     ]);
 
     expect(groups).toEqual({
-      archiveAgentTabs: [{ tabId: "agent_a1", agentId: "a1" }],
-      layoutOnlyAgentTabs: [],
+      layoutOnlyAgentTabs: [{ tabId: "agent_a1", agentId: "a1" }],
       terminalTabs: [{ tabId: "terminal_t1", terminalId: "t1" }],
       otherTabs: [
         {
@@ -54,19 +53,9 @@ describe("workspace bulk close helpers", () => {
     });
   });
 
-  it("separates subagent tabs from agents that archive on close", () => {
-    const groups = classifyBulkClosableTabs(
-      [makeAgentTab("root"), makeAgentTab("child")],
-      (agentId) => (agentId === "child" ? "layout-only" : "archive"),
-    );
-
-    expect(groups).toMatchObject({
-      archiveAgentTabs: [{ tabId: "agent_root", agentId: "root" }],
-      layoutOnlyAgentTabs: [{ tabId: "agent_child", agentId: "child" }],
-    });
-    expect(buildBulkCloseConfirmationMessage(groups)).toBe(
-      "This will archive 1 agent(s) and close 1 tab(s).",
-    );
+  it("describes both root and child sessions as tabs", () => {
+    const groups = classifyBulkClosableTabs([makeAgentTab("root"), makeAgentTab("child")]);
+    expect(buildBulkCloseConfirmationMessage(groups)).toBe("This will close 2 tab(s).");
   });
 
   it("describes mixed destructive bulk close operations in the confirmation copy", () => {
@@ -80,7 +69,7 @@ describe("workspace bulk close helpers", () => {
     );
 
     expect(message).toBe(
-      "This will archive 2 agent(s), close 1 terminal(s), and close 1 tab(s). Any running process in a closed terminal will be stopped immediately.",
+      "This will close 1 terminal(s) and close 3 tab(s). Any running process in a closed terminal will be stopped immediately.",
     );
   });
 
@@ -128,7 +117,7 @@ describe("workspace bulk close helpers", () => {
 
     expect(closeItems).toHaveBeenCalledTimes(1);
     expect(closeItems).toHaveBeenCalledWith({
-      agentIds: ["a1"],
+      agentIds: [],
       terminalIds: ["t1", "t2"],
     });
     expect(closedTabIds).toEqual([
@@ -186,10 +175,7 @@ describe("workspace bulk close helpers", () => {
   });
 
   it("closes subagent tabs without sending them to closeItems", async () => {
-    const groups = classifyBulkClosableTabs(
-      [makeAgentTab("root"), makeAgentTab("child")],
-      (agentId) => (agentId === "child" ? "layout-only" : "archive"),
-    );
+    const groups = classifyBulkClosableTabs([makeAgentTab("root"), makeAgentTab("child")]);
     const closeItems = vi.fn(async () => ({ agents: [], terminals: [], requestId: "req-1" }));
     const preparedSubagents: string[] = [];
     const cleanedTabs: string[] = [];
@@ -207,8 +193,8 @@ describe("workspace bulk close helpers", () => {
       logLabel: "others",
     });
 
-    expect(closeItems).toHaveBeenCalledWith({ agentIds: ["root"], terminalIds: [] });
-    expect(preparedSubagents).toEqual(["child"]);
-    expect(cleanedTabs).toEqual(["agent_child", "agent_root"]);
+    expect(closeItems).not.toHaveBeenCalled();
+    expect(preparedSubagents).toEqual(["root", "child"]);
+    expect(cleanedTabs).toEqual(["agent_root", "agent_child"]);
   });
 });

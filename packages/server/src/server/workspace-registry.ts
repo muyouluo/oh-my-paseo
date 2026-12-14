@@ -95,6 +95,8 @@ const PersistedWorkspaceRecordSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   archivedAt: z.string().nullable(),
+  // Even an empty archive has an exact batch. Only older records need time-window matching.
+  exactArchiveStamp: z.boolean().optional(),
   // COMPAT(autoArchivedChangeRequestUrl): added in v0.2.6, remove optional parsing after 2027-01-31.
   // Records the merged change request whose automatic archive was consumed.
   autoArchivedChangeRequestUrl: z
@@ -808,6 +810,7 @@ export class FileBackedWorkspaceRegistry
           ...existing,
           updatedAt: archivedAt,
           archivedAt,
+          exactArchiveStamp: true,
           head: context?.head,
           ...(context?.autoArchivedChangeRequestUrl
             ? { autoArchivedChangeRequestUrl: context.autoArchivedChangeRequestUrl }

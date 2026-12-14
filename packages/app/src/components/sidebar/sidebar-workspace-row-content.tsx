@@ -35,10 +35,7 @@ import { WorkspaceWaitingCount } from "@/components/sidebar/workspace-waiting-co
 import { SIDEBAR_ROW_TITLE_LINE } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
-import {
-  useWorkspaceChats,
-  WorkspaceChatControls,
-} from "@/components/sidebar/open-workspace-chats";
+import { WorkspaceChatControls } from "@/components/sidebar/open-workspace-chats";
 import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
 import { SCRIM_WIDTH, TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
 import { SidebarWorkspaceArchiveButton } from "@/components/sidebar/sidebar-workspace-menu";
@@ -108,13 +105,11 @@ export function SidebarWorkspaceRowFrame({
   isSelectionMode?: boolean;
   showArchiveIndicator?: boolean;
   children: (input: {
-    chatSelected: boolean;
     rowBucket: SidebarWorkspaceEntry["statusBucket"];
     isHovered: boolean;
     contextMenuOpen: boolean;
     onContextMenuOpenChange: (open: boolean) => void;
     chatControls: boolean;
-    expanded: boolean | undefined;
     press: ReturnType<typeof useWorkspaceSelectionPress>;
     delayPressIn: number | undefined;
     feedback: ReactNode;
@@ -128,60 +123,49 @@ export function SidebarWorkspaceRowFrame({
     handlePointerEnter,
     handlePointerLeave,
   } = useWorkspaceRowHover(isDragging, isEditingTitle);
-  const chats = useWorkspaceChats(workspace, selected);
   const chatControls = !isCreating && !isSelectionMode && !isDragging && !showArchiveIndicator;
-  const toggle = chatControls ? chats.onToggle : undefined;
   const navigation = useWorkspaceRowPress({
     didLongPressRef,
-    onPress: toggle ?? onPress,
+    onPress,
     selected,
   });
   const press = useWorkspaceSelectionPress({
     workspaceKey: workspace.workspaceKey,
     onNavigate: navigation.onPress,
-    // Fold on release, like a project. A mouse-down may begin a drag instead.
-    onNavigatePressIn: toggle ? undefined : navigation.onPressIn,
+    onNavigatePressIn: navigation.onPressIn,
     onPressIn: onDragPressIn,
   });
-  const expanded = chatControls ? chats.expanded : undefined;
   const content = children({
-    chatSelected: chatControls && chats.chatSelected,
-    rowBucket: chatControls ? chats.rowBucket : workspace.statusBucket,
+    rowBucket: workspace.statusBucket,
     isHovered,
     contextMenuOpen,
     onContextMenuOpenChange: handleContextMenuOpenChange,
     chatControls,
-    expanded,
     press,
     delayPressIn: navigation.delayPressIn,
     feedback: navigation.feedback,
   });
   return (
-    <>
-      <View onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
-        {revealsWithoutHover ? (
-          content
-        ) : (
-          <WorkspaceHoverCard
-            workspace={workspace}
-            prHint={workspace.prHint}
-            isDragging={isDragging}
-            disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
-          >
-            {content}
-          </WorkspaceHoverCard>
-        )}
-        {chatControls ? (
-          <WorkspaceChatControls
-            workspace={workspace}
-            expanded={expanded}
-            showAdd={!isEditingTitle && (revealsWithoutHover || isHovered)}
-            onAdd={chats.createChat}
-          />
-        ) : null}
-      </View>
-      {chatControls ? chats.list : null}
-    </>
+    <View onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
+      {revealsWithoutHover ? (
+        content
+      ) : (
+        <WorkspaceHoverCard
+          workspace={workspace}
+          prHint={workspace.prHint}
+          isDragging={isDragging}
+          disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
+        >
+          {content}
+        </WorkspaceHoverCard>
+      )}
+      {chatControls ? (
+        <WorkspaceChatControls
+          workspace={workspace}
+          showAdd={!isEditingTitle && (revealsWithoutHover || isHovered)}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -202,8 +186,8 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "prHint"
 >;
 
-export function rowAccessibility(selectionMode: boolean, selected: boolean, expanded?: boolean) {
-  return selectionMode ? { checked: selected } : { selected, expanded };
+export function rowAccessibility(selectionMode: boolean, selected: boolean) {
+  return selectionMode ? { checked: selected } : { selected };
 }
 function statusForRow(
   loading: boolean | undefined,

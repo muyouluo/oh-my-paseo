@@ -249,6 +249,7 @@ test.describe("New workspace: fullscreen composer across the compact breakpoint"
     await test.step("chat: fullscreen covers the centered form and exits back into it", async () => {
       await resizeComposerViewport(page, "portrait");
       const draft = "Chat first line\nChat second line\nChat third line";
+      await page.getByTestId("new-workspace-name-toggle").click();
       const name = page.getByTestId("new-workspace-name");
       await name.fill("Mobile draft");
       await fillNewWorkspaceDraft(page, draft);

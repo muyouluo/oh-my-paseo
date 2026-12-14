@@ -1,3 +1,4 @@
+import Pencil from "lucide-react-native/icons/pencil";
 import {
   useCallback,
   useMemo,
@@ -99,6 +100,7 @@ export interface NewWorkspaceFormProps {
   };
   isolation: PickerControl & {
     choice: IsolationChoice;
+    missingWorktree: boolean;
     canCreateWorktree: boolean;
     onSelect: (isolation: Isolation) => void;
     /** The project's worktrees other than its own directory, newest first. */
@@ -188,6 +190,8 @@ function useIsolationPicker(input: {
   projectDirectory: string | null;
   isPending: boolean;
 }): {
+  visible: boolean;
+  selectedId: string;
   /** The trigger's value and icon for the choice. */
   value: string;
   icon: ReactElement;
@@ -235,7 +239,15 @@ function useIsolationPicker(input: {
     existing: t("newWorkspace.isolation.existing"),
   }[choice];
   const icon = { local: folderIcon, worktree: branchIcon, existing: existingWorktreeIcon }[choice];
-  return { value, icon, options, onSelect: handleSelect, renderOption };
+  return {
+    visible: canCreateWorktree || isolation.missingWorktree,
+    selectedId: isolation.missingWorktree ? "" : choice,
+    value: isolation.missingWorktree ? t("workbenchIcons.reselect") : value,
+    icon,
+    options,
+    onSelect: handleSelect,
+    renderOption,
+  };
 }
 
 /** Picks which existing worktree the workspace works in. */
@@ -408,6 +420,7 @@ interface PhoneFormProps {
   isPending: boolean;
   projectField: ReactNode;
   hostField: ReactNode;
+  nameControl: ReactNode;
   isolationField: ReactNode;
   launchField: ReactNode;
   baseField: ReactNode;
@@ -421,6 +434,7 @@ function renderPhoneForm({
   isPending,
   projectField,
   hostField,
+  nameControl,
   isolationField,
   launchField,
   baseField,
@@ -433,6 +447,7 @@ function renderPhoneForm({
       <View style={styles.compactRow}>
         <View style={styles.compactField}>{projectField}</View>
         <View style={styles.compactField}>{hostField}</View>
+        {nameControl}
         {!required ? (
           <ToolbarButton
             label={optionsLabel}
@@ -462,6 +477,28 @@ function renderPhoneForm({
       {pickers}
     </View>
   );
+}
+
+function useNameControl(value: string, isPending: boolean) {
+  const { t } = useTranslation();
+  const [editName, setEditName] = useState(false);
+  const toggleName = useCallback(() => setEditName((open) => !open), []);
+  const showName = editName || Boolean(value);
+  const accessibilityState = useMemo(() => ({ expanded: showName }), [showName]);
+  const nameControl = (
+    <ToolbarButton
+      testID="new-workspace-name-toggle"
+      label={t("newWorkspace.titlePlaceholder")}
+      size="large"
+      accessibilityState={accessibilityState}
+      onPress={toggleName}
+      disabled={isPending || Boolean(value)}
+      round
+    >
+      <DensityIcon icon={Pencil} size="md" color="foregroundMuted" />
+    </ToolbarButton>
+  );
+  return { showName, nameControl };
 }
 
 function WorkspaceNameField({
@@ -592,7 +629,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       />
     </HostPicker>
   );
-  const isolationField = isolation.canCreateWorktree ? (
+  const isolationField = isolationPicker.visible ? (
     <FieldTrigger
       ref={isolation.anchorRef}
       variant={variant}
@@ -674,7 +711,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       />
       <Combobox
         options={isolationPicker.options}
-        value={choice}
+        value={isolationPicker.selectedId}
         onSelect={isolationPicker.onSelect}
         title={t("newWorkspace.isolation.label")}
         open={isolation.openState}
@@ -724,6 +761,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     </>
   );
 
+  const { showName, nameControl } = useNameControl(props.name.value, isPending);
   const fields = isCompact ? (
     renderPhoneForm({
       presentation,
@@ -731,6 +769,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       isPending,
       projectField,
       hostField,
+      nameControl,
       isolationField,
       launchField,
       baseField,
@@ -744,6 +783,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       {isolationField ? <View style={styles.desktopControl}>{isolationField}</View> : null}
       {baseField ? <View style={styles.desktopControl}>{baseField}</View> : null}
       {pluginItems}
+      {nameControl}
       <View style={styles.launchSpacer} pointerEvents="none" />
       {launchField}
       {pickers}
@@ -752,7 +792,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
   return (
     <>
       {fields}
-      <WorkspaceNameField name={props.name} restoreFocusRef={restoreFocusRef} />
+      {showName ? <WorkspaceNameField name={props.name} restoreFocusRef={restoreFocusRef} /> : null}
     </>
   );
 }

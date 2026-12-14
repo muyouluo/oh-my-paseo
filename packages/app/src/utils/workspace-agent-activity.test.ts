@@ -126,7 +126,27 @@ describe("workspace agent activity index", () => {
     expect(result.get("workspace-lead")?.status).toBe("waiting");
   });
 
-  it("keeps the latest active root agent for each workspace", () => {
+  it("does not hide a pending approval behind a newer idle conversation", () => {
+    const index = buildWorkspaceAgentActivityIndex(
+      new Map([
+        [
+          "approval",
+          agent({
+            id: "approval",
+            workspaceId: "work",
+            pendingPermissionCount: 1,
+            updatedAt: "2026-06-01T10:00:00.000Z",
+          }),
+        ],
+        [
+          "newer",
+          agent({ id: "newer", workspaceId: "work", updatedAt: "2026-06-01T10:02:00.000Z" }),
+        ],
+      ]),
+    );
+    expect(index.get("work")?.status).toBe("needs_input");
+  });
+  it("keeps the highest priority active root agent for each workspace", () => {
     const index = buildWorkspaceAgentActivityIndex(
       new Map([
         [

@@ -1,8 +1,11 @@
+import { openConversations } from "@/workspace-tabs/conversations";
+import { useConversationActions } from "@/workspace-tabs/chat-actions";
 import { sessionSheetSnapPoints } from "./session-tab-layout";
 import { workspaceTabSwitcherPopoverLayout } from "../workspace-tab-layout";
 import { memo, useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import SquarePen from "lucide-react-native/icons/square-pen";
 import SquareTerminal from "lucide-react-native/icons/square-terminal";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
@@ -138,6 +141,7 @@ interface MobileWorkspaceTabSwitcherProps {
   normalizedWorkspaceId: string;
   onSelectSwitcherTab: (key: string) => void;
   createTerminalDisabled: boolean;
+  onCreateDraftTab: (input?: { paneId?: string }) => void;
   onCreateTerminal: (input?: { paneId?: string }) => void;
   onCopyResumeCommand: (agentId: string) => Promise<void> | void;
   onCopyAgentId: (agentId: string) => Promise<void> | void;
@@ -254,6 +258,14 @@ function MobileWorkspaceTabOption({
     [t],
   );
   const menuTestIDBase = `workspace-tab-menu-${tab.tabId}`;
+  const chatActions = useConversationActions(
+    {
+      serverId: normalizedServerId,
+      workspaceId: normalizedWorkspaceId,
+      agentId: tab.target.kind === "agent" ? tab.target.agentId : undefined,
+    },
+    onDismissSwitcher,
+  );
   const menuEntries = buildWorkspaceTabMenuEntries({
     surface: "mobile",
     tab,
@@ -270,7 +282,7 @@ function MobileWorkspaceTabOption({
     onCloseTabsAfter: onCloseTabsBelow,
     onCloseOtherTabs,
     labels: tabMenuLabels,
-  });
+  }).concat(chatActions);
 
   const fallbackLabels = useMemo(
     () => ({
@@ -333,6 +345,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
   normalizedWorkspaceId,
   onSelectSwitcherTab,
   createTerminalDisabled,
+  onCreateDraftTab,
   onCreateTerminal,
   paneId,
   onCopyResumeCommand,
@@ -402,27 +415,54 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
     setIsOpen(true);
   }, []);
 
+  const handleNewAgent = useCallback(() => {
+    setIsOpen(false);
+    onCreateDraftTab({ paneId });
+  }, [onCreateDraftTab, paneId]);
+
   const handleNewTerminal = useCallback(() => {
     setIsOpen(false);
     onCreateTerminal({ paneId });
   }, [onCreateTerminal, paneId]);
 
+  const showConversations = useCallback(() => {
+    setIsOpen(false);
+    openConversations(normalizedServerId, normalizedWorkspaceId);
+  }, [normalizedServerId, normalizedWorkspaceId]);
   const footer = useMemo(
     () => (
-      <View style={styles.tabSwitcherFooter}>
+      <View style={styles.switcherActions}>
         <Button
-          testID="workspace-tab-switcher-new-terminal"
-          style={styles.tabSwitcherFooterButton}
+          testID="workspace-switcher-conversations"
           variant="secondary"
-          leftIcon={SquareTerminal}
-          disabled={createTerminalDisabled}
-          onPress={handleNewTerminal}
+          onPress={showConversations}
         >
-          {t("workspace.header.actions.newTerminal")}
+          {t("workbenchIcons.allChats")}
         </Button>
+        <View style={styles.tabSwitcherFooter}>
+          <Button
+            testID="workspace-tab-switcher-new-agent"
+            style={styles.tabSwitcherFooterButton}
+            variant="default"
+            leftIcon={SquarePen}
+            onPress={handleNewAgent}
+          >
+            {t("workbenchIcons.new")}
+          </Button>
+          <Button
+            testID="workspace-tab-switcher-new-terminal"
+            style={styles.tabSwitcherFooterButton}
+            variant="secondary"
+            leftIcon={SquareTerminal}
+            disabled={createTerminalDisabled}
+            onPress={handleNewTerminal}
+          >
+            {t("workspace.header.actions.newTerminal")}
+          </Button>
+        </View>
       </View>
     ),
-    [createTerminalDisabled, handleNewTerminal, t],
+    [createTerminalDisabled, handleNewAgent, handleNewTerminal, showConversations, t],
   );
 
   const dismissSwitcher = useCallback(() => setIsOpen(false), []);
@@ -525,10 +565,12 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
 });
 
 const styles = StyleSheet.create((theme) => ({
+  switcherActions: {
+    paddingHorizontal: theme.spacing[6],
+  },
   tabSwitcherFooter: {
     flexDirection: "row",
     gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[6],
     paddingVertical: theme.spacing[3],
   },
   tabSwitcherFooterButton: {

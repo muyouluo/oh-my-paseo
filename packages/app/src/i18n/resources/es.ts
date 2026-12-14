@@ -16,6 +16,8 @@ export const es: TranslationResources = {
     upgrade: "Actualiza el host para eliminar registros.",
   },
   workbenchIcons: {
+    reselect: "El árbol de trabajo ya no está disponible. Elige el destino de nuevo.",
+    allChats: "Todas las conversaciones",
     change: "Cambiar icono",
     theme: "Tema de iconos",
     shuffle: "Aleatorio",

@@ -1,3 +1,7 @@
+import { Button } from "@/components/ui/button";
+import { newSidebarChat } from "@/components/sidebar/new-chat";
+import { openConversations } from "@/workspace-tabs/conversations";
+import { WorkspaceConversations } from "./workspace-conversations";
 import {
   AdaptiveWorkspaceChrome,
   type WorkspaceCompactHeaderTabs,
@@ -613,7 +617,31 @@ function parsePaneDirection(actionId: string): PaneDirection | null {
   return null;
 }
 
+function EmptyConversationActions({
+  serverId,
+  workspaceId,
+}: {
+  serverId: string;
+  workspaceId: string;
+}) {
+  const { t } = useTranslation();
+  const create = useCallback(() => newSidebarChat(serverId, workspaceId), [serverId, workspaceId]);
+  const show = useCallback(() => openConversations(serverId, workspaceId), [serverId, workspaceId]);
+  return (
+    <View style={styles.emptyState}>
+      <Button testID="workspace-empty-new-chat" onPress={create}>
+        {t("workbenchIcons.new")}
+      </Button>
+      <Button testID="workspace-empty-conversations" variant="outline" onPress={show}>
+        {t("workbenchIcons.allChats")}
+      </Button>
+    </View>
+  );
+}
+
 interface RenderWorkspaceContentInput {
+  serverId: string;
+  workspaceId: string;
   isMissingWorkspaceDirectory: boolean;
   activeTabDescriptor: WorkspaceTabDescriptor | null;
   hasHydratedWorkspaceLayoutStore: boolean;
@@ -665,13 +693,7 @@ function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.React
     return <WorkspaceLoading waitingFor="workspace" />;
   }
   if (!activeTabDescriptor) {
-    return (
-      <View style={styles.emptyState}>
-        <Text style={styles.emptyStateText}>
-          No tabs are available yet. Use New tab to create an agent or terminal.
-        </Text>
-      </View>
-    );
+    return <EmptyConversationActions serverId={input.serverId} workspaceId={input.workspaceId} />;
   }
   return mountedFocusedPaneTabIds.map((tabId) => {
     const tabDescriptor = focusedPaneTabDescriptorMap.get(tabId);
@@ -2160,9 +2182,7 @@ function WorkspaceScreenContent({
       if (!persistenceKey) {
         return;
       }
-      const tabIds = tabsToClose
-        .filter((tab) => tab.kind !== "agent" && tab.kind !== "draft")
-        .map((tab) => tab.tabId);
+      const tabIds = tabsToClose.map((tab) => tab.tabId);
       if (!tabIds.length) return;
       if (await closeWorkspaceTabs(persistenceKey, tabIds, scope)) {
         clearCloseHover(tabIds);
@@ -2371,10 +2391,7 @@ function WorkspaceScreenContent({
           handleCreateNewTab({ paneId: focusedPaneTabState.pane?.id });
           return;
         case "paseo/workspace.tab.close-current":
-          if (
-            activeTabId &&
-            !tabs.some((tab) => tab.tabId === activeTabId && tab.kind === "agent")
-          ) {
+          if (activeTabId) {
             void handleCloseTabById(activeTabId);
           }
           return;
@@ -2848,6 +2865,8 @@ function WorkspaceScreenContent({
     focusWorkspacePane(persistenceKey, paneId);
   });
   const content = renderWorkspaceContent({
+    serverId: normalizedServerId,
+    workspaceId: normalizedWorkspaceId,
     isMissingWorkspaceDirectory,
     activeTabDescriptor,
     hasHydratedWorkspaceLayoutStore,
@@ -3137,6 +3156,7 @@ function WorkspaceScreenContent({
           normalizedServerId={normalizedServerId}
           normalizedWorkspaceId={normalizedWorkspaceId}
           onSelectSwitcherTab={handleSelectSwitcherTab}
+          onCreateDraftTab={handleCreateDraftTab}
           createTerminalDisabled={createTerminalDisabled}
           onCreateTerminal={handleCreateTerminal}
           onCopyResumeCommand={handleCopyResumeCommand}
@@ -3155,6 +3175,7 @@ function WorkspaceScreenContent({
       normalizedServerId,
       normalizedWorkspaceId,
       handleSelectSwitcherTab,
+      handleCreateDraftTab,
       createTerminalDisabled,
       handleCreateTerminal,
       handleCopyResumeCommand,
@@ -3613,6 +3634,13 @@ function WorkspaceScreenContent({
           onImportedAgent={handleImportedAgent}
           onImported={navigateToImportedAgent}
         />
+        {isRouteFocused ? (
+          <WorkspaceConversations
+            key={persistenceKey}
+            serverId={normalizedServerId}
+            workspaceId={normalizedWorkspaceId}
+          />
+        ) : null}
         <WorkspaceTabRenameModal
           renamingTab={isRouteFocused ? renamingTab : null}
           onSubmit={handleRenameModalSubmit}

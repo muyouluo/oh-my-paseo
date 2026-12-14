@@ -16,6 +16,8 @@ export const fr: TranslationResources = {
     upgrade: "Mettez à jour l’hôte pour supprimer des éléments.",
   },
   workbenchIcons: {
+    reselect: "L’arbre de travail est indisponible. Choisissez à nouveau la destination.",
+    allChats: "Toutes les conversations",
     change: "Changer d’icône",
     theme: "Thème des icônes",
     shuffle: "Aléatoire",

@@ -139,7 +139,7 @@ describe("runCreateTerminalWorkspace", () => {
     expect(sendTerminalInput).not.toHaveBeenCalled();
   });
 
-  it("seeds workspace naming from a blank terminal's command too", async () => {
+  it("keeps a blank terminal's command out of workspace naming", async () => {
     const ensureWorkspace = vi
       .fn()
       .mockResolvedValue({ id: "ws-7", workspaceDirectory: "/repo/ws-7" });
@@ -161,7 +161,7 @@ describe("runCreateTerminalWorkspace", () => {
 
     expect(ensureWorkspace).toHaveBeenCalledWith({
       cwd: "/repo",
-      prompt: "npm run dev",
+      prompt: "",
       attachments: [],
       withInitialAgent: false,
     });

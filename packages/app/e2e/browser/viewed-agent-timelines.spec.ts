@@ -651,23 +651,17 @@ test.describe("Viewed agent timelines", () => {
     }
   });
 
-  test("the sidebar and the tab strip follow the same conversation and keep its draft", async ({
-    page,
-  }) => {
+  test("switching tabs keeps the conversation draft", async ({ page }) => {
     const scenario = await seedViewedTimelineScenario();
     try {
       await openAgent(page, scenario, scenario.firstAgentId);
-      const sidebar = page.getByTestId("sidebar-open-chats").getByRole("tablist");
-      const first = sidebar.getByRole("tab", { name: "First viewed chat" });
-      const second = sidebar.getByRole("tab", { name: "Second viewed chat" });
+      const first = page.getByTestId("workspace-tab-agent_" + scenario.firstAgentId);
+      const second = page.getByTestId("workspace-tab-agent_" + scenario.secondAgentId);
       const input = page.getByRole("textbox", { name: "Message agent..." });
       await expect(first).toHaveAttribute("aria-selected", "true");
       await input.fill("Only in my first conversation");
       await second.press("Enter");
       await expect(second).toHaveAttribute("aria-selected", "true");
-      await expect(
-        page.getByTestId(`workspace-tab-agent_${scenario.secondAgentId}`),
-      ).toHaveAttribute("aria-selected", "true");
       await expect(input).toHaveValue("");
       await selectAgent(page, "First viewed chat");
       await expect(first).toHaveAttribute("aria-selected", "true");

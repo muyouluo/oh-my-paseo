@@ -16,6 +16,8 @@ export const ru: TranslationResources = {
     upgrade: "Обновите хост для удаления записей.",
   },
   workbenchIcons: {
+    reselect: "Рабочее дерево недоступно. Выберите папку ещё раз.",
+    allChats: "Все беседы",
     change: "Сменить значок",
     theme: "Тема значков",
     shuffle: "Случайный",

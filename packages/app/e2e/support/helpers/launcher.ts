@@ -224,8 +224,8 @@ export function terminalSurfaceLocator(page: Page) {
 }
 
 export async function expectAgentTabActive(page: Page, agentId: string): Promise<void> {
-  const title = page.getByTestId(`current-conversation-agent_${agentId}`).filter({ visible: true });
-  await expect(title.first()).toBeVisible({ timeout: 30000 });
+  const title = page.getByTestId(`workspace-tab-agent_${agentId}`).filter({ visible: true });
+  await expect(title.first()).toHaveAttribute("aria-selected", "true", { timeout: 30000 });
 }
 
 // ─── Workspace setup ───────────────────────────────────────────────────────

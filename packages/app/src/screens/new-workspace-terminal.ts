@@ -51,12 +51,8 @@ export async function runCreateTerminalWorkspace(
     serverId,
     navigate,
   } = input;
-  // Seeds the generated workspace title and branch name. `withInitialAgent`
-  // stays false, so this hands the daemon something to name the workspace after
-  // without creating a chat agent. Worth passing even for a blank terminal,
-  // where the text is a command: a branch called `npm-run-dev` beats a random
-  // slug.
-  const namingPrompt = profile && !profileTakesPrompt(profile) ? "" : prompt;
+  // Never put a shell command in a workspace title or branch naming request.
+  const namingPrompt = profile && profileTakesPrompt(profile) ? prompt : "";
   const ensuredWorkspace = await ensureWorkspace({
     cwd,
     prompt: namingPrompt,

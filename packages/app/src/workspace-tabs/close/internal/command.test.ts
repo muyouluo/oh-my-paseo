@@ -359,42 +359,22 @@ describe("closing a terminal tab", () => {
 });
 
 describe("closing an agent tab", () => {
-  it("archives an idle agent without asking", async () => {
-    const { closeTab, dialog, daemon } = setup();
-    seedAgent("a1");
-    const tabId = open({ kind: "agent", agentId: "a1" });
-
-    await expect(closeTab(WORKSPACE_KEY, tabId)).resolves.toBe(true);
-
-    expect(openTabIds()).not.toContain(tabId);
-    expect(dialog.prompts).toEqual([]);
-    await vi.waitFor(() => expect(daemon.requests).toEqual([["archiveAgent", "a1"]]));
-  });
-
-  it("asks before archiving a running agent", async () => {
-    const { closeTab, dialog, daemon } = setup();
-    seedAgent("a1", { status: "running" });
-    const tabId = open({ kind: "agent", agentId: "a1" });
-    dialog.answer(true);
-
-    await expect(closeTab(WORKSPACE_KEY, tabId)).resolves.toBe(true);
-
-    expect(openTabIds()).not.toContain(tabId);
-    expect(dialog.prompts).toHaveLength(1);
-    await vi.waitFor(() => expect(daemon.requests).toEqual([["archiveAgent", "a1"]]));
-  });
-
-  it("keeps a running agent and its tab when cancelled", async () => {
-    const { closeTab, dialog, daemon } = setup();
-    seedAgent("a1", { status: "running" });
-    const tabId = open({ kind: "agent", agentId: "a1" });
-    dialog.answer(false);
-
-    await expect(closeTab(WORKSPACE_KEY, tabId)).resolves.toBe(false);
-
-    expect(openTabIds()).toContain(tabId);
-    expect(daemon.requests).toEqual([]);
-  });
+  it.each(["idle", "running"] as const)(
+    "closes a %s root locally, even offline",
+    async (status) => {
+      const { closeTab, dialog, daemon, disconnect } = setup();
+      seedAgent("a1", { status });
+      const tabId = open({ kind: "agent", agentId: "a1" });
+      disconnect();
+      await expect(closeTab(WORKSPACE_KEY, tabId)).resolves.toBe(true);
+      expect(openTabIds()).not.toContain(tabId);
+      expect(
+        useWorkspaceLayoutStore.getState().hiddenAgentIdsByWorkspace[WORKSPACE_KEY]?.has("a1"),
+      ).toBe(true);
+      expect(dialog.prompts).toEqual([]);
+      expect(daemon.requests).toEqual([]);
+    },
+  );
 
   it("only releases a subagent's open-tab label, leaving it running", async () => {
     const { closeTab, dialog, daemon } = setup();
@@ -470,9 +450,26 @@ describe("closing a pane", () => {
     await expect(closePane(WORKSPACE_KEY, paneId)).resolves.toBe(true);
 
     expect(dialog.prompts).toHaveLength(1);
-    expect(daemon.requests).toEqual([["closeItems", { agentIds: ["a1"], terminalIds: ["t1"] }]]);
+    expect(daemon.requests).toEqual([["closeItems", { agentIds: [], terminalIds: ["t1"] }]]);
     expect(paneIds()).not.toContain(paneId);
     for (const tabId of tabIds) expect(openTabIds()).not.toContain(tabId);
+  });
+
+  it("keeps a pane when its child cannot release its open-tab marker", async () => {
+    const { closePane, dialog, disconnect, errors } = setup();
+    open({ kind: "file", path: "src/stays.ts" });
+    const paneId = useWorkspaceLayoutStore
+      .getState()
+      .splitPaneEmpty(WORKSPACE_KEY, { targetPaneId: "main", position: "right" });
+    if (!paneId) throw new Error("Pane did not split");
+    seedAgent("child", { parentAgentId: "parent" });
+    const tabId = open({ kind: "agent", agentId: "child" });
+    disconnect();
+    dialog.answer(true);
+    await expect(closePane(WORKSPACE_KEY, paneId)).resolves.toBe(false);
+    expect(paneIds()).toContain(paneId);
+    expect(openTabIds()).toContain(tabId);
+    expect(errors).toHaveLength(1);
   });
 
   it("keeps the pane and its tabs when cancelled", async () => {

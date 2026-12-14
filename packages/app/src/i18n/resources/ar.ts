@@ -16,6 +16,8 @@ export const ar: TranslationResources = {
     upgrade: "حدّث المضيف لحذف السجلات.",
   },
   workbenchIcons: {
+    reselect: "شجرة العمل غير متاحة. حدد الوجهة من جديد.",
+    allChats: "كل المحادثات",
     change: "تغيير الأيقونة",
     theme: "سمة الأيقونات",
     shuffle: "عشوائي",

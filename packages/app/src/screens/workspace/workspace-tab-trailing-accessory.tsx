@@ -1,3 +1,7 @@
+import Archive from "lucide-react-native/icons/archive";
+import Palette from "lucide-react-native/icons/palette";
+import Trash from "lucide-react-native/icons/trash";
+import { DensityIcon } from "@/components/ui/density-icon";
 import { Fragment, useMemo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "react-native";
@@ -46,6 +50,12 @@ function MobileTabDropdownMenuItem({
 }) {
   const leading = useMemo(() => {
     switch (entry.icon) {
+      case "palette":
+        return <DensityIcon icon={Palette} size="sm" color="foregroundMuted" />;
+      case "trash":
+        return <DensityIcon icon={Trash} size="sm" color="foregroundMuted" />;
+      case "archive":
+        return <DensityIcon icon={Archive} size="sm" color="foregroundMuted" />;
       case "copy":
         return <ThemedCopy size={16} uniProps={mutedColorMapping} />;
       case "rotate-cw":

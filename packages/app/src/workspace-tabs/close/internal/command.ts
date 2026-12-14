@@ -5,7 +5,6 @@ import { createStore } from "zustand/vanilla";
 import { getDesktopHost } from "@/desktop/host";
 import { removeResidentBrowserWebview } from "@/desktop/browser/resident-webviews";
 import { useBrowserStore } from "@/desktop/browser/store";
-import { archiveAgent } from "@/hooks/use-archive-agent";
 import { i18n } from "@/i18n/i18next";
 import { getWorkspacePanelAttributes } from "@/panels/panel-instance-attributes";
 import {
@@ -15,7 +14,7 @@ import {
 } from "@/screens/workspace/terminals/state";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
 import { buildDraftStoreKey } from "@/stores/draft-keys";
-import { hasUnsavedDraft, useDraftStore } from "@/stores/draft-store";
+import { hasUnsavedDraft, useDraftStore, flushDraftPersistStorage } from "@/stores/draft-store";
 import { useSessionStore } from "@/stores/session-store";
 import {
   canDismissPaneInLayout,
@@ -70,15 +69,10 @@ const BULK_CLOSE_PROMPTS = {
 } as const;
 
 const BULK_CLOSE_LABELS: BulkCloseConfirmationLabels = {
-  all: (counts) => i18n.t("workspace.tabs.confirmations.bulk.all", counts),
-  agentsAndTerminals: (counts) =>
-    i18n.t("workspace.tabs.confirmations.bulk.agentsAndTerminals", counts),
   terminalsAndTabs: (counts) =>
     i18n.t("workspace.tabs.confirmations.bulk.terminalsAndTabs", counts),
-  agentsAndTabs: (counts) => i18n.t("workspace.tabs.confirmations.bulk.agentsAndTabs", counts),
   terminals: (counts) => i18n.t("workspace.tabs.confirmations.bulk.terminals", counts),
   tabs: (counts) => i18n.t("workspace.tabs.confirmations.bulk.tabs", counts),
-  agents: (counts) => i18n.t("workspace.tabs.confirmations.bulk.agents", counts),
 };
 
 function getAgent(serverId: string, agentId: string) {
@@ -243,59 +237,18 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     return true;
   }
 
-  async function closeAgentTab(input: {
-    workspaceKey: string;
-    serverId: string;
-    tabId: string;
-    agentId: string;
-  }): Promise<boolean> {
-    const { workspaceKey, serverId, tabId, agentId } = input;
-    const agent = getAgent(serverId, agentId);
-    let closePolicy = resolveCloseAgentTabPolicy(agent);
-
-    if (agent?.status === "running" && closePolicy.kind === "archive-on-close") {
-      const confirmed = await ports.confirm({
-        title: i18n.t("workspace.tabs.confirmations.archiveRunningAgentTitle"),
-        message: i18n.t("workspace.tabs.confirmations.archiveRunningAgentMessage"),
-        confirmLabel: i18n.t("workspace.tabs.confirmations.archive"),
-        cancelLabel: i18n.t("workspace.tabs.confirmations.cancel"),
-        destructive: true,
-      });
-      if (!confirmed) {
-        return false;
-      }
-    }
-
-    if (closePolicy.kind === "layout-only") {
+  async function prepareAgentClose(serverId: string, agentId: string): Promise<void> {
+    // Never send an archive when releasing a child label, even if it detaches meanwhile.
+    if (resolveCloseAgentTabPolicy(getAgent(serverId, agentId)).kind === "release-label") {
       const client = ports.getClient(serverId);
-      if (!client) {
-        ports.reportError(i18n.t("common.errors.daemonClientUnavailable"));
-        return false;
-      }
-      try {
-        const clientId = await getOrCreateClientId();
-        await client.updateAgent(agentId, {
-          labels: { [getOpenAgentTabLabel(clientId)]: "false" },
-        });
-        // The agent may have been detached while the label was being written.
-        closePolicy = resolveCloseAgentTabPolicy(getAgent(serverId, agentId));
-      } catch (error) {
-        console.error("[workspaceTabClose] Failed to close subagent tab", { error, agentId });
-        ports.reportError(i18n.t("workspace.tabs.toasts.failedToCloseAgent"));
-        return false;
-      }
+      if (!client) throw new Error(i18n.t("common.errors.daemonClientUnavailable"));
+      const clientId = await getOrCreateClientId();
+      await client.updateAgent(agentId, { labels: { [getOpenAgentTabLabel(clientId)]: "false" } });
     }
-
-    removeTab(workspaceKey, serverId, tabId, { kind: "agent", agentId });
-
-    if (closePolicy.kind === "archive-on-close") {
-      // A failed archive restores the agent inside archiveAgent.
-      void archiveAgent(ports.queryClient, { serverId, agentId }).catch(() => {});
-    }
-    return true;
+    useDraftStore.getState().flushDraftText(buildDraftStoreKey({ serverId, agentId }));
+    await flushDraftPersistStorage();
   }
 
-  /** Closes one tab after its guards, then releases what it owns. Resolves true once removed. */
   async function closeTab(workspaceKey: string, tabId: string): Promise<boolean> {
     const identity = parseWorkspaceTabPersistenceKey(workspaceKey);
     if (!identity) {
@@ -328,9 +281,15 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     }
     if (target.kind === "agent") {
       const { agentId } = target;
-      return whileClosing(workspaceKey, tabId, () =>
-        closeAgentTab({ workspaceKey, serverId, tabId, agentId }),
-      );
+      return whileClosing(workspaceKey, tabId, async () => {
+        try {
+          await prepareAgentClose(serverId, agentId);
+        } catch {
+          ports.reportError(i18n.t("workspace.tabs.toasts.failedToCloseAgent"));
+          return false;
+        }
+        return removeTab(workspaceKey, serverId, tabId, target);
+      });
     }
     return removeTab(workspaceKey, serverId, tabId, target);
   }
@@ -353,11 +312,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     const { titleKey, logLabel } = BULK_CLOSE_PROMPTS[prompt];
     const client = ports.getClient(serverId);
 
-    const groups = classifyBulkClosableTabs(tabsToClose, (agentId) =>
-      resolveCloseAgentTabPolicy(getAgent(serverId, agentId)).kind === "layout-only"
-        ? "layout-only"
-        : "archive",
-    );
+    const groups = classifyBulkClosableTabs(tabsToClose);
     const modifiedCount = tabsToClose.filter(
       (tab) =>
         isDraftModified(serverId, tab.target) ||
@@ -387,19 +342,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
           return true;
         });
       },
-      closeLayoutOnlyAgent: async (agentId) => {
-        if (!client) {
-          throw new Error(i18n.t("common.errors.daemonClientUnavailable"));
-        }
-        const clientId = await getOrCreateClientId();
-        await client.updateAgent(agentId, {
-          labels: { [getOpenAgentTabLabel(clientId)]: "false" },
-        });
-        const latestAgent = getAgent(serverId, agentId);
-        if (resolveCloseAgentTabPolicy(latestAgent).kind === "archive-on-close") {
-          await archiveAgent(ports.queryClient, { serverId, agentId });
-        }
-      },
+      closeLayoutOnlyAgent: (agentId) => prepareAgentClose(serverId, agentId),
       closeWorkspaceTabWithCleanup: ({ tabId, target }) => {
         if (target) removeTab(workspaceKey, serverId, tabId, target);
       },
@@ -408,7 +351,12 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
         console.warn(warning, payload);
       },
     });
-    return true;
+    // A disconnected child may still own its tab. Never tear down that pane on failure.
+    const remaining = pickTabs(workspaceKey, tabIds);
+    if (remaining.some(({ target }) => target.kind === "agent")) {
+      ports.reportError(i18n.t("workspace.tabs.toasts.failedToCloseAgent"));
+    }
+    return remaining.length === 0;
   }
 
   function closeTabs(
@@ -437,7 +385,15 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     if (!(await closeTogether(workspaceKey, pane.tabIds, "pane"))) {
       return false;
     }
-    useWorkspaceLayoutStore.getState().closePane(workspaceKey, paneId);
+    const current = useWorkspaceLayoutStore.getState();
+    const updated = current.layoutByWorkspace[workspaceKey];
+    if (!updated) return false;
+    // A draft can become a conversation, or the user can open a tab during confirmation.
+    const pending = findPaneById(updated.root, paneId);
+    if (!pending) return true;
+    if (pickTabs(workspaceKey, pending.tabIds).some(({ target }) => target.kind !== "new_tab"))
+      return false;
+    current.closePane(workspaceKey, paneId);
     return true;
   }
 

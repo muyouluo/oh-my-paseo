@@ -1026,15 +1026,13 @@ function WorkspaceRowInner({
         contextMenuOpen,
         onContextMenuOpenChange,
         chatControls,
-        expanded,
         press,
         delayPressIn,
         feedback,
-        chatSelected,
         rowBucket,
       }) => {
-        const rowSelected = isSelectionMode ? isBulkSelected : selected && !chatSelected;
-        const accessibilityState = rowAccessibility(isSelectionMode, rowSelected, expanded);
+        const rowSelected = isSelectionMode ? isBulkSelected : selected;
+        const accessibilityState = rowAccessibility(isSelectionMode, rowSelected);
         const serviceSummary = showsServiceStatus
           ? selectWorkspaceServiceSummary(workspace.scripts)
           : null;
@@ -1083,7 +1081,6 @@ function WorkspaceRowInner({
               aria-checked={isSelectionMode ? isBulkSelected : undefined}
               accessibilityRole={isSelectionMode ? "checkbox" : "button"}
               accessibilityState={accessibilityState}
-              aria-expanded={expanded}
               style={[workspaceRowStyle, chatControls && chatRowStyles.inset]}
               highlightStyle={isEditingTitle ? undefined : styles.workspaceRowPressed}
               onHighlightChange={setIsHighlighted}

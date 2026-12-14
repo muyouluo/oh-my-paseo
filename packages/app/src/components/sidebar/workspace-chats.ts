@@ -2,25 +2,6 @@ import type { PendingCreateAttempt } from "@/stores/create-flow-store";
 import type { WorkspaceTab, WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { buildDeterministicWorkspaceTabId } from "@/workspace-tabs/identity";
 
-import { aggregateSidebarStateBuckets, type SidebarStateBucket } from "@/utils/sidebar-agent-state";
-
-export function workspaceRowStatus(
-  summary: SidebarStateBucket,
-  visible: ReadonlySet<SidebarStateBucket>,
-  expanded: boolean,
-  terminal: SidebarStateBucket,
-  scripts: boolean,
-): SidebarStateBucket {
-  // Keep independent work visible when a conversation owns the same badge.
-  const own = expanded && visible.has(summary) ? "done" : summary;
-  return aggregateSidebarStateBuckets([
-    own,
-    terminal,
-    scripts ? "running" : "done",
-    ...(expanded ? [] : visible),
-  ]);
-}
-
 export interface WorkspaceChatLink {
   tabId: string;
   target: Extract<WorkspaceTabTarget, { kind: "agent" | "draft" }>;
@@ -54,19 +35,19 @@ export function sidebarAutoOpenIds(
 export function workspaceChats(
   tabs: readonly WorkspaceTab[],
   autoOpen: readonly string[] = [],
-  hidden?: ReadonlySet<string>,
 ): WorkspaceChatLink[] {
   const chats: WorkspaceChatLink[] = [];
   const represented = new Set<string>();
   for (const { target, tabId } of tabs) {
     if (target.kind === "agent") {
-      if (hidden?.has(target.agentId) || represented.has(target.agentId)) continue;
+      if (represented.has(target.agentId)) continue;
       represented.add(target.agentId);
     } else if (target.kind !== "draft") continue;
     chats.push({ tabId, target });
   }
   for (const agentId of autoOpen) {
-    if (hidden?.has(agentId) || represented.has(agentId)) continue;
+    if (represented.has(agentId)) continue;
+    represented.add(agentId);
     const target = { kind: "agent", agentId } as const;
     chats.push({ tabId: buildDeterministicWorkspaceTabId(target), target });
   }

@@ -226,6 +226,7 @@ interface WorkspaceIsolationState {
   choice: IsolationChoice;
   /** The worktree an Existing worktree workspace is created in. */
   existingWorktreePath: string | null;
+  missingWorktree: boolean;
   /** Where the workspace works: the existing worktree, else the project directory. */
   workingDirectory: string | null;
   canCreateWorktree: boolean;
@@ -248,7 +249,7 @@ function useWorkspaceIsolation(input: {
   const { preferences } = useFormPreferences();
   const { manualIsolation, existingWorktreePath: chosenPath } = useNewWorkspaceSetupState(setup);
   const isolation = manualIsolation ?? preferences.isolation ?? "local";
-  // A worktree that left the list (removed since it was chosen) is no choice.
+  // Keep a lost explicit destination invalid until the user makes another selection.
   const existingWorktreePath =
     canCreateWorktree && existingWorktrees.some((worktree) => worktree.path === chosenPath)
       ? chosenPath
@@ -262,6 +263,7 @@ function useWorkspaceIsolation(input: {
     effectiveIsolation: isWorktree ? "worktree" : "local",
     choice: existingWorktreePath ? "existing" : worktreeChoice,
     existingWorktreePath,
+    missingWorktree: Boolean(chosenPath && !existingWorktreePath),
     workingDirectory: existingWorktreePath ?? input.projectDirectory,
     canCreateWorktree,
     showRefPicker: !supportsMultiplicity || isWorktree,
@@ -1227,6 +1229,7 @@ export function NewWorkspaceScreen({
     showRefPicker,
     choice,
     existingWorktreePath,
+    missingWorktree,
     workingDirectory,
   } = useWorkspaceIsolation({
     setup,
@@ -1395,6 +1398,7 @@ export function NewWorkspaceScreen({
       if (!selectedProject) {
         throw new Error("Choose a project");
       }
+      if (missingWorktree) throw new Error(t("workbenchIcons.reselect"));
       if (!selectedSourceDirectory || !workingDirectory) {
         throw new Error("Choose a host for this project");
       }
@@ -1445,6 +1449,7 @@ export function NewWorkspaceScreen({
       creationIdentity,
       creationResult,
       effectiveIsolation,
+      missingWorktree,
       launchTarget,
       mergeWorkspaces,
       queryClient,
@@ -1689,6 +1694,7 @@ export function NewWorkspaceScreen({
       openState: isolationPickerOpen,
       onOpenChange: handleIsolationPickerOpenChange,
       choice,
+      missingWorktree,
       canCreateWorktree,
       onSelect: setIsolation,
       existingWorktrees,

@@ -35,7 +35,7 @@ import {
 } from "@/stores/workspace-layout-store";
 import type { WorkspaceTab } from "@/workspace-tabs/model";
 import { panelTargetSupportsHost } from "@/plugins/workspace-panels/locations";
-import { acceptsWorkspaceTabDrop } from "./workspace-tab-drag-policy";
+import { acceptsWorkspaceTabDrop, tabDragKeys } from "./workspace-tab-drag-policy";
 import { WorkspaceTabDragContext } from "./workspace-tab-drag-context";
 import { suspendBrowserSurfacePointerEvents } from "@/desktop/browser/resident-webviews";
 import { getOverlayRoot } from "@/lib/overlay-root";
@@ -207,6 +207,7 @@ export function WorkspaceTabDragScope({
       },
     }),
     useSensor(KeyboardSensor, {
+      keyboardCodes: tabDragKeys,
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );

@@ -46,6 +46,9 @@ export type WorkspaceTabMenuEntry =
         | "arrow-left-to-line"
         | "arrow-right-to-line"
         | "copy-x"
+        | "archive"
+        | "palette"
+        | "trash"
         | "pencil"
         | "x";
       hint?: string;
@@ -315,9 +318,7 @@ export function buildWorkspaceTabMenuEntries(
     },
   });
 
-  return tab.target.kind === "agent" && surface === "mobile"
-    ? entries.filter((entry) => !entry.key.startsWith("close"))
-    : entries;
+  return entries;
 }
 
 export function buildWorkspaceDesktopTabActions(
