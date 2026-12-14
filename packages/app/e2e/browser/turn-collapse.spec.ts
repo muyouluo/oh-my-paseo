@@ -197,6 +197,8 @@ test.describe("Turn collapse", () => {
         await expect(summary).toHaveCount(0);
         await expectComposerDraft(page, draft);
         if (width > 1000) {
+          const tools = page.getByTestId("workspace-tools-button");
+          if (await tools.isVisible()) await tools.click();
           await page.getByTestId("workspace-enter-focus-mode").click();
           await expect(page.getByTestId("workspace-exit-focus-mode")).toBeVisible();
           await expectComposerDraft(page, draft);

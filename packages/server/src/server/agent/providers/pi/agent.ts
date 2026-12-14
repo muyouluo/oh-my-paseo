@@ -62,7 +62,7 @@ import { runProviderRefreshActivity } from "../../provider-refresh-deadline.js";
 import { runProviderTurn } from "../provider-runner.js";
 import {
   checkProviderLaunchAvailable,
-  resolveProviderLaunch,
+  resolveProviderRuntimeLaunch,
   type ProviderRuntimeSettings,
   type ResolvedProviderLaunch,
 } from "../../provider-launch-config.js";
@@ -3137,9 +3137,6 @@ export class PiRpcAgentClient implements AgentClient {
   }
 
   private async resolvePiLaunch(): Promise<ResolvedProviderLaunch> {
-    return resolveProviderLaunch({
-      commandConfig: this.runtimeSettings?.command,
-      defaultBinary: PI_BINARY_COMMAND,
-    });
+    return resolveProviderRuntimeLaunch(PI_BINARY_COMMAND, this.runtimeSettings);
   }
 }

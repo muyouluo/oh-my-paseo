@@ -1,6 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -139,6 +139,37 @@ function withoutRequestId(command: Record<string, unknown>): Record<string, unkn
 }
 
 describe("OMP CLI runtime", () => {
+  test.runIf(process.platform === "win32")(
+    "starts the detected npm launcher outside PATH",
+    async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), "omp user "));
+      try {
+        const bin = path.join(root, "npm");
+        await mkdir(bin);
+        await writeFile(
+          path.join(bin, "omp.cmd"),
+          [
+            "@echo off",
+            'if "%1"=="--version" (echo omp/18.8.8 & exit /b 0)',
+            'if not "%1"=="--mode" exit /b 1',
+            'echo {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864}',
+            "set /p input=",
+          ].join("\r\n"),
+        );
+        const runtime = new OmpCliRuntime({
+          logger: pino({ level: "silent" }),
+          runtimeSettings: {
+            env: { PATH: root, LOCALAPPDATA: root, APPDATA: root, USERPROFILE: root },
+          },
+        });
+        const session = await runtime.startSession({ cwd: root });
+        await session.close();
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 6 });
+      }
+    },
+  );
+
   test("starts OMP behind the session's launch wrap and negotiates through the wrap", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "omp-launch-wrap-"));
     try {

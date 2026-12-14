@@ -1,3 +1,4 @@
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useCallback, useMemo } from "react";
 import { View, Text, Pressable, type PressableStateCallbackType } from "react-native";
@@ -25,7 +26,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 interface GitActionsSplitButtonProps {
   gitActions: GitActions;
   hideLabels?: boolean;
-  menuOnly?: boolean;
+  variant?: "split" | "menu" | "toolbar";
 }
 
 interface GitActionMenuItemProps {
@@ -81,7 +82,7 @@ function GitActionMenuItem({
 export function GitActionsSplitButton({
   gitActions,
   hideLabels,
-  menuOnly = false,
+  variant = "split",
 }: GitActionsSplitButtonProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -135,28 +136,36 @@ export function GitActionsSplitButton({
     [isCompact, theme.colors.surface2],
   );
 
-  const menuOnlyActions = [
-    ...(gitActions.primary ? [gitActions.primary] : []),
-    ...actionsWithoutPrimary(gitActions),
-  ];
-
-  if (menuOnly) {
+  if (variant !== "split") {
+    const menuOnlyActions = [
+      ...(gitActions.primary ? [gitActions.primary] : []),
+      ...actionsWithoutPrimary(gitActions),
+    ].filter((action) => variant !== "toolbar" || action.id !== "archive-workspace");
     if (menuOnlyActions.length === 0) {
       return null;
     }
 
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger
-          testID="changes-actions-menu-trigger"
-          style={menuOnlyTriggerStyle}
-          accessibilityRole="button"
-          accessibilityLabel={t("workspace.header.actions.workspaceActions")}
+        {variant === "toolbar" ? (
+          <ToolbarButton kind="menu" size="large" testID="workspace-git-actions" label="Git">
+            <GitBranch size={16} color={theme.colors.foregroundMuted} />
+          </ToolbarButton>
+        ) : (
+          <DropdownMenuTrigger
+            testID="changes-actions-menu-trigger"
+            style={menuOnlyTriggerStyle}
+            accessibilityRole="button"
+            accessibilityLabel={t("workspace.header.actions.workspaceActions")}
+          >
+            <GitBranch size={16} color={theme.colors.foregroundMuted} />
+            <ChevronDown size={12} color={theme.colors.foregroundExtraMuted} />
+          </DropdownMenuTrigger>
+        )}
+        <DropdownMenuContent
+          align="end"
+          testID={variant === "toolbar" ? "workspace-git-actions-menu" : "changes-primary-cta-menu"}
         >
-          <GitBranch size={16} color={theme.colors.foregroundMuted} />
-          <ChevronDown size={12} color={theme.colors.foregroundExtraMuted} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" testID="changes-primary-cta-menu">
           {menuOnlyActions.map((action, index) => (
             <GitActionMenuItem
               key={action.id}

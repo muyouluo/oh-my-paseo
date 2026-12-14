@@ -10,7 +10,6 @@ import {
   View,
   Text,
   type GestureResponderEvent,
-  type LayoutChangeEvent,
   type PointerEvent,
   type PressableStateCallbackType,
   type StyleProp,
@@ -91,7 +90,6 @@ import {
   useSidebarListBottomInsets,
   useSidebarGroupReveal,
 } from "@/components/sidebar/sidebar-list-scroll";
-import { SidebarArchivedGroup } from "@/sidebar-archived-group";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
 import { hasVisibleOrderChanged, mergeWithRemainder } from "@/utils/sidebar-reorder";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
@@ -99,6 +97,7 @@ import type { SidebarEntriesStore } from "@/components/sidebar/sidebar-model";
 import { SidebarStatusWorkspaceList } from "@/components/sidebar/sidebar-status-list";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
 import {
+  changeIconLeading,
   SidebarWorkspaceContextMenu,
   SidebarWorkspaceMenu,
 } from "@/components/sidebar/sidebar-workspace-menu";
@@ -412,23 +411,18 @@ const prBadgeStyles = StyleSheet.create((theme) => ({
 
 function ProjectRowTrailingActions({
   projectViewKey,
-  isHovered,
   chevron,
   hasMenu,
 }: {
   projectViewKey: string;
-  isHovered: boolean;
   chevron: "expand" | "collapse" | null;
   hasMenu: boolean;
 }) {
   const revealsWithoutHover = useRevealsWithoutHover();
   return (
     <View style={styles.projectTrailingActions}>
-      {hasMenu ? (
-        <ProjectMoreButton
-          visible={isHovered || revealsWithoutHover}
-          projectViewKey={projectViewKey}
-        />
+      {hasMenu && revealsWithoutHover ? (
+        <ProjectMoreButton projectViewKey={projectViewKey} />
       ) : null}
       <SidebarGroupChevron
         collapsed={chevron === "expand"}
@@ -445,13 +439,7 @@ const openInNewWindowLeadingIcon = (
   <ThemedExternalLink size={14} uniProps={foregroundMutedColorMapping} />
 );
 
-function ProjectMoreButton({
-  visible,
-  projectViewKey,
-}: {
-  visible: boolean;
-  projectViewKey: string;
-}) {
+function ProjectMoreButton({ projectViewKey }: { projectViewKey: string }) {
   const { t } = useTranslation();
   const menu = useContextMenu();
   const open = useCallback(
@@ -463,17 +451,13 @@ function ProjectMoreButton({
     },
     [menu],
   );
-  const style = useMemo(
-    () => [styles.projectIconActionButton, !visible && styles.projectIconActionButtonHidden],
-    [visible],
-  );
   return (
-    <View style={styles.projectTrailingControlSlot} pointerEvents={visible ? "auto" : "none"}>
+    <View style={styles.projectTrailingControlSlot}>
       <Pressable
         accessibilityRole={platformIsWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.actions.moreActions")}
         onPress={open}
-        style={style}
+        style={styles.projectIconActionButton}
         testID={`sidebar-project-more-${projectViewKey}`}
       >
         <ThemedEllipsis size={16} uniProps={foregroundMutedColorMapping} />
@@ -536,7 +520,11 @@ function ProjectMenuItems({
         </ContextMenuItem>
       ) : null}
       {settingsTarget ? (
-        <ContextMenuItem testID="sidebar-project-icon" onSelect={changeAppearance}>
+        <ContextMenuItem
+          testID="sidebar-project-icon"
+          leading={changeIconLeading}
+          onSelect={changeAppearance}
+        >
           {t("workbenchIcons.logo")}
         </ContextMenuItem>
       ) : null}
@@ -663,13 +651,13 @@ function WorkspaceRowRightGroup({
             />
           </SidebarWorkspaceTrailingActionBase>
           <SidebarWorkspaceTrailingActionOverlay
-            visible={kebab.showKebab}
+            visible={kebab.showKebab || showArchiveButton}
             scrimBackdrop={showScrim ? backdrop : undefined}
             workspaceKey={workspace.workspaceKey}
             onArchiveButtonPress={showArchiveButton ? onArchive : undefined}
             showArchiveIndicator={showArchivingSpinner}
           >
-            {onArchive ? (
+            {kebab.showKebab && onArchive ? (
               <SidebarWorkspaceMenu
                 {...kebab.menuProps}
                 workspaceKey={workspace.workspaceKey}
@@ -854,7 +842,6 @@ function ProjectHeaderRow({
       <ProjectRowTrailingActions
         projectViewKey={project.viewKey}
         hasMenu={Boolean(onRemoveProject)}
-        isHovered={isHovered}
         chevron={chevron}
       />
       {showShortcutBadge && shortcutNumber !== null ? (
@@ -1922,13 +1909,7 @@ export function SidebarWorkspaceList({
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
   const hosts = useHosts();
-  // The height the list and Archived share: Archived may take half of it.
-  const [space, setSpace] = useState<number | null>(null);
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    setSpace(event.nativeEvent.layout.height);
-  }, []);
   const rowItems = useSidebarRowItems();
-  const isCompact = useIsCompactFormFactor();
   const { toasts: toastsEnd } = useSidebarListBottomInsets();
   const toastAreaStyle = useMemo(() => [styles.toastArea, { bottom: toastsEnd }], [toastsEnd]);
   // Host badge visibility is a lattice, not three competing switches: this gate is the global
@@ -2027,25 +2008,12 @@ export function SidebarWorkspaceList({
       />
     );
 
-  // Archived sits outside the scroll, so it stays above the footer at every scroll position. The
-  // toast stage ends on Archived's top edge, so a toast never covers it. A phone reaches Archived
-  // from its More sheet instead, and its toasts end above the controls floating over the list.
   return (
-    <View style={styles.container} onLayout={handleLayout}>
+    <View style={styles.container}>
       <View style={styles.listArea}>{content}</View>
-      {isCompact ? (
-        <View style={toastAreaStyle} pointerEvents="box-none">
-          <SidebarToastStage />
-        </View>
-      ) : (
-        <SidebarArchivedGroup
-          space={space}
-          hostBadgeByServerId={hostBadgeByServerId}
-          onNavigate={onWorkspacePress}
-        >
-          <SidebarToastStage />
-        </SidebarArchivedGroup>
-      )}
+      <View style={toastAreaStyle} pointerEvents="box-none">
+        <SidebarToastStage />
+      </View>
     </View>
   );
 }
@@ -2694,9 +2662,6 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     flexShrink: 0,
   },
-  projectIconActionButtonHidden: {
-    opacity: 0,
-  },
   projectTrailingActions: {
     flexDirection: "row",
     alignItems: "center",
@@ -2822,13 +2787,5 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
     flexShrink: 0,
-  },
-  kebabButton: {
-    padding: 2,
-    borderRadius: 4,
-    marginLeft: 2,
-  },
-  kebabButtonHovered: {
-    backgroundColor: theme.colors.interactionHighlight,
   },
 }));

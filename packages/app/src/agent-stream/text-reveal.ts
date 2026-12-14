@@ -213,6 +213,27 @@ function trimIncompleteTrailingCluster(text: string): string {
 const UNFINISHED_FENCE_RUN = /^ {0,3}(`+|~+)$/;
 const fenceParser = createMarkdownParser({ linkify: false }).disable("inline");
 
+// A single marker can never close a fence. Parsing that prefix once gives the
+// block context for every subsequent marker on this line, including nested lists.
+function openingFenceWidth(candidate: string): number {
+  const marker = candidate.at(-1)!;
+  if (candidate.lastIndexOf(marker.repeat(3), candidate.length - 4) < 0) return 0;
+  let lastLine = 0;
+  for (let at = candidate.indexOf("\n"); at !== -1; at = candidate.indexOf("\n", at + 1)) {
+    lastLine++;
+  }
+  const open = fenceParser
+    .parse(candidate, {})
+    .findLast(
+      (token) =>
+        token.type === "fence" &&
+        token.map !== null &&
+        token.map[0] < lastLine &&
+        token.map[1] === lastLine + 1,
+    );
+  return open?.markup[0] === marker ? open.markup.length : 0;
+}
+
 /**
  * Hold back the closing fence of a code block while it is still being typed.
  *
@@ -223,25 +244,29 @@ const fenceParser = createMarkdownParser({ linkify: false }).disable("inline");
  * at a time, and an arrival boundary can end on one too. The line waits until it
  * either closes the block or turns out to be code.
  */
+export function createClosingFenceFilter() {
+  // Only the current line of this stream can reuse a parse. Never retain chat
+  // text in a module-wide cache or key a result by the string length alone.
+  let previous: string | undefined;
+  let width = 0;
+  return (text: string): string => {
+    const lineStart = text.lastIndexOf("\n") + 1;
+    const run = lineStart ? UNFINISHED_FENCE_RUN.exec(text.slice(lineStart))?.[1] : undefined;
+    if (!run) {
+      previous = undefined;
+      return text;
+    }
+    const candidate = text.slice(0, text.length - run.length + 1);
+    if (candidate !== previous) {
+      width = openingFenceWidth(candidate);
+      previous = candidate;
+    }
+    return run.length < width ? text.slice(0, lineStart) : text;
+  };
+}
+
 export function withholdPartialClosingFence(text: string): string {
-  const lineStart = text.lastIndexOf("\n") + 1;
-  if (lineStart === 0) return text;
-  const run = UNFINISHED_FENCE_RUN.exec(text.slice(lineStart))?.[1];
-  if (!run) return text;
-  // Source maps include container boundaries: a list closer must not become a
-  // new top-level opener, and a fence-looking line in indented code is not one.
-  const lastLine = text.split("\n").length - 1;
-  const open = fenceParser
-    .parse(text, {})
-    .findLast(
-      (token) =>
-        token.type === "fence" &&
-        token.map !== null &&
-        token.map[0] < lastLine &&
-        token.map[1] === lastLine + 1,
-    );
-  if (!open || open.markup[0] !== run[0] || run.length >= open.markup.length) return text;
-  return text.slice(0, lineStart);
+  return createClosingFenceFilter()(text);
 }
 
 /** Number of regional indicators at the end of `text`. A flag is a pair. */
@@ -268,15 +293,16 @@ function countTrailingRegionalIndicators(text: string): number {
  */
 export function visibleRevealedText(
   state: TextRevealState,
-  options?: { streaming?: boolean },
+  options?: { streaming?: boolean; filterFence?: (text: string) => string },
 ): string {
+  const filterFence = options?.filterFence ?? withholdPartialClosingFence;
   if (state.revealed >= state.target.length) {
     return options?.streaming
-      ? withholdPartialClosingFence(trimIncompleteTrailingCluster(state.target))
+      ? filterFence(trimIncompleteTrailingCluster(state.target))
       : state.target;
   }
   // More text is already here, so a partial fence at the cut is certainly unfinished.
-  return withholdPartialClosingFence(
+  return filterFence(
     state.target.slice(0, clampToSafeRevealBoundary(state.target, state.revealed)),
   );
 }

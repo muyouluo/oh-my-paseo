@@ -1554,6 +1554,7 @@ export const zhCN: TranslationResources = {
     showSteps: "显示完整过程",
     restoreGrouped: "恢复分组显示",
     connectHost: "连接运行 Oh My Paseo 的电脑，即可继续已有对话。",
+    workspaceTools: "工作区工具",
     focusMode: "专注模式",
     splitPane: "拆分窗格",
     launchOptions: "启动选项",

@@ -42,11 +42,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import Scan from "lucide-react-native/icons/scan";
-import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { extraMutedIconColorMapping } from "@/components/ui/icon-button-chrome";
-import { useShortcutKeys } from "@/keyboard";
+import { StyleSheet } from "react-native-unistyles";
+import { WorkspaceToolsMenu } from "./workspace-tools-menu";
 import invariant from "tiny-invariant";
 import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { ScreenHeader } from "@/components/headers/screen-header";
@@ -451,24 +448,6 @@ export const WorkspaceScreen = memo(function WorkspaceScreen({
     />
   );
 });
-
-const FocusGlyph = withUnistyles(Scan);
-
-function EnterFocusModeButton({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  const keys = useShortcutKeys("paseo/workspace.focus.toggle");
-  return (
-    <ToolbarButton
-      label={t("workbench.focusMode")}
-      size="large"
-      shortcut={keys}
-      testID="workspace-enter-focus-mode"
-      onPress={onPress}
-    >
-      <FocusGlyph size={15} uniProps={extraMutedIconColorMapping} />
-    </ToolbarButton>
-  );
-}
 
 interface WorkspaceHeaderTitleBarProps {
   inlineTab?: TabHeaderSlot;
@@ -2988,6 +2967,23 @@ function WorkspaceScreenContent({
     expanded: isExplorerSidebarShowing,
     onToggle: handleToggleExplorerSidebar,
   });
+  const headerScripts = useMemo(
+    () => ({
+      actions: scriptActions,
+      scripts: workspaceScripts,
+      liveTerminalIds,
+      onViewTerminal: handleViewScriptTerminal,
+      onOpenUrlInBrowserTab: handleOpenUrlInBrowserTab,
+    }),
+    [
+      workspaceScripts,
+      liveTerminalIds,
+      scriptActions,
+      handleViewScriptTerminal,
+      handleOpenUrlInBrowserTab,
+    ],
+  );
+  const showToolsMenu = !workspaceActionsInBar && !isMobile;
   const headerRight = useMemo(
     () => (
       <View
@@ -2995,17 +2991,20 @@ function WorkspaceScreenContent({
       >
         {workspaceActionsInBar ? null : <HostRefusalHeaderButton serverId={normalizedServerId} />}
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
-        {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
-          <WorkspaceScriptsButton
-            actions={scriptActions}
-            scripts={workspaceDescriptor.scripts}
-            liveTerminalIds={liveTerminalIds}
-            onViewTerminal={handleViewScriptTerminal}
-            onOpenUrlInBrowserTab={handleOpenUrlInBrowserTab}
-            hideLabels
+        {!showToolsMenu && headerScripts.scripts.length > 0 ? (
+          <WorkspaceScriptsButton {...headerScripts} hideLabels />
+        ) : null}
+        {workspaceDirectory && showToolsMenu ? (
+          <WorkspaceToolsMenu
+            serverId={normalizedServerId}
+            cwd={workspaceDirectory}
+            projectId={workspaceDescriptor?.projectId ?? null}
+            activeFile={activeFileLocation}
+            scripts={headerScripts}
+            onFocus={toggleFocusMode}
           />
         ) : null}
-        {workspaceDirectory ? (
+        {workspaceDirectory && !showToolsMenu ? (
           <WorkspaceOpenInEditorButton
             serverId={normalizedServerId}
             cwd={workspaceDirectory}
@@ -3016,14 +3015,14 @@ function WorkspaceScreenContent({
         ) : null}
         {workspaceDirectory ? (
           <>
-            <WorkspaceActions
-              serverId={normalizedServerId}
-              workspaceId={normalizedWorkspaceId}
-              cwd={workspaceDirectory}
-            />
-            {workspaceActionsInBar || isMobile ? null : (
-              <EnterFocusModeButton onPress={toggleFocusMode} />
-            )}
+            {!showToolsMenu || isGitCheckout ? (
+              <WorkspaceActions
+                toolbar={showToolsMenu}
+                serverId={normalizedServerId}
+                workspaceId={normalizedWorkspaceId}
+                cwd={workspaceDirectory}
+              />
+            ) : null}
             {workspaceActionsInBar ? null : explorerControls.headerAction}
           </>
         ) : null}
@@ -3035,11 +3034,10 @@ function WorkspaceScreenContent({
       normalizedWorkspaceId,
       workspaceDirectory,
       activeFileLocation,
-      liveTerminalIds,
-      scriptActions,
-      handleViewScriptTerminal,
-      handleOpenUrlInBrowserTab,
       explorerControls.headerAction,
+      headerScripts,
+      isGitCheckout,
+      showToolsMenu,
       toggleFocusMode,
       workspaceActionsInBar,
       isMobile,
@@ -3125,22 +3123,6 @@ function WorkspaceScreenContent({
       isWorkspaceHeaderSubtitleDistinct,
     ],
   );
-  const compactHeaderScripts = useMemo(
-    () => ({
-      actions: scriptActions,
-      scripts: workspaceScripts,
-      liveTerminalIds,
-      onViewTerminal: handleViewScriptTerminal,
-      onOpenUrlInBrowserTab: handleOpenUrlInBrowserTab,
-    }),
-    [
-      workspaceScripts,
-      liveTerminalIds,
-      scriptActions,
-      handleViewScriptTerminal,
-      handleOpenUrlInBrowserTab,
-    ],
-  );
   const renderWorkspaceTabSwitcher = useCallback(
     ({
       tabs: headerTabs,
@@ -3209,7 +3191,7 @@ function WorkspaceScreenContent({
             onExitFocusMode={isFocusModeEnabled ? toggleFocusMode : undefined}
             normalizedServerId={normalizedServerId}
             normalizedWorkspaceId={normalizedWorkspaceId}
-            scripts={compactHeaderScripts}
+            scripts={headerScripts}
             currentBranchName={currentBranchName}
             showWorkspaceSetup={showWorkspaceSetup}
             showCreateBrowserTab={showCreateBrowserTab}
@@ -3233,7 +3215,7 @@ function WorkspaceScreenContent({
       isFocusModeEnabled,
       toggleFocusMode,
       canOpenImportSheet,
-      compactHeaderScripts,
+      headerScripts,
       createTerminalDisabled,
       currentBranchName,
       handleCopyBranchName,

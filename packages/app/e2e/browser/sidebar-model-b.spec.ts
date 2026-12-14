@@ -65,9 +65,7 @@ test.describe("Model B sidebar shape", () => {
 
       await projectRow(page, gitProject.projectKey).hover();
       await expect(projectNewWorktreeIcon(page, gitProject.projectKey)).toHaveCount(0);
-      await page
-        .getByTestId(`sidebar-project-more-${projectEquivalenceViewKey(gitProject.projectKey)}`)
-        .click();
+      await projectRow(page, gitProject.projectKey).click({ button: "right" });
       await expect(projectNewWorktreeIcon(page, gitProject.projectKey)).toBeVisible({
         timeout: 30_000,
       });
@@ -83,9 +81,7 @@ test.describe("Model B sidebar shape", () => {
         page.getByTestId(`sidebar-workspace-menu-new-workspace-${getServerId()}:${gitSecondId}`),
       ).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("sidebar-global-new-workspace")).toBeVisible({
-        timeout: 30_000,
-      });
+      await expect(page.getByTestId("sidebar-global-new-workspace")).toHaveCount(0);
     } finally {
       await gitProject.cleanup();
       await nonGitProject.cleanup();

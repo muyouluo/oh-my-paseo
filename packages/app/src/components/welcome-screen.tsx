@@ -117,41 +117,24 @@ const styles = StyleSheet.create((theme) => ({
 
 function useAnyHostOnline(serverIds: string[]): string | null {
   const runtime = getHostRuntimeStore();
-  return useSyncExternalStore(
-    (onStoreChange) => runtime.subscribeAll(onStoreChange),
-    () => {
-      let firstOnlineServerId: string | null = null;
-      let firstOnlineAt: string | null = null;
-      for (const serverId of serverIds) {
-        const snapshot = runtime.getSnapshot(serverId);
-        const lastOnlineAt = snapshot?.lastOnlineAt ?? null;
-        if (!isHostRuntimeConnected(snapshot) || !lastOnlineAt) {
-          continue;
-        }
-        if (!firstOnlineAt || lastOnlineAt < firstOnlineAt) {
-          firstOnlineAt = lastOnlineAt;
-          firstOnlineServerId = serverId;
-        }
+  const subscribe = useCallback((notify: () => void) => runtime.subscribeAll(notify), [runtime]);
+  const getOnlineServer = () => {
+    let firstOnlineServerId: string | null = null;
+    let firstOnlineAt: string | null = null;
+    for (const serverId of serverIds) {
+      const snapshot = runtime.getSnapshot(serverId);
+      const lastOnlineAt = snapshot?.lastOnlineAt ?? null;
+      if (!isHostRuntimeConnected(snapshot) || !lastOnlineAt) {
+        continue;
       }
-      return firstOnlineServerId;
-    },
-    () => {
-      let firstOnlineServerId: string | null = null;
-      let firstOnlineAt: string | null = null;
-      for (const serverId of serverIds) {
-        const snapshot = runtime.getSnapshot(serverId);
-        const lastOnlineAt = snapshot?.lastOnlineAt ?? null;
-        if (!isHostRuntimeConnected(snapshot) || !lastOnlineAt) {
-          continue;
-        }
-        if (!firstOnlineAt || lastOnlineAt < firstOnlineAt) {
-          firstOnlineAt = lastOnlineAt;
-          firstOnlineServerId = serverId;
-        }
+      if (!firstOnlineAt || lastOnlineAt < firstOnlineAt) {
+        firstOnlineAt = lastOnlineAt;
+        firstOnlineServerId = serverId;
       }
-      return firstOnlineServerId;
-    },
-  );
+    }
+    return firstOnlineServerId;
+  };
+  return useSyncExternalStore(subscribe, getOnlineServer, getOnlineServer);
 }
 
 export function WelcomeScreen() {

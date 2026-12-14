@@ -142,6 +142,33 @@ describe("findExecutable", () => {
       await expect(findExecutable(command)).resolves.toBeNull();
     });
 
+    test("finds native Claude Code when the desktop PATH omits the user bin directory", async () => {
+      const profile = path.join(makeTempDir(), "Test User");
+      const bin = path.join(profile, ".local", "bin");
+      mkdirSync(bin, { recursive: true });
+      const claude = path.join(bin, "claude.exe");
+      copyFileSync(process.execPath, claude);
+      const env = { PATH: makeTempDir(), USERPROFILE: profile, LOCALAPPDATA: makeTempDir() };
+      expectWindowsPathsEqual(await findExecutable("claude", { env }), claude);
+      expectWindowsPathsEqual(await findExecutable("CLAUDE.EXE", { env, probe: false }), claude);
+      const winget = path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Packages", "ClaudeCode");
+      mkdirSync(winget, { recursive: true });
+      const portable = path.join(winget, "claude.exe");
+      writeFileSync(portable, "stub");
+      expectWindowsPathsEqual(await findExecutable("claude", { env, probe: false }), portable);
+    });
+
+    test("prefers the provider's mixed-case Path over a fallback installation", async () => {
+      const root = makeTempDir();
+      const bin = path.join(root, "preferred");
+      mkdirSync(bin);
+      mkdirSync(path.join(root, "npm"));
+      const preferred = writeExecutable(path.join(bin, "codex.cmd"), "@echo preferred\r\n");
+      writeExecutable(path.join(root, "npm", "codex.cmd"), "@echo fallback\r\n");
+      const env = { Path: bin, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root };
+      expectWindowsPathsEqual(await findExecutable("codex", { env, probe: false }), preferred);
+    });
+
     test("finds a winget portable executable outside PATH", async () => {
       const originalLocalAppData = process.env.LOCALAPPDATA;
       const localAppData = makeTempDir();
@@ -201,6 +228,8 @@ describe("findExecutable", () => {
   test("Windows resolves per-user launchers after PATH and honors explicit paths", async () => {
     const local = makeTempDir();
     const roaming = makeTempDir();
+    const profile = makeTempDir();
+    const claude = path.join(profile, ".local", "bin", "claude.exe");
     const agy = path.join(local, "agy", "bin", "agy.exe");
     const redirected = path.join(
       local,
@@ -213,24 +242,82 @@ describe("findExecutable", () => {
       "agy.exe",
     );
     const dsh = path.join(roaming, "npm", "dsh.cmd");
-    const installed = new Set([redirected, dsh]);
+    const installed = new Set([redirected, dsh, claude, "broken"]);
     const find = (name: string, candidates: string[] = []) =>
       windowsExecutableResolution.find(name, {
         enumeratePathCandidates: async () => candidates,
         localAppData: local,
         appData: roaming,
+        userProfile: profile,
         exists: (file) => installed.has(file),
         probeExecutable: async (file) => file !== "broken",
         probeTimeoutMs: 100,
       });
     expect(await find("agy", ["broken"])).toBe(redirected);
     expect(await find("dsh")).toBe(dsh);
+    expect(await find("claude", ["broken"])).toBe(claude);
+    expect(await find(path.join(local, "missing", "claude.exe"))).toBeNull();
     expect(await find(path.join(local, "missing", "agy"))).toBeNull();
     expect(await find("antigravity")).toBeNull();
     installed.add(agy);
     expect(await find("AGY.EXE")).toBe(agy);
     installed.add("custom");
     expect(await find("agy", ["custom"])).toBe("custom");
+    expect(await find("claude", ["custom"])).toBe("custom");
+  });
+
+  test("Windows finds known agent installations outside PATH without changing explicit commands", async () => {
+    const local = makeTempDir();
+    const roaming = makeTempDir();
+    const profile = makeTempDir();
+    const installed = new Map([
+      ["codex", path.join(roaming, "npm", "codex.cmd")],
+      ["claude", path.join(roaming, "npm", "claude.cmd")],
+      ["copilot", path.join(roaming, "npm", "copilot.cmd")],
+      ["pi", path.join(roaming, "npm", "pi.cmd")],
+      ["opencode", path.join(roaming, "npm", "opencode.cmd")],
+      ["omp", path.join(local, "omp", "omp.exe")],
+      ["hermes", path.join(local, "hermes", "bin", "hermes.exe")],
+      ["cursor-agent", path.join(local, "cursor-agent", "cursor-agent.cmd")],
+      ["kimi", path.join(profile, ".local", "bin", "kimi.exe")],
+    ]);
+    const files = new Set([...installed.values(), path.join(roaming, "npm", "unknown.cmd")]);
+    const find = (name: string, candidates: string[] = []) =>
+      windowsExecutableResolution.find(name, {
+        enumeratePathCandidates: async () => candidates,
+        localAppData: local,
+        appData: roaming,
+        userProfile: profile,
+        exists: (file) => files.has(file),
+        probeExecutable: async () => true,
+        probeTimeoutMs: 100,
+      });
+    for (const [name, file] of installed) {
+      expect(await find(name), name).toBe(file);
+      expect(await find(path.basename(file).toUpperCase())).toBe(file);
+      expect(await find(path.join(profile, "missing", name))).toBeNull();
+    }
+    expect(await find("codex.exe")).toBeNull();
+    expect(await find("unknown")).toBeNull();
+    const custom = path.join(profile, "preferred", "codex.exe");
+    files.add(custom);
+    expect(await find("codex", [custom])).toBe(custom);
+  });
+
+  test("Windows never searches relative user directories for agents", async () => {
+    const probeExecutable = vi.fn(async () => true);
+    await expect(
+      windowsExecutableResolution.find("claude", {
+        enumeratePathCandidates: async () => [],
+        localAppData: "relative",
+        appData: "relative",
+        userProfile: "relative",
+        exists: () => true,
+        probeExecutable,
+        probeTimeoutMs: 100,
+      }),
+    ).resolves.toBeNull();
+    expect(probeExecutable).not.toHaveBeenCalled();
   });
 
   test("Windows resolution skips literal path candidates that do not exist", async () => {

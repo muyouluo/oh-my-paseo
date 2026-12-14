@@ -1586,6 +1586,7 @@ export const ru: TranslationResources = {
     showSteps: "Показать все шаги",
     restoreGrouped: "Вернуть группы шагов",
     connectHost: "Подключитесь к компьютеру с запущенным Oh My Paseo, чтобы продолжить общение.",
+    workspaceTools: "Инструменты рабочего пространства",
     focusMode: "Фокус",
     splitPane: "Разделить панель",
     launchOptions: "Параметры запуска",

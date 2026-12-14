@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -9,10 +9,16 @@ import { AgentManager } from "../agent-manager.js";
 import { AgentStorage } from "../agent-storage.js";
 
 import { ClaudeAgentClient } from "./claude/agent.js";
+import { probeClaudeLaunchVersion } from "./claude/query.js";
 import { CodexAppServerAgentClient, findDefaultCodexBinary } from "./codex-app-server-agent.js";
 import { OpenCodeAgentClient } from "./opencode-agent.js";
+import { CopilotACPAgentClient } from "./copilot-acp-agent.js";
+import { OmpAgentClient } from "./omp/agent.js";
+import { PiRpcAgentClient } from "./pi/agent.js";
 
 const originalEnv = {
+  APPDATA: process.env.APPDATA,
+  USERPROFILE: process.env.USERPROFILE,
   LOCALAPPDATA: process.env.LOCALAPPDATA,
   PATH: process.env.PATH,
   PATHEXT: process.env.PATHEXT,
@@ -29,24 +35,17 @@ function isolatePathTo(dir: string): void {
   process.env.PATH = dir;
   if (process.platform === "win32") {
     process.env.PATHEXT = ".CMD";
-  }
-}
-
-function isolateCodexDefaultDiscoveryTo(dir: string): void {
-  isolatePathTo(dir);
-  if (process.platform === "win32") {
+    process.env.APPDATA = dir;
+    process.env.USERPROFILE = dir;
     process.env.LOCALAPPDATA = dir;
   }
 }
 
 afterEach(() => {
-  if (originalEnv.LOCALAPPDATA === undefined) {
-    delete process.env.LOCALAPPDATA;
-  } else {
-    process.env.LOCALAPPDATA = originalEnv.LOCALAPPDATA;
+  for (const [name, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
   }
-  process.env.PATH = originalEnv.PATH;
-  process.env.PATHEXT = originalEnv.PATHEXT;
   for (const dir of tempDirs.splice(0)) {
     // Windows can briefly retain a lock on the copied executable after its probe exits.
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -54,9 +53,61 @@ afterEach(() => {
 });
 
 describe("default provider availability", () => {
+  test.runIf(process.platform === "win32")(
+    "keeps Claude's resolved launcher and configured arguments during SDK probes",
+    async () => {
+      const root = makeTempDir("claude user ");
+      const executable = join(root, "claude.cmd");
+      writeFileSync(executable, "@echo %1 %2\r\n");
+      const result = await probeClaudeLaunchVersion({
+        executable,
+        cwd: root,
+        env: { ...process.env, PATH: root },
+        runtimeSettings: { command: { mode: "replace", argv: ["claude", "--verbose"] } },
+      });
+      expect(result.stdout.trim()).toBe("--verbose --version");
+    },
+  );
+
+  test.runIf(process.platform === "win32")(
+    "detects and reads versions from npm outside the daemon PATH",
+    async () => {
+      isolatePathTo(makeTempDir("empty-daemon-"));
+      const root = makeTempDir("provider user ");
+      const bin = join(root, "npm");
+      mkdirSync(bin);
+      const env = { PATH: root, APPDATA: root, LOCALAPPDATA: root, USERPROFILE: root };
+      const options = { logger: createTestLogger(), runtimeSettings: { env } };
+      const clients = {
+        codex: new CodexAppServerAgentClient(options.logger, options.runtimeSettings),
+        claude: new ClaudeAgentClient(options),
+        copilot: new CopilotACPAgentClient(options),
+        pi: new PiRpcAgentClient(options),
+        omp: new OmpAgentClient(options),
+      };
+      for (const [name, client] of Object.entries(clients)) {
+        const version = name === "claude" ? "1.2.3 (Claude Code)" : "1.2.3";
+        writeFileSync(join(bin, `${name}.cmd`), `@echo ${version}\r\n`);
+        expect(await client.isAvailable(), name).toBe(true);
+        expect(
+          await client.installation.inspect?.({ signal: new AbortController().signal }),
+          name,
+        ).toMatchObject({
+          status: "installed",
+          version: "1.2.3",
+        });
+      }
+      const missingOverride = new CodexAppServerAgentClient(options.logger, {
+        env,
+        command: { mode: "replace", argv: [join(root, "missing", "codex.exe")] },
+      });
+      expect(await missingOverride.isAvailable()).toBe(false);
+    },
+  );
+
   test("Codex reports unavailable when the default command cannot be resolved", async () => {
     const binDir = makeTempDir("provider-availability-codex-");
-    isolateCodexDefaultDiscoveryTo(binDir);
+    isolatePathTo(binDir);
     const client = new CodexAppServerAgentClient(createTestLogger());
 
     await expect(client.isAvailable()).resolves.toBe(false);
@@ -82,8 +133,8 @@ describe("default provider availability", () => {
     mkdirSync(codexBinDir, { recursive: true });
     copyFileSync(process.execPath, codexExe);
     Object.defineProperty(process, "platform", { value: "win32", writable: true });
-    process.env.LOCALAPPDATA = root;
     isolatePathTo(emptyPathDir);
+    process.env.LOCALAPPDATA = root;
     process.env.PATHEXT = ".EXE";
 
     try {
@@ -119,7 +170,7 @@ describe("default provider availability", () => {
 
   test("AgentManager reports Codex unavailable without throwing", async () => {
     const binDir = makeTempDir("provider-availability-manager-bin-");
-    isolateCodexDefaultDiscoveryTo(binDir);
+    isolatePathTo(binDir);
     const workdir = makeTempDir("provider-availability-manager-work-");
     const storage = new AgentStorage(join(workdir, "agents"), createTestLogger());
     const manager = new AgentManager({
@@ -141,7 +192,7 @@ describe("default provider availability", () => {
 
   test("resumeAgentFromPersistence stops before provider spawn when Codex is unavailable", async () => {
     const binDir = makeTempDir("provider-availability-resume-bin-");
-    isolateCodexDefaultDiscoveryTo(binDir);
+    isolatePathTo(binDir);
     const workdir = makeTempDir("provider-availability-resume-work-");
     const storage = new AgentStorage(join(workdir, "agents"), createTestLogger());
     const manager = new AgentManager({

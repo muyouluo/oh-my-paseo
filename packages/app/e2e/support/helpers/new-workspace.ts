@@ -190,9 +190,9 @@ export async function openNewWorkspaceComposer(
   const projectViewKey = projectEquivalenceViewKey(input.projectKey);
   const projectRow = page.getByTestId(`sidebar-project-row-${projectViewKey}`).first();
   await expect(projectRow).toBeVisible({ timeout: 30_000 });
-  await projectRow.hover();
-
-  await page.getByTestId(`sidebar-project-more-${projectViewKey}`).first().click();
+  const more = projectRow.getByTestId(/^sidebar-project-more-/);
+  if (await more.isVisible()) await more.click();
+  else await projectRow.click({ button: "right" });
   const button = page.getByTestId(`sidebar-project-new-worktree-${projectViewKey}`).first();
   await expect(button).toBeVisible({ timeout: 30_000 });
   await button.click();
@@ -203,10 +203,7 @@ export async function openNewWorkspaceComposer(
 }
 
 export async function openGlobalNewWorkspaceComposer(page: Page): Promise<void> {
-  // The shell keeps a hidden copy of the other layout's sidebar mounted.
-  await page.locator('[data-testid="sidebar-global-new-workspace"]:visible').first().click();
-  await page.getByTestId("sidebar-global-new-workspace-item").click();
-
+  await page.keyboard.press("ControlOrMeta+n");
   await expect(page).toHaveURL(/\/new(?:\?.*)?$/, {
     timeout: 30_000,
   });

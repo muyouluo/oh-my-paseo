@@ -101,6 +101,8 @@ test("a single chat keeps its title, menu and draft through resizing and focus m
     }
     await visible(page, "workspace-explorer-toggle").click();
     await expect(visible(page, "workspace-explorer-sidebar")).toBeVisible();
+    const tools = visible(page, "workspace-tools-button");
+    if (await tools.isVisible()) await tools.click();
     await visible(page, "workspace-enter-focus-mode").click();
     await expect(visible(page, "workspace-explorer-sidebar")).toHaveCount(0);
     await expectComposerDraft(page, draft);

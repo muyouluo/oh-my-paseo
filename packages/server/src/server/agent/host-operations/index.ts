@@ -511,7 +511,7 @@ export function createHostResolver(input: {
               return result(await fetchRemoteAgentsDirect(client, parsed));
             }
 
-            // COMPAT(discoveryQuery): added in v0.20.x, remove fallback after 2027-06-06.
+            // COMPAT(discoveryQuery): added in v0.20.3, remove fallback after 2027-06-06.
             const collected = await fetchAllCompatAgents(client, parsed);
             return result(selectCompatAgentMcpList(collected, parsed));
           },
@@ -522,7 +522,7 @@ export function createHostResolver(input: {
               return result(await fetchRemoteWorkspacesDirect(client, parsed));
             }
 
-            // COMPAT(discoveryQuery): added in v0.20.x, remove fallback after 2027-06-06.
+            // COMPAT(discoveryQuery): added in v0.20.3, remove fallback after 2027-06-06.
             const collected = await fetchAllCompatWorkspaces(client, parsed);
             return result(selectCompatWorkspaceMcpList(collected, parsed));
           },
@@ -534,7 +534,7 @@ export function createHostResolver(input: {
             const workspace =
               client.getLastServerInfoMessage()?.features?.discoveryQuery === true
                 ? await client.fetchWorkspace(workspaceId)
-                : // COMPAT(discoveryQuery): added in v0.20.x, remove fallback after 2027-06-06.
+                : // COMPAT(discoveryQuery): added in v0.20.3, remove fallback after 2027-06-06.
                   await client.findWorkspace(workspaceId);
             if (!workspace) {
               throw new PaseoToolInputError(`Workspace ${workspaceId} not found`);

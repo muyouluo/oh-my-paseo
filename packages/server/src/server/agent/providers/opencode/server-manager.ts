@@ -15,6 +15,7 @@ import {
   defaultProviderExecutableError,
   createProviderEnv,
   resolveProviderCommandPrefix,
+  resolveWindowsProviderCommand,
   type ProviderRuntimeSettings,
 } from "../../provider-launch-config.js";
 import { resolveOpenCodeHomeDir } from "./paths.js";
@@ -66,7 +67,9 @@ export interface OpenCodeServerGeneration {
 }
 
 export type OpenCodePortAllocator = () => Promise<number>;
-export type OpenCodeCommandPrefixResolver = () => Promise<{ command: string; args: string[] }>;
+export type OpenCodeCommandPrefixResolver = (
+  env: NodeJS.ProcessEnv,
+) => Promise<{ command: string; args: string[] }>;
 export type OpenCodeServerProcessSpawner = (
   command: string,
   args: string[],
@@ -125,7 +128,10 @@ export class OpenCodeServerManager implements OpenCodeServerManagerLike {
     this.portAllocator = options.portAllocator ?? findAvailablePort;
     this.resolveCommandPrefix =
       options.resolveCommandPrefix ??
-      (() => resolveProviderCommandPrefix(this.runtimeSettings?.command, resolveOpenCodeBinary));
+      ((env) =>
+        resolveProviderCommandPrefix(this.runtimeSettings?.command, () =>
+          resolveOpenCodeBinary(env),
+        ));
     this.resolveHomeDir = options.resolveHomeDir ?? resolveOpenCodeHomeDir;
     this.spawnServerProcess = options.spawnServerProcess ?? spawnProcess;
     this.createEventSource =
@@ -350,8 +356,6 @@ export class OpenCodeServerManager implements OpenCodeServerManagerLike {
     const launchEnv = options.launch?.env;
     const port = await this.portAllocator();
     const url = `http://127.0.0.1:${port}`;
-    const launchPrefix = await this.resolveCommandPrefix();
-    const serverArgs = [...launchPrefix.args, "serve", "--port", String(port)];
     // Use a neutral OpenCode home as the server cwd. Launching from the user's
     // home directory causes OpenCode to treat it as the default workspace and
     // index the entire home tree.
@@ -372,8 +376,11 @@ export class OpenCodeServerManager implements OpenCodeServerManagerLike {
       runtimeSettings: this.runtimeSettings,
       overlays: [launchEnv, bridgeEnv],
     });
+    const launchPrefix = await this.resolveCommandPrefix(environment);
+    const command = await resolveWindowsProviderCommand(launchPrefix.command, environment);
+    const serverArgs = [...launchPrefix.args, "serve", "--port", String(port)];
     if (options.epoch !== this.epoch) throw new Error("OpenCode server manager shut down");
-    const serverProcess = this.spawnServerProcess(launchPrefix.command, serverArgs, {
+    const serverProcess = this.spawnServerProcess(command, serverArgs, {
       cwd: serverCwd,
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
@@ -382,7 +389,7 @@ export class OpenCodeServerManager implements OpenCodeServerManagerLike {
     });
     const managedProcessRecord = this.recordManagedServerProcess({
       process: serverProcess,
-      command: launchPrefix.command,
+      command,
       args: serverArgs,
       port,
     });
@@ -668,8 +675,10 @@ async function waitForServerAcquisition<T>(
   }
 }
 
-async function resolveOpenCodeBinary(): Promise<string> {
-  const found = await findExecutable("opencode");
+async function resolveOpenCodeBinary(env: NodeJS.ProcessEnv): Promise<string> {
+  const found = await findExecutable("opencode", {
+    env: process.platform === "win32" ? env : undefined,
+  });
   if (!found) {
     throw await defaultProviderExecutableError(
       "opencode",

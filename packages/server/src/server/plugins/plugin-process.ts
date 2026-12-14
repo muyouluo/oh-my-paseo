@@ -605,6 +605,7 @@ export function createPluginWorker(options: {
         )
       : null;
     const contributedCleanup = contribute({
+      pluginDirectory: message.pluginDirectory,
       handle,
       registerProvider,
       registerUsageSource,

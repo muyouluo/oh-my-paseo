@@ -1577,6 +1577,7 @@ export const en = {
     showSteps: "Show all steps",
     restoreGrouped: "Restore grouped steps",
     connectHost: "Connect to the computer running Oh My Paseo to pick up your conversations.",
+    workspaceTools: "Workspace tools",
     focusMode: "Focus mode",
     splitPane: "Split pane",
     launchOptions: "Launch options",

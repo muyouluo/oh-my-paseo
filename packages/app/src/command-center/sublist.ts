@@ -20,8 +20,6 @@ export interface CommandCenterActiveSublist {
 export interface ResolveCommandCenterSublistInput {
   activeSublist: CommandCenterActiveSublist | null;
   contributions: readonly CommandCenterContribution[];
-  /** Sub-lists Command Center owns itself: opened from elsewhere, with no row at root. */
-  builtIn?: readonly CommandCenterSublist[];
 }
 
 /**
@@ -34,8 +32,6 @@ export function resolveCommandCenterSublist(
 ): CommandCenterSublist | null {
   const { activeSublist } = input;
   if (!activeSublist) return null;
-  const owned = input.builtIn?.find((sublist) => sublist.id === activeSublist.id);
-  if (owned) return owned;
   for (const contribution of input.contributions) {
     if (contribution.sublist?.id === activeSublist.id) {
       return contribution.sublist;

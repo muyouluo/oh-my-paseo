@@ -8,7 +8,7 @@ import type {
 } from "../agent-sdk-types.js";
 import {
   checkProviderLaunchAvailable,
-  resolveProviderLaunch,
+  resolveProviderRuntimeLaunch,
   type ProviderRuntimeSettings,
 } from "../provider-launch-config.js";
 import {
@@ -136,10 +136,7 @@ export class CopilotACPAgentClient extends ACPAgentClient {
 
   async getDiagnostic(): Promise<{ diagnostic: string }> {
     try {
-      const launch = await resolveProviderLaunch({
-        commandConfig: this.runtimeSettings?.command,
-        defaultBinary: "copilot",
-      });
+      const launch = await resolveProviderRuntimeLaunch("copilot", this.runtimeSettings);
       const availability = await checkProviderLaunchAvailable(launch);
 
       return {

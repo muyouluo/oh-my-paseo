@@ -4,7 +4,6 @@ import { expect, metroTest, test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
 import {
   expectCommandCenterSublist,
-  openCommandCenter,
   openCommandCenterWithShortcut,
 } from "../support/helpers/command-center";
 import { buildSeededHost } from "../support/helpers/daemon-registry";
@@ -21,38 +20,32 @@ import {
 } from "../support/helpers/sidebar";
 import {
   archivedHeader,
-  archivedRow,
-  archivedTitles,
-  expectArchivedRowsFewerThan,
   archiveInOrder,
-  expectArchivedGroup,
-  expectArchivedGroupInReach,
-  expectUnarchiving,
   expectArchivedList,
-  expectRowsMarkedArchivedOnlyForScreenReaders,
   expectResultTimesUncut,
   failArchiveLookup,
   failArchiveSearch,
-  expectArchiveTimeOnEveryRow,
   forgetArchivedWorkspaces,
   listCutOffFade,
   liveListScrollOffset,
-  pointAtArchivedHeader,
   refuseFirstUnarchiveAndHoldSecond,
   liveRow,
   scrollLiveList,
-  unarchiveFromContextMenu,
-  unarchiveFromRowMenu,
   seedRepo,
-  toggleArchivedGroup,
   type SeededRepo,
   archivedResult,
 } from "../support/helpers/sidebar-archived";
 import { openArchivedFromPhoneMore } from "../support/helpers/phone-sidebar";
 import { undoButton } from "../support/helpers/workspace-archive-undo";
-import { archivedWorkspaceName, unarchiveButton } from "../support/helpers/workspace-recovery";
+import {
+  archivedWorkspaceName,
+  unarchiveButton,
+  openArchivedListFromSearch,
+  openArchivedWorkspaceFromSidebar,
+  unarchiveFromArchivedScreen,
+} from "../support/helpers/workspace-recovery";
 
-test.describe("Sidebar Archived group", () => {
+test.describe("Archived workspace navigation", () => {
   test.describe.configure({ timeout: 180_000 });
 
   const repos: SeededRepo[] = [];
@@ -68,7 +61,9 @@ test.describe("Sidebar Archived group", () => {
     for (const repo of repos.splice(0)) await repo.cleanup();
   });
 
-  test("lists archived workspaces, folds the selected row and unarchives", async ({ page }) => {
+  test("restores archives from search and keeps the sidebar clear through undo, reload and retry", async ({
+    page,
+  }) => {
     const repo = await seedCleanRepo("Still working");
     const billing = await repo.addWorkspace("Billing cleanup", { agentTitle: "Audit invoices" });
     const receipts = await repo.addWorkspace("Receipt export");
@@ -81,86 +76,43 @@ test.describe("Sidebar Archived group", () => {
       await expect(archivedHeader(page)).toHaveCount(0);
     });
 
-    await test.step("archiving brings the group, closed, under every grouping", async () => {
+    await test.step("archiving adds no permanent group under any grouping", async () => {
       await archiveWorkspaceFromSidebar(page, billing);
-      await expectArchivedGroup(page, "closed", []);
       for (const grouping of ["status", "none", "project"] as const) {
         await selectSidebarGrouping(page, grouping);
-        await expectArchivedGroup(page, "closed", []);
+        await expect(archivedHeader(page)).toHaveCount(0);
       }
     });
 
-    await test.step("open, it lists the latest archive first with its time", async () => {
+    await test.step("undo restores the live row and search lists the other archives newest first", async () => {
       await archiveInOrder(repo.client, [receipts]);
-      await toggleArchivedGroup(page);
-      await expectArchivedGroup(page, "open", ["Receipt export", "Billing cleanup"]);
-      await expectArchiveTimeOnEveryRow(page, 2);
-      await expectRowsMarkedArchivedOnlyForScreenReaders(page, 2);
-    });
-
-    await test.step("an archive's Undo toast leaves the open group in reach", async () => {
       await archiveWorkspaceFromSidebar(page, drafts);
-      await expect(undoButton(page)).toBeVisible();
-      await expectArchivedGroupInReach(page, [drafts, receipts, billing]);
-
       await undoButton(page).click();
       await expect(liveRow(page, drafts)).toBeVisible({ timeout: 30_000 });
-      await expectArchivedGroup(page, "open", ["Receipt export", "Billing cleanup"]);
-    });
-
-    await test.step("folding the group hides every row without navigating away", async () => {
-      await archivedRow(page, billing).click();
-      await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), billing));
-      await toggleArchivedGroup(page);
-      await expectArchivedGroup(page, "closed", []);
-      await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), billing));
-
-      await liveRow(page, repo.workspaceId).click();
-      await expectArchivedGroup(page, "closed", []);
-    });
-
-    await test.step("one without chats opens on the archived screen, reload included", async () => {
-      await toggleArchivedGroup(page);
-      await archivedRow(page, receipts).click();
-      await expect(page.getByTestId("workspace-recovery-action")).toBeVisible({ timeout: 30_000 });
+      const panel = await openArchivedListFromSearch(page);
+      await expectArchivedList(panel, ["Receipt export", "Billing cleanup"]);
+      await expectResultTimesUncut(panel, 2);
+      await archivedResult(page, receipts).click();
+      await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), receipts));
+      await expect(archivedWorkspaceName(page)).toHaveText("Receipt export");
       await page.reload();
-      await expect(page.getByTestId("workspace-recovery-action")).toBeVisible({ timeout: 30_000 });
-
-      await liveRow(page, repo.workspaceId).click();
-      await toggleArchivedGroup(page);
-      await expectArchivedGroup(page, "closed", []);
+      await expect(archivedWorkspaceName(page)).toHaveText("Receipt export", { timeout: 30_000 });
+      await expect(archivedHeader(page)).toHaveCount(0);
     });
 
-    await test.step("a reload keeps it open or closed", async () => {
-      await page.reload();
-      await expectArchivedGroup(page, "closed", []);
-      await toggleArchivedGroup(page);
-      await page.reload();
-      await expectArchivedGroup(page, "open", ["Receipt export", "Billing cleanup"]);
-    });
-
-    await test.step("an unarchive the host refuses says why and leaves the row to retry", async () => {
-      await unarchiveFromRowMenu(page, billing);
-      await expect(page.getByTestId("app-toast-message")).toHaveText("Test unarchive failure.");
-      await expectArchivedGroup(page, "open", ["Receipt export", "Billing cleanup"]);
-      await expectArchivedGroupInReach(page, [receipts, billing]);
-    });
-
-    await test.step("an unarchive in progress stays shown when the group closes and opens", async () => {
-      await unarchiveFromRowMenu(page, billing);
-      await expectUnarchiving(page, billing);
-      await toggleArchivedGroup(page);
-      await expectArchivedGroup(page, "closed", []);
-      await toggleArchivedGroup(page);
-      await expectUnarchiving(page, billing);
-    });
-
-    await test.step("unarchiving returns the workspace, and the last one takes the group", async () => {
+    await test.step("a refused restore explains why and supports retry", async () => {
+      await openArchivedWorkspaceFromSidebar(page, billing);
+      await unarchiveButton(page).click();
+      await expect(page.getByTestId("workspace-recovery-error")).toContainText(
+        "Test unarchive failure.",
+      );
+      await expect(unarchiveButton(page)).toContainText("Retry");
+      await unarchiveButton(page).click();
+      await expect(unarchiveButton(page)).toContainText("Unarchiving");
       answerHeldUnarchive();
       await expect(liveRow(page, billing)).toBeVisible({ timeout: 30_000 });
-      await expectArchivedGroup(page, "open", ["Receipt export"]);
-
-      await unarchiveFromContextMenu(page, receipts);
+      await openArchivedWorkspaceFromSidebar(page, receipts);
+      await unarchiveFromArchivedScreen(page);
       await expect(liveRow(page, receipts)).toBeVisible({ timeout: 30_000 });
       await expect(archivedHeader(page)).toHaveCount(0);
     });
@@ -194,28 +146,27 @@ test.describe("Sidebar Archived group", () => {
       await expect(liveRow(page, receipts)).toBeVisible({ timeout: 30_000 });
     });
 
-    await test.step("a control the user tabs to keeps its own Enter", async () => {
-      await toggleArchivedGroup(page);
-      await archivedRow(page, billing).click();
+    await test.step("a focused sidebar control keeps its own Enter", async () => {
+      await openArchivedWorkspaceFromSidebar(page, billing);
       await expect(archivedWorkspaceName(page)).toHaveText("Billing cleanup", { timeout: 30_000 });
-      await page.keyboard.press("Shift+Tab");
+      await page.getByTestId("sidebar-search").focus();
       await page.keyboard.press("Tab");
-      await expect(archivedRow(page, billing)).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByTestId("sidebar-search")).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(unarchiveButton(page)).toContainText("Unarchive");
+      await expect(page.getByTestId("command-center-panel")).toBeVisible();
       await expect(liveRow(page, billing)).toHaveCount(0);
     });
 
-    await test.step("a clicked sidebar row keeps focus, and Enter still unarchives", async () => {
+    await test.step("after reload Enter unarchives on the recovery screen", async () => {
       await page.reload();
       await expect(archivedWorkspaceName(page)).toHaveText("Billing cleanup", { timeout: 30_000 });
-      await archivedRow(page, billing).click();
       await page.keyboard.press("Enter");
       await expect(liveRow(page, billing)).toBeVisible({ timeout: 30_000 });
     });
   });
 
-  test("Show more opens the command center's list of archived workspaces", async ({ page }) => {
+  test("Search opens the command center's list of archived workspaces", async ({ page }) => {
     const repo = await seedCleanRepo("Still working");
     // The search also matches the seeded repo's random name, so it looks for words that name cannot spell.
     const titles = [
@@ -234,26 +185,10 @@ test.describe("Sidebar Archived group", () => {
     await archiveInOrder(repo.client, ids);
     const latestFirst = titles.toReversed();
 
-    // Tall enough for the group's seven rows in half the sidebar.
-    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.setViewportSize({ width: 1280, height: 600 });
     await failArchiveSearch(page, "wombat");
     await gotoAppShell(page);
-    await toggleArchivedGroup(page);
-    await expectArchivedGroup(page, "open", latestFirst.slice(0, 7));
-    const showAll = page.getByTestId("sidebar-archived-show-more");
-
-    await test.step("a short window shows fewer of the latest, and still offers the rest", async () => {
-      await page.setViewportSize({ width: 1280, height: 600 });
-      await expectArchivedRowsFewerThan(page, 7);
-      const shown = await archivedTitles(page).count();
-      await expect(archivedTitles(page)).toHaveText(latestFirst.slice(0, shown));
-      await expect(showAll).toBeVisible();
-      await page.setViewportSize({ width: 1280, height: 1000 });
-      await expectArchivedGroup(page, "open", latestFirst.slice(0, 7));
-    });
-
-    await showAll.click();
-    const panel = page.getByTestId("command-center-panel");
+    const panel = await openArchivedListFromSearch(page);
     await expectCommandCenterSublist(panel, "Archived workspaces", "Search archived workspaces...");
     await expectArchivedList(panel, latestFirst);
     await expect(panel.getByText("Archived", { exact: true })).toHaveCount(latestFirst.length);
@@ -270,7 +205,7 @@ test.describe("Sidebar Archived group", () => {
 
     await test.step("main search says the same when the host cannot be asked", async () => {
       await page.keyboard.press("Escape");
-      await openCommandCenter(page);
+      await expect(panel.getByTestId("command-center-tabs")).toBeVisible();
       await panel.getByTestId("command-center-input").fill("wombat");
       await expect(panel.getByTestId("command-center-search-error")).toHaveText(
         "Error: Test archive search failure.",
@@ -342,7 +277,7 @@ test.describe("Sidebar Archived group", () => {
     });
   });
 
-  test("a group opened at the bottom shows its rows, and Archived stays docked without moving the list", async ({
+  test("a group opened at the bottom shows its rows, and archive search keeps the scroll position", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 560 });
@@ -375,31 +310,17 @@ test.describe("Sidebar Archived group", () => {
       await expect(lastDoneRow).toBeInViewport({ ratio: 1 });
     });
 
-    await test.step("Archived stays above the footer at every scroll position", async () => {
-      await scrollLiveList(page, "top");
-      await expect(archivedHeader(page)).toBeInViewport({ ratio: 1 });
+    await test.step("looking through archives preserves the list position", async () => {
       await scrollLiveList(page, "end");
-      await expect(archivedHeader(page)).toBeInViewport({ ratio: 1 });
-    });
-
-    await test.step("the list runs cleanly to Archived with no cut-off fade scrim at any scroll position", async () => {
-      await scrollLiveList(page, "top");
-      await expect(listCutOffFade(page)).toHaveCount(0);
-      await scrollLiveList(page, "end");
-      await expect(listCutOffFade(page)).toHaveCount(0);
-    });
-
-    await test.step("Archived opens and closes under one pointer, leaves the list where it was, and keeps zero fade scrim", async () => {
       const offset = await liveListScrollOffset(page);
       expect(offset).toBeGreaterThan(0);
-      const pointer = await pointAtArchivedHeader(page);
-      await page.mouse.click(pointer.x, pointer.y);
-      await expectArchivedGroup(page, "open", ["Old task"]);
-      await expect(archivedRow(page, archived)).toBeInViewport({ ratio: 1 });
-      expect(await liveListScrollOffset(page)).toBe(offset);
+      await expect(archivedHeader(page)).toHaveCount(0);
       await expect(listCutOffFade(page)).toHaveCount(0);
-      await page.mouse.click(pointer.x, pointer.y);
-      await expectArchivedGroup(page, "closed", []);
+      const panel = await openArchivedListFromSearch(page);
+      await expectArchivedList(panel, ["Old task"]);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
       expect(await liveListScrollOffset(page)).toBe(offset);
       await expect(listCutOffFade(page)).toHaveCount(0);
     });

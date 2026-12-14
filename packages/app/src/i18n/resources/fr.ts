@@ -1595,6 +1595,7 @@ export const fr: TranslationResources = {
     showSteps: "Voir toutes les étapes",
     restoreGrouped: "Regrouper les étapes",
     connectHost: "Connectez l’ordinateur qui exécute Oh My Paseo pour reprendre vos conversations.",
+    workspaceTools: "Outils de l’espace de travail",
     focusMode: "Concentration",
     splitPane: "Scinder le volet",
     launchOptions: "Options de lancement",

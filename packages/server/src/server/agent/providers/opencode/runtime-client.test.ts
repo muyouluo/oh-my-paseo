@@ -18,6 +18,38 @@ test.each(["3.0.0", "2.0.9", "2.0.7", "2.0.4", "2.0.3", "v2.0.1"])(
   },
 );
 
+test.runIf(process.platform === "win32")(
+  "selects the installed OpenCode runtime outside PATH",
+  async () => {
+    const { mkdir, mkdtemp, writeFile, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { OpenCodeRuntimeClient } = await import("./runtime-client.js");
+    const { createTestLogger } = await import("../../../../test-utils/test-logger.js");
+    const root = await mkdtemp(join(tmpdir(), "opencode user "));
+    const client = new OpenCodeRuntimeClient(createTestLogger(), {
+      env: {
+        PATH: root,
+        LOCALAPPDATA: root,
+        APPDATA: root,
+        USERPROFILE: root,
+        XDG_STATE_HOME: root,
+      },
+    });
+    try {
+      await mkdir(join(root, "npm"));
+      await writeFile(join(root, "npm", "opencode.cmd"), "@echo opencode v3.0.0\r\n");
+      await expect(client.isAvailable()).resolves.toBe(true);
+      await expect(client.fetchCatalog({ scope: "global", force: true })).rejects.toThrow(
+        "Unsupported OpenCode major version 3",
+      );
+    } finally {
+      await client.shutdown();
+      await rm(root, { recursive: true, force: true, maxRetries: 6 });
+    }
+  },
+);
+
 test("retries a rejected version probe after the configured binary changes", async () => {
   const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");

@@ -1569,6 +1569,7 @@ export const ar: TranslationResources = {
     showSteps: "إظهار كل الخطوات",
     restoreGrouped: "استعادة تجميع الخطوات",
     connectHost: "اتصل بالكمبيوتر الذي يشغّل Oh My Paseo لمتابعة محادثاتك.",
+    workspaceTools: "أدوات مساحة العمل",
     focusMode: "وضع التركيز",
     splitPane: "تقسيم الجزء",
     launchOptions: "خيارات التشغيل",

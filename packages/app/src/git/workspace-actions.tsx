@@ -6,9 +6,10 @@ interface WorkspaceActionsProps {
   serverId: string;
   workspaceId: string;
   cwd: string;
+  toolbar?: boolean;
 }
 
-export function WorkspaceActions({ serverId, workspaceId, cwd }: WorkspaceActionsProps) {
+export function WorkspaceActions({ serverId, workspaceId, cwd, toolbar }: WorkspaceActionsProps) {
   const { gitActions } = useGitActions({
     serverId,
     workspaceId,
@@ -16,5 +17,5 @@ export function WorkspaceActions({ serverId, workspaceId, cwd }: WorkspaceAction
     icons: GIT_ACTION_ICONS,
   });
 
-  return <GitActionsSplitButton gitActions={gitActions} />;
+  return <GitActionsSplitButton gitActions={gitActions} variant={toolbar ? "toolbar" : "split"} />;
 }

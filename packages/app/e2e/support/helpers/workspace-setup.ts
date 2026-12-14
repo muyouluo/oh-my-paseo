@@ -295,6 +295,8 @@ export async function leaveWorkspaceViaSchedules(page: Page): Promise<void> {
 }
 
 export async function openWorkspaceScriptsMenu(page: Page): Promise<void> {
+  const tools = page.getByTestId("workspace-tools-button");
+  if (await tools.isVisible()) await tools.click();
   await page.getByTestId("workspace-scripts-button").click();
   await expect(page.getByTestId("workspace-scripts-menu")).toBeVisible({ timeout: 10_000 });
 }
@@ -304,7 +306,9 @@ export async function startWorkspaceScriptFromMenu(page: Page, scriptName: strin
 }
 
 export async function closeWorkspaceScriptsMenu(page: Page): Promise<void> {
-  await page.getByTestId("workspace-scripts-menu-backdrop").click();
+  const backdrop = page.getByTestId("workspace-tools-menu-backdrop");
+  if (await backdrop.isVisible()) await backdrop.click({ position: { x: 8, y: 80 } });
+  else await page.getByTestId("workspace-scripts-menu-backdrop").click();
 }
 
 export async function waitForWorkspaceSetupProgress(

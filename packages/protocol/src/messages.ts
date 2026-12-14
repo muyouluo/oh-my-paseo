@@ -555,11 +555,11 @@ const AgentCapabilityFlagsSchema: z.ZodType<AgentCapabilityFlags> = z
     supportsMcpServers: z.boolean(),
     supportsReasoningStream: z.boolean(),
     supportsToolInvocations: z.boolean(),
-    // COMPAT(rewind): added in v0.1.X, drop when floor >= v0.1.X.
+    // COMPAT(rewind): added in v0.1.82, drop when floor >= v0.1.82.
     supportsRewindConversation: z.boolean().optional().default(false),
-    // COMPAT(rewind): added in v0.1.X, drop when floor >= v0.1.X.
+    // COMPAT(rewind): added in v0.1.82, drop when floor >= v0.1.82.
     supportsRewindFiles: z.boolean().optional().default(false),
-    // COMPAT(rewind): added in v0.1.X, drop when floor >= v0.1.X.
+    // COMPAT(rewind): added in v0.1.82, drop when floor >= v0.1.82.
     supportsRewindBoth: z.boolean().optional().default(false),
   })
   .catchall(z.boolean());
@@ -1590,7 +1590,7 @@ export const FetchAgentsRequestMessageSchema = z.object({
   scope: z.enum(["active"]).optional(),
   includeBackground: z.boolean().optional(),
   filter: AgentDirectoryFilterSchema.optional(),
-  // COMPAT(discoveryQuery): added in v0.20.x, remove optional after 2027-06-06.
+  // COMPAT(discoveryQuery): added in v0.20.3, remove optional after 2027-06-06.
   order: z.enum(["updated_at", "attention"]).optional(),
   sort: z
     .array(
@@ -1612,7 +1612,7 @@ export const FetchAgentsRequestMessageSchema = z.object({
       subscriptionId: z.string().optional(),
     })
     .optional(),
-  // COMPAT(directorySync): added in v0.3.x, remove optional after 2027-02-12.
+  // COMPAT(directorySync): added in v0.5.0, remove optional after 2027-02-12.
   sync: DirectorySyncRequestSchema.optional(),
 });
 
@@ -1660,7 +1660,7 @@ export const FetchWorkspacesRequestMessageSchema = z.object({
       subscriptionId: z.string().optional(),
     })
     .optional(),
-  // COMPAT(directorySync): added in v0.3.x, remove optional after 2027-02-12.
+  // COMPAT(directorySync): added in v0.5.0, remove optional after 2027-02-12.
   sync: DirectorySyncRequestSchema.optional(),
 });
 
@@ -1673,7 +1673,7 @@ export const FetchWorkspaceRequestMessageSchema = z.object({
 export const ProjectListRequestMessageSchema = z.object({
   type: z.literal("project.list.request"),
   requestId: z.string(),
-  // COMPAT(directorySync): added in v0.3.x, remove optional after 2027-02-12.
+  // COMPAT(directorySync): added in v0.5.0, remove optional after 2027-02-12.
   sync: DirectorySyncRequestSchema.optional(),
 });
 
@@ -4374,7 +4374,7 @@ export const ServerInfoStatusPayloadSchema = z
     sourceId: z.string().optional(),
     // COMPAT(sessionPermissions): optional while clients support older daemons.
     permissions: z.array(DaemonPermissionSchema).optional(),
-    // COMPAT(desktopManaged): added in v0.1.X, remove optional parsing after 2027-01-16.
+    // COMPAT(desktopManaged): added in v0.2.0, remove optional parsing after 2027-01-16.
     desktopManaged: z.boolean().optional(),
     passwordConfigured: z.boolean().optional(),
     passwordManagedByEnv: z.boolean().optional(),
@@ -4412,7 +4412,7 @@ export const ServerInfoStatusPayloadSchema = z
         providerInstallation: z.boolean().optional(),
         // COMPAT(providersSnapshotCwd): added in v0.3.2, remove gate after 2027-02-10.
         providersSnapshotCwd: z.boolean().optional(),
-        // COMPAT(directorySync): added in v0.3.x, remove gate after 2027-02-12.
+        // COMPAT(directorySync): added in v0.5.0, remove gate after 2027-02-12.
         directorySync: z.boolean().optional(),
         // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
         workspaceLabels: z.boolean().optional(),
@@ -4457,7 +4457,7 @@ export const ServerInfoStatusPayloadSchema = z
         connectedClients: z.boolean().optional(),
         // COMPAT(daemonConfigReload): added in v0.4.0, remove gate after 2027-02-14.
         daemonConfigReload: z.boolean().optional(),
-        // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
+        // COMPAT(daemonPasswordManagement): added in v0.20.0, remove gate after 2027-06-15.
         daemonPasswordManagement: z.boolean().optional(),
         // COMPAT(speechSettings): added in v0.12.0, remove gate after 2027-04-18.
         speechSettings: z.boolean().optional(),
@@ -4520,18 +4520,18 @@ export const ServerInfoStatusPayloadSchema = z
         "terminal-size-ownership": z.boolean().optional(),
         // COMPAT(terminalPaletteOwnership): added in v0.18.0, remove gate after 2027-06-01.
         "terminal-palette-ownership": z.boolean().optional(),
-        // COMPAT(discoveryQuery): added in v0.20.x, remove gate after 2027-06-06.
+        // COMPAT(discoveryQuery): added in v0.20.3, remove gate after 2027-06-06.
         discoveryQuery: z.boolean().optional(),
         // COMPAT(terminalGraphemeWidths): added in v0.15.0, remove gate after 2027-05-01.
         "terminal-grapheme-widths": z.boolean().optional(),
-        // COMPAT(rewind): added in v0.1.X, drop the gate when floor >= v0.1.X.
+        // COMPAT(rewind): added in v0.1.82, drop the gate when floor >= v0.1.82.
         rewind: z.boolean().optional(),
         // COMPAT(timelineRewindOperations): added in v0.18.0, remove gate after 2027-05-25.
         // A conversation rewind arrives as `agent.timeline.rewind`, not a replacement.
         timelineRewindOperations: z.boolean().optional(),
         // COMPAT(providerSwitching): added in v0.18.0, remove gate after 2027-05-25.
         providerSwitching: z.boolean().optional(),
-        // COMPAT(agentTimelinePromptIndex): added in v0.2.X, drop the gate when floor >= v0.2.X.
+        // COMPAT(agentTimelinePromptIndex): added in v0.3.0, drop the gate when floor >= v0.3.0.
         agentTimelinePromptIndex: z.boolean().optional(),
         // COMPAT(agentHistorySearch): added in v0.3.0, remove gate after 2027-02-07.
         agentHistorySearch: z.boolean().optional(),
@@ -4586,7 +4586,7 @@ export const ServerInfoStatusPayloadSchema = z
         workspacePinning: z.boolean().optional(),
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: z.boolean().optional(),
-        // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.
+        // COMPAT(hubRelationship): added in v0.2.0, drop the gate when floor >= v0.2.0.
         hubRelationship: z.boolean().optional(),
         // COMPAT(relayProtectedSecurity): added in v0.13.0. A capable daemon always advertises
         // it; relay clients that negotiated legacy security reject the connection on seeing it.

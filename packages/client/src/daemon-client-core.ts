@@ -8324,7 +8324,7 @@ export class DaemonClientCore {
   }
 
   private requireHubRelationshipSupport(): void {
-    // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.
+    // COMPAT(hubRelationship): added in v0.2.0, drop the gate when floor >= v0.2.0.
     if (this.lastServerInfoMessage?.features?.hubRelationship !== true) {
       throw new Error("Update the host to use Hub relationship management.");
     }
@@ -8338,7 +8338,7 @@ export class DaemonClientCore {
   }
 
   private requireDaemonPasswordManagementSupport(): void {
-    // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
+    // COMPAT(daemonPasswordManagement): added in v0.20.0, remove gate after 2027-06-15.
     if (this.lastServerInfoMessage?.features?.daemonPasswordManagement !== true) {
       throw new Error("Update the host to manage the daemon password.");
     }

@@ -1572,6 +1572,7 @@ export const ko: TranslationResources = {
     showSteps: "모든 단계 표시",
     restoreGrouped: "그룹 보기로 복원",
     connectHost: "Oh My Paseo가 실행 중인 컴퓨터에 연결해 대화를 이어가세요.",
+    workspaceTools: "작업 공간 도구",
     focusMode: "집중 모드",
     splitPane: "창 분할",
     launchOptions: "시작 옵션",

@@ -1,7 +1,12 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import { pauseWorkspaceTerminalWorker } from "../support/helpers/workspace-setup";
+import {
+  openWorkspaceScriptsMenu,
+  closeWorkspaceScriptsMenu,
+  pauseWorkspaceTerminalWorker,
+} from "../support/helpers/workspace-setup";
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
+import { makeWorkspacePrimaryGitActionCommit } from "../support/helpers/command-center-workspace-actions";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
@@ -142,6 +147,40 @@ async function openWorkspaceWithScripts(page: Page) {
   }
 }
 
+test("wide toolbar groups scripts and focus and keeps Git actions in one menu", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  const workspace = await openWorkspaceWithScripts(page);
+  try {
+    const tools = page.getByTestId("workspace-tools-button");
+    await expect(tools).toBeVisible();
+    await expect(page.getByTestId("workspace-scripts-button")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-enter-focus-mode")).toHaveCount(0);
+    await makeWorkspacePrimaryGitActionCommit(workspace);
+    await page.getByTestId("workspace-git-actions").click();
+    const git = page.getByTestId("workspace-git-actions-menu");
+    await expect(git.getByTestId("changes-menu-commit")).toBeVisible({ timeout: 15000 });
+    await expect(git.getByTestId("workspace-archive-action")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(git).toBeHidden();
+
+    await openWorkspaceScriptsMenu(page);
+    await expect(page.getByTestId("workspace-scripts-start-lint")).toBeVisible();
+    await expect(page.getByTestId("workspace-scripts-start-web")).toBeVisible();
+    await closeWorkspaceScriptsMenu(page);
+    await expect(page.getByTestId("workspace-tools-menu")).toBeHidden();
+    await tools.click();
+    await page.getByTestId("workspace-enter-focus-mode").hover();
+    await page.screenshot({ path: info.outputPath("tools.png"), animations: "disabled" });
+    await page.getByTestId("workspace-enter-focus-mode").click();
+    await page.getByTestId("workspace-exit-focus-mode").click();
+    await expect(tools).toBeVisible();
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 test("compact header menu runs, shows, and stops workspace scripts", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const workspace = await openWorkspaceWithScripts(page);
@@ -212,7 +251,7 @@ async function restartScriptAcrossHeaderRemoval(
     }
     await page.setViewportSize({ width: 1280, height: 844 });
     await expect(page.getByRole("button", { name: /Switch tabs/ })).toHaveCount(0);
-    await expect(page.getByTestId("workspace-scripts-button")).toBeVisible();
+    await expect(page.getByTestId("workspace-tools-button")).toBeVisible();
   } finally {
     if (held) gate?.releaseHeldClientRequest();
     resumeWorker?.();

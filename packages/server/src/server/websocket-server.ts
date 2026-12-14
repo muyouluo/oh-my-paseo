@@ -2531,7 +2531,7 @@ export class VoiceAssistantWebSocketServer {
       ...(machineKind ? { machineKind } : {}),
       sourceId: session.getHostSourceId(),
       permissions: session.getPermissions(),
-      // COMPAT(desktopManaged): added in v0.1.X, remove optional parsing after 2027-01-16.
+      // COMPAT(desktopManaged): added in v0.2.0, remove optional parsing after 2027-01-16.
       desktopManaged: this.daemonRuntimeConfig?.desktopManaged === true,
       passwordConfigured: passwordStatus.configured,
       passwordManagedByEnv: passwordStatus.managedByEnv,
@@ -2569,11 +2569,11 @@ export class VoiceAssistantWebSocketServer {
         checkoutWorktreeList: true,
         // COMPAT(worktreeRefActions): added after v0.16.2, remove gate after 2027-11-19.
         worktreeRefActions: true,
-        // COMPAT(directorySync): added in v0.3.x, remove gate after 2027-02-12.
+        // COMPAT(directorySync): added in v0.5.0, remove gate after 2027-02-12.
         directorySync: true,
         // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
         ...(this.workspaceLabelService ? { workspaceLabels: true } : {}),
-        // COMPAT(discoveryQuery): added in v0.20.x, remove gate after 2027-06-06.
+        // COMPAT(discoveryQuery): added in v0.20.3, remove gate after 2027-06-06.
         discoveryQuery: true,
         terminalCollection: true,
         // COMPAT(workspaceSetupRun): added in v0.7.3, remove gate after 2027-09-02.
@@ -2667,13 +2667,13 @@ export class VoiceAssistantWebSocketServer {
         // COMPAT(terminalGraphemeWidths): added in v0.15.0, remove gate after 2027-05-01.
         "terminal-grapheme-widths": true,
         workspaceTerminals: true,
-        // COMPAT(rewind): added in v0.1.X, drop the gate when floor >= v0.1.X.
+        // COMPAT(rewind): added in v0.1.82, drop the gate when floor >= v0.1.82.
         rewind: true,
         // COMPAT(timelineRewindOperations): added in v0.18.0, remove gate after 2027-05-25.
         timelineRewindOperations: true,
         // COMPAT(providerSwitching): added in v0.18.0, remove gate after 2027-05-25.
         providerSwitching: true,
-        // COMPAT(agentTimelinePromptIndex): added in v0.2.X, drop the gate when floor >= v0.2.X.
+        // COMPAT(agentTimelinePromptIndex): added in v0.3.0, drop the gate when floor >= v0.3.0.
         agentTimelinePromptIndex: true,
         // COMPAT(agentHistorySearch): added in v0.3.0, remove gate after 2027-02-07.
         agentHistorySearch: true,
@@ -2734,7 +2734,7 @@ export class VoiceAssistantWebSocketServer {
         workspacePinning: true,
         // COMPAT(workspaceMarkUnread): added in v0.5.0, remove after 2027-08-20.
         workspaceMarkUnread: true,
-        // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.
+        // COMPAT(hubRelationship): added in v0.2.0, drop the gate when floor >= v0.2.0.
         hubRelationship: true,
         // COMPAT(projectGithubClone): added in v0.1.108, remove gate after 2027-01-15.
         projectGithubClone: true,
@@ -2802,7 +2802,7 @@ export class VoiceAssistantWebSocketServer {
         providerShownModels: true,
         // COMPAT(uploadedImageAttachments): added in v0.18.2, remove gate after 2027-06-01.
         uploadedImageAttachments: true,
-        // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
+        // COMPAT(daemonPasswordManagement): added in v0.20.0, remove gate after 2027-06-15.
         daemonPasswordManagement: true,
       },
     };

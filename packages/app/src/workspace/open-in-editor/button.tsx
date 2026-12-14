@@ -34,7 +34,7 @@ import { getForgePresentation } from "@/git/forge";
 import { HEADER_CONTROL_HEIGHT } from "@/components/ui/control-geometry";
 import { extraMutedIconColorMapping } from "@/components/ui/icon-button-chrome";
 
-interface WorkspaceOpenInEditorButtonProps {
+export interface WorkspaceOpenInEditorButtonProps {
   serverId: string;
   cwd: string;
   projectId: string | null;
@@ -86,12 +86,11 @@ function OpenTargetMenuItem({ target, isPreferred, onSelect }: OpenTargetMenuIte
   );
 }
 
-export function WorkspaceOpenInEditorButton({
+export function useWorkspaceEditor({
   serverId,
   cwd,
   projectId,
   activeFile,
-  hideLabels,
 }: WorkspaceOpenInEditorButtonProps) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -200,15 +199,56 @@ export function WorkspaceOpenInEditorButton({
     [updatePreferredEditor, toast, t],
   );
 
+  const handlePrimaryPress = useCallback(() => {
+    if (primaryOption) {
+      handleOpenTarget(primaryOption);
+    }
+  }, [primaryOption, handleOpenTarget]);
+
+  let label = "";
+  if (primaryOption) {
+    label = activeFileName
+      ? t("workspace.git.openInEditor.openFileIn", {
+          fileName: activeFileName,
+          target: primaryOption.label,
+        })
+      : t("workspace.git.openInEditor.openIn", { target: primaryOption.label });
+  }
+  const choices =
+    canResolveWorkspace && targets.length > 1 ? (
+      <>
+        {targets.map((target) => (
+          <OpenTargetMenuItem
+            key={target.id}
+            target={target}
+            isPreferred={target.id === effectivePreferredEditorId}
+            onSelect={handleSelectTarget}
+          />
+        ))}
+      </>
+    ) : null;
+  return {
+    primaryOption: canResolveWorkspace ? primaryOption : null,
+    choices,
+    label,
+    handlePrimaryPress,
+    pending: openMutation.isPending,
+  };
+}
+
+export function WorkspaceOpenInEditorButton(props: WorkspaceOpenInEditorButtonProps) {
+  const { hideLabels } = props;
+  const { t } = useTranslation();
+  const { primaryOption, label, choices, handlePrimaryPress, pending } = useWorkspaceEditor(props);
   const isCompact = useIsCompactFormFactor();
   const primaryPressableStyle = useCallback(
     ({ pressed, hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
       hideLabels ? styles.splitButtonPrimaryIconOnly : styles.splitButtonPrimary,
       !hideLabels && (isCompact ? styles.splitButtonPrimaryCompact : styles.splitButtonPrimaryWide),
       (Boolean(hovered) || pressed) && styles.splitButtonPrimaryHovered,
-      openMutation.isPending && styles.splitButtonPrimaryDisabled,
+      pending && styles.splitButtonPrimaryDisabled,
     ],
-    [hideLabels, isCompact, openMutation.isPending],
+    [hideLabels, isCompact, pending],
   );
 
   const caretTriggerStyle = useCallback(
@@ -219,22 +259,7 @@ export function WorkspaceOpenInEditorButton({
     [],
   );
 
-  const handlePrimaryPress = useCallback(() => {
-    if (primaryOption) {
-      handleOpenTarget(primaryOption);
-    }
-  }, [primaryOption, handleOpenTarget]);
-
-  if (!canResolveWorkspace || !primaryOption || targets.length === 0) {
-    return null;
-  }
-
-  const label = activeFileName
-    ? t("workspace.git.openInEditor.openFileIn", {
-        fileName: activeFileName,
-        target: primaryOption.label,
-      })
-    : t("workspace.git.openInEditor.openIn", { target: primaryOption.label });
+  if (!primaryOption) return null;
   return (
     <View style={styles.row}>
       <View style={styles.splitButton}>
@@ -244,11 +269,11 @@ export function WorkspaceOpenInEditorButton({
               testID="workspace-open-in-editor-primary"
               style={primaryPressableStyle}
               onPress={handlePrimaryPress}
-              disabled={openMutation.isPending}
+              disabled={pending}
               accessibilityRole="button"
               accessibilityLabel={label}
             >
-              {openMutation.isPending ? (
+              {pending ? (
                 <ThemedLoadingSpinner
                   size="small"
                   uniProps={foregroundColorMapping}
@@ -277,7 +302,7 @@ export function WorkspaceOpenInEditorButton({
             </Text>
           </TooltipContent>
         </Tooltip>
-        {targets.length > 1 ? (
+        {choices ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               testID="workspace-open-in-editor-caret"
@@ -293,14 +318,7 @@ export function WorkspaceOpenInEditorButton({
               maxWidth={176}
               testID="workspace-open-in-editor-menu"
             >
-              {targets.map((target) => (
-                <OpenTargetMenuItem
-                  key={target.id}
-                  target={target}
-                  isPreferred={target.id === effectivePreferredEditorId}
-                  onSelect={handleSelectTarget}
-                />
-              ))}
+              {choices}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}

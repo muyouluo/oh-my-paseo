@@ -169,6 +169,15 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     const current = page.getByTestId("workspace-current-conversation").filter({ visible: true });
     const project = page.locator('[data-testid^="sidebar-project-row-"]').first();
     await first.click({ timeout: 18000 });
+    await project.hover();
+    await expect(project.getByTestId(/^sidebar-project-more-/)).toHaveCount(0);
+    await row.hover();
+    await expect(row.getByTestId(/^sidebar-workspace-kebab-/)).toHaveCount(0);
+    await first.hover();
+    await expect(first.getByTestId("sidebar-chat-more")).toHaveCount(0);
+    await expect(page.getByTestId("sidebar-global-new-workspace")).toHaveCount(0);
+    await expect(page.getByTestId("sidebar-pair-phone")).toHaveCount(0);
+    await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
     await expect(current).toHaveText("对比 CI 耗时");
     await expect(row).toHaveAttribute("aria-selected", "false");
     await expect(page.locator('[data-testid^="workspace-tab-agent_"]')).toHaveCount(0);
@@ -188,6 +197,11 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     await page.keyboard.press("Control+w");
     await expect(first).toBeVisible();
     await first.click({ button: "right" });
+    for (const id of ["sidebar-rename-chat", "sidebar-change-chat-icon", "sidebar-archive-chat"]) {
+      await expect(page.getByTestId(id).locator("svg")).toBeVisible();
+    }
+    await page.getByTestId("sidebar-change-chat-icon").hover();
+    await page.screenshot({ path: info.outputPath("chat-menu.png"), animations: "disabled" });
     await page.getByTestId("sidebar-change-chat-icon").click({ timeout: 6000 });
     await page.getByTestId("icon-theme-picker").click();
     await page.getByTestId("icon-theme-forest").click();
@@ -203,9 +217,11 @@ test("sidebar owns conversations, icon sync, archive and undo", async ({
     await expect(current).toHaveText("核对 CI 耗时");
     await expect(current.getByTestId("symbol-fox")).toBeVisible();
     await row.click({ button: "right" });
+    await expect(page.getByTestId("sidebar-workspace-icon").locator("svg")).toBeVisible();
     await page.getByTestId("sidebar-workspace-icon").click();
     await page.getByTestId("icon-choice-compass").click();
     await project.click({ button: "right" });
+    await expect(page.getByTestId("sidebar-project-icon").locator("svg")).toBeVisible();
     await page.getByTestId("sidebar-project-icon").click();
     await page.getByTestId("icon-theme-picker").click();
     await page.getByTestId("icon-theme-forest").click();

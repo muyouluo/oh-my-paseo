@@ -113,7 +113,7 @@ import {
 } from "./results";
 import { buildCommandCenterSections, isAgentQuery } from "./sections";
 import type { CommandCenterSublist } from "./contributions";
-import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID, resolveCommandCenterSublist } from "./sublist";
+import { resolveCommandCenterSublist } from "./sublist";
 import {
   availableCommandCenterTabs,
   resolveCommandCenterTab,
@@ -486,23 +486,13 @@ function useCommandCenterState(
   const hasWorkspace = activeWorkspace !== null;
   const tabs = availableCommandCenterTabs();
   const tab = resolveCommandCenterTab(requestedTab, tabs);
-  const archivedSublist = useMemo<CommandCenterSublist>(
-    () => ({
-      kind: "archived-workspaces",
-      id: COMMAND_CENTER_ARCHIVED_SUBLIST_ID,
-      title: t("shell.commandCenter.archivedWorkspaces"),
-      placeholder: t("shell.commandCenter.archivedPlaceholder"),
-    }),
-    [t],
-  );
   const activeSublist = useMemo(
     () =>
       resolveCommandCenterSublist({
         activeSublist: requestedSublist,
         contributions: snapshot.contributions,
-        builtIn: [archivedSublist],
       }),
-    [archivedSublist, requestedSublist, snapshot.contributions],
+    [requestedSublist, snapshot.contributions],
   );
   const showBackground = useSidebarViewStore((state) => state.showBackground);
   const listsWorkspaces = !activeSublist && (tab === "all" || tab === "workspaces");

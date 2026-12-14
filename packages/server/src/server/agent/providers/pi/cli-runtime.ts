@@ -3,7 +3,11 @@ import { readPiTranscript, type PiTranscript } from "./transcript.js";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { Logger } from "pino";
 
-import { createProviderEnv, type ProviderRuntimeSettings } from "../../provider-launch-config.js";
+import {
+  createProviderEnv,
+  resolveWindowsProviderCommand,
+  type ProviderRuntimeSettings,
+} from "../../provider-launch-config.js";
 import {
   JSONL_RPC_NO_TIMEOUT,
   JsonlRpcProcess,
@@ -63,7 +67,7 @@ export class PiCliRuntime implements PiRuntime {
     });
     const [command, ...args] = launch.argv;
     const processLaunch: JsonlRpcLaunch = {
-      command,
+      command: await resolveWindowsProviderCommand(command, launch.env),
       args,
       cwd: launch.cwd,
       env: launch.env,

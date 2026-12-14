@@ -56,8 +56,7 @@ export function createCliInstallation(options: CliInstallationOptions): AgentCli
       commandConfig: runtimeSettings?.command,
       defaultBinary: options.defaultBinary,
     });
-    // Agents spawn the bare command with the provider's environment, so look on its PATH. The
-    // OpenCode 1.x legacy server is the exception: it resolves on the daemon's PATH.
+    // Check the same environment the provider uses to launch its CLI.
     const availability = await checkProviderLaunchAvailable({
       ...launch,
       env: createProviderEnv({ runtimeSettings }),

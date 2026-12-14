@@ -1602,6 +1602,7 @@ export const es: TranslationResources = {
     showSteps: "Mostrar todos los pasos",
     restoreGrouped: "Volver a agrupar los pasos",
     connectHost: "Conéctate al equipo que ejecuta Oh My Paseo para retomar tus conversaciones.",
+    workspaceTools: "Herramientas del espacio de trabajo",
     focusMode: "Concentración",
     splitPane: "Dividir panel",
     launchOptions: "Opciones de inicio",

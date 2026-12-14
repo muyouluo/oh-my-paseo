@@ -88,7 +88,7 @@ import {
   checkProviderLaunchAvailable,
   createProviderEnv,
   createProviderEnvSpec,
-  resolveProviderLaunch,
+  resolveProviderRuntimeLaunch,
   type ProviderRuntimeSettings,
   type ResolvedProviderLaunch,
 } from "../provider-launch-config.js";
@@ -611,9 +611,9 @@ function mergeCodexConfiguredDefaults(
   };
 }
 
-function codexMicrosoftStorePackageRoot(): string | null {
-  const localAppData = process.env.LOCALAPPDATA;
-  if (!localAppData) {
+function codexMicrosoftStorePackageRoot(env?: NodeJS.ProcessEnv): string | null {
+  const localAppData = env?.LOCALAPPDATA ?? process.env.LOCALAPPDATA;
+  if (!localAppData || !path.isAbsolute(localAppData)) {
     return null;
   }
   return path.join(localAppData, "Packages");
@@ -640,12 +640,15 @@ export function codexMicrosoftStoreBinaryCandidates(
     .sort();
 }
 
-export async function findCodexMicrosoftStoreBinary(probe = true): Promise<string | null> {
+export async function findCodexMicrosoftStoreBinary(
+  probe = true,
+  env?: NodeJS.ProcessEnv,
+): Promise<string | null> {
   if (process.platform !== "win32") {
     return null;
   }
 
-  const packageRoot = codexMicrosoftStorePackageRoot();
+  const packageRoot = codexMicrosoftStorePackageRoot(env);
   if (!packageRoot) {
     return null;
   }
@@ -658,7 +661,11 @@ export async function findCodexMicrosoftStoreBinary(probe = true): Promise<strin
   }
 
   for (const candidate of codexMicrosoftStoreBinaryCandidates(packageRoot, entries)) {
-    if (probe ? await probeExecutable(candidate) : await findExecutable(candidate, { probe })) {
+    if (
+      probe
+        ? await probeExecutable(candidate, { env })
+        : await findExecutable(candidate, { probe, env })
+    ) {
       return candidate;
     }
   }
@@ -666,10 +673,10 @@ export async function findCodexMicrosoftStoreBinary(probe = true): Promise<strin
   return null;
 }
 
-export async function findDefaultCodexBinary(): Promise<string | null> {
-  const pathBinary = await findExecutable("codex");
+export async function findDefaultCodexBinary(env?: NodeJS.ProcessEnv): Promise<string | null> {
+  const pathBinary = await findExecutable("codex", { env });
   if (pathBinary) return pathBinary;
-  return await findCodexMicrosoftStoreBinary();
+  return await findCodexMicrosoftStoreBinary(true, env);
 }
 
 async function resolveCodexLaunchPrefix(
@@ -684,12 +691,14 @@ async function resolveCodexLaunchPrefix(
     throw await defaultProviderExecutableError(
       launch.command,
       "Codex binary not found. Install the Codex CLI (https://github.com/openai/codex) and ensure it is available in your shell PATH.",
-      () => findCodexMicrosoftStoreBinary(false),
+      () => findCodexMicrosoftStoreBinary(false, launch.env),
     );
   }
   return {
     command:
-      launch.source === "override" ? launch.command : (availability.resolvedPath ?? launch.command),
+      launch.source === "override" && process.platform !== "win32"
+        ? launch.command
+        : (availability.resolvedPath ?? launch.command),
     args: launch.args,
   };
 }
@@ -702,19 +711,13 @@ const defaultCodexAppServerProcess: CodexAppServerProcessPort = {
 async function resolveCodexLaunch(
   runtimeSettings?: ProviderRuntimeSettings,
 ): Promise<ResolvedProviderLaunch> {
-  return resolveProviderLaunch({
-    commandConfig: runtimeSettings?.command,
-    defaultBinary: {
-      command: "codex",
-      resolvePath: findDefaultCodexBinary,
-    },
-  });
+  return resolveProviderRuntimeLaunch("codex", runtimeSettings);
 }
 
 async function checkCodexLaunchAvailable(launch: ResolvedProviderLaunch) {
   return checkProviderLaunchAvailable(launch, {
     command: "codex",
-    resolvePath: findDefaultCodexBinary,
+    resolvePath: () => findDefaultCodexBinary(launch.env),
   });
 }
 
@@ -8788,7 +8791,9 @@ export class CodexAppServerAgentClient implements AgentClient {
     const availability = await checkCodexLaunchAvailable(launch);
     if (!availability.available) return null;
     const command =
-      launch.source === "override" ? launch.command : (availability.resolvedPath ?? launch.command);
+      launch.source === "override" && process.platform !== "win32"
+        ? launch.command
+        : (availability.resolvedPath ?? launch.command);
     return {
       command,
       args: [...launch.args],

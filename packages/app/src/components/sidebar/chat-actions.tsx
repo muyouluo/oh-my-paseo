@@ -1,15 +1,13 @@
 import { useCallback, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View, type GestureResponderEvent } from "react-native";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import Archive from "lucide-react-native/icons/archive";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  useContextMenu,
-} from "@/components/ui/context-menu";
+import Pencil from "lucide-react-native/icons/pencil";
+import X from "lucide-react-native/icons/x";
+import Trash from "lucide-react-native/icons/trash";
+import Palette from "lucide-react-native/icons/palette";
+import { ContextMenu, ContextMenuContent, ContextMenuItem } from "@/components/ui/context-menu";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { useToast } from "@/contexts/toast-api-context";
@@ -96,30 +94,12 @@ function useArchiveChat({ agentId, serverId, workspaceId }: Identity) {
     }
   }, [agentId, serverId, t, archiveAgent, restore, toast]);
 }
-function More() {
-  const { t } = useTranslation();
-  const menu = useContextMenu();
-  const open = useCallback(
-    (event: GestureResponderEvent) => {
-      event.stopPropagation();
-      const { pageX: x, pageY: y } = event.nativeEvent;
-      menu.setAnchorRect({ x, y, width: 0, height: 0 });
-      menu.setOpen(true);
-    },
-    [menu],
-  );
-  return (
-    <PressHighlight
-      onPress={open}
-      style={styles.action}
-      accessibilityRole="button"
-      accessibilityLabel={t("workbenchIcons.more")}
-      testID="sidebar-chat-more"
-    >
-      <DensityIcon icon={Ellipsis} size="sm" color="foregroundMuted" />
-    </PressHighlight>
-  );
-}
+const renameGlyph = <DensityIcon icon={Pencil} size="sm" color="foregroundMuted" />;
+const changeGlyph = <DensityIcon icon={Palette} size="sm" color="foregroundMuted" />;
+const archiveGlyph = <DensityIcon icon={Archive} size="sm" color="foregroundMuted" />;
+const closeGlyph = <DensityIcon icon={X} size="sm" color="foregroundMuted" />;
+const discardGlyph = <DensityIcon icon={Trash} size="sm" color="foregroundMuted" />;
+
 export function ChatActions(props: Props) {
   const { agentId, workspaceId, serverId, title, tabId, hover, children } = props;
   const { t } = useTranslation();
@@ -155,24 +135,23 @@ export function ChatActions(props: Props) {
           <DensityIcon icon={Archive} size="sm" color="foregroundMuted" />
         </PressHighlight>
       ) : null}
-      {hover ? <More /> : null}
       <ContextMenuContent width={216} testID="sidebar-chat-menu">
         {agentId ? (
-          <ContextMenuItem onSelect={rename} testID="sidebar-rename-chat">
+          <ContextMenuItem leading={renameGlyph} onSelect={rename} testID="sidebar-rename-chat">
             {t("workbenchIcons.rename")}
           </ContextMenuItem>
         ) : null}
         {agentId ? (
-          <ContextMenuItem onSelect={icon} testID="sidebar-change-chat-icon">
+          <ContextMenuItem leading={changeGlyph} onSelect={icon} testID="sidebar-change-chat-icon">
             {t("workbenchIcons.change")}
           </ContextMenuItem>
         ) : null}
         {agentId && !child ? (
-          <ContextMenuItem onSelect={archive} testID="sidebar-archive-chat">
+          <ContextMenuItem leading={archiveGlyph} onSelect={archive} testID="sidebar-archive-chat">
             {t("workbenchIcons.archive")}
           </ContextMenuItem>
         ) : (
-          <ContextMenuItem onSelect={close}>
+          <ContextMenuItem leading={agentId ? closeGlyph : discardGlyph} onSelect={close}>
             {agentId ? t("common.actions.close") : t("workbenchIcons.discard")}
           </ContextMenuItem>
         )}

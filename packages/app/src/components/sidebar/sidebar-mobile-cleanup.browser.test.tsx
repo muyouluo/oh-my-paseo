@@ -381,11 +381,9 @@ describe("mobile sidebar project row cleanup", () => {
     const chevron = projectRow.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`,
     )!;
-    const more = projectRow.querySelector<HTMLElement>(
-      `[data-testid="sidebar-project-more-${PROJECT_ID}"]`,
-    )!;
-    expect(chevron.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-      more.getBoundingClientRect().right,
-    );
+    expect(chevron).not.toBeNull();
+    expect(projectRow.querySelector('[data-testid^="sidebar-project-more-"]')).toBeNull();
+    expect(container.querySelector('[data-testid^="sidebar-workspace-kebab-"]')).toBeNull();
+    expect(container.querySelector('[data-testid="sidebar-archived-group"]')).toBeNull();
   });
 });

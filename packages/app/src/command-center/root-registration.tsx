@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
+import Archive from "lucide-react-native/icons/archive";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import CircleDashed from "lucide-react-native/icons/circle-dashed";
@@ -36,6 +37,7 @@ import {
   buildSettingsRoute,
 } from "@/utils/host-routes";
 import type { CommandCenterContribution, CommandCenterIconProps } from "./contributions";
+import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID } from "./sublist";
 import { getCommandCenterIcon } from "./icon";
 import { useCommandCenterActionRunner, useCommandCenterActions } from "./provider";
 import { buildGroupingContribution, buildThemeSublistContribution } from "./root-contributions";
@@ -67,6 +69,7 @@ const ThemedArrowLeftRight = withUnistyles(ArrowLeftRight, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
 const BrowserHostCopyIcon = getCommandCenterIcon(Copy);
+const ArchiveIcon = getCommandCenterIcon(Archive);
 const ThemeIcon = getCommandCenterIcon(Palette);
 
 function PlusIcon({ size }: CommandCenterIconProps) {
@@ -177,6 +180,27 @@ export function CommandCenterRootActions() {
           sectionTitle: t("shell.commandCenter.actions"),
           icon: PlusIcon,
           shortcutKeys: shortcutKeys("paseo/workspace.new"),
+        },
+      },
+      {
+        id: COMMAND_CENTER_ARCHIVED_SUBLIST_ID,
+        group: "actions",
+        groupRank: 0,
+        rank: 4,
+        keywords: ["archived", "restore", "workspaces"],
+        visibility: "query",
+        presentation: {
+          kind: "action",
+          title: t("shell.commandCenter.archivedWorkspaces"),
+          sectionTitle: t("shell.commandCenter.actions"),
+          icon: ArchiveIcon,
+          testId: "command-center-archived-workspaces",
+        },
+        sublist: {
+          kind: "archived-workspaces",
+          id: COMMAND_CENTER_ARCHIVED_SUBLIST_ID,
+          title: t("shell.commandCenter.archivedWorkspaces"),
+          placeholder: t("shell.commandCenter.archivedPlaceholder"),
         },
       },
       {

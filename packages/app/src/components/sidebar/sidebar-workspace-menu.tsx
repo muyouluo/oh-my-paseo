@@ -21,6 +21,7 @@ import Circle from "lucide-react-native/icons/circle";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Copy from "lucide-react-native/icons/copy";
 import MoreVertical from "lucide-react-native/icons/ellipsis-vertical";
+import Palette from "lucide-react-native/icons/palette";
 import Pencil from "lucide-react-native/icons/pencil";
 import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
@@ -76,6 +77,7 @@ const ThemedCopy = withUnistyles(Copy);
 const ThemedArchive = withUnistyles(Archive);
 const ThemedCheckSquare = withUnistyles(CheckSquare);
 const ThemedCircle = withUnistyles(Circle);
+const ThemedPalette = withUnistyles(Palette);
 const ThemedPencil = withUnistyles(Pencil);
 const ThemedCircleCheck = withUnistyles(CircleCheck);
 const ThemedPin = withUnistyles(Pin);
@@ -83,6 +85,7 @@ const ThemedPinOff = withUnistyles(PinOff);
 const ThemedTag = withUnistyles(Tag);
 
 const copyLeadingIcon = <ThemedCopy size={14} uniProps={foregroundMutedColorMapping} />;
+export const changeIconLeading = <ThemedPalette size={14} uniProps={foregroundMutedColorMapping} />;
 const renameLeadingIcon = <ThemedPencil size={14} uniProps={foregroundMutedColorMapping} />;
 const markAsReadLeadingIcon = (
   <ThemedCircleCheck size={14} uniProps={foregroundMutedColorMapping} />
@@ -93,12 +96,7 @@ const archiveLeadingIcon = <ThemedArchive size={14} uniProps={foregroundMutedCol
 const pinLeadingIcon = <ThemedPin size={14} uniProps={foregroundMutedColorMapping} />;
 const unpinLeadingIcon = <ThemedPinOff size={14} uniProps={foregroundMutedColorMapping} />;
 
-/** Pointer-only, so it is always the kebab's pointer size. */
 const ARCHIVE_BUTTON_SIZE = 18;
-/** Keeps a press aimed at the kebab from landing on the one-click archive. */
-const ARCHIVE_BUTTON_KEBAB_GAP = 8;
-/** The width the archive button and its gap take up left of the kebab. */
-export const ARCHIVE_BUTTON_FOOTPRINT = ARCHIVE_BUTTON_SIZE + ARCHIVE_BUTTON_KEBAB_GAP;
 
 const triggerIconProps = densityIconProps("sm", foregroundMutedColorMapping);
 const triggerIconHoveredProps = densityIconProps("sm", foregroundColorMapping);
@@ -111,7 +109,7 @@ function renderArchiveIcon({ hovered }: PressableStateCallbackType & { hovered?:
   return <ThemedArchive uniProps={hovered ? triggerIconHoveredProps : triggerIconProps} />;
 }
 
-/** One-click archive beside the kebab, for pointer rows that reveal it on hover. */
+/** One-click archive for pointer rows. Touch rows keep their menu trigger. */
 export function SidebarWorkspaceArchiveButton({
   workspaceKey,
   onArchive,
@@ -289,6 +287,7 @@ function SidebarWorkspaceMenuItems({
       {serverId && workspaceId ? (
         <WorkspaceMenuItem
           surface={surface}
+          leading={changeIconLeading}
           onSelect={changeSymbol}
           testID="sidebar-workspace-icon"
         >
@@ -625,12 +624,9 @@ const styles = StyleSheet.create((theme) => ({
   triggerHovered: {
     backgroundColor: theme.colors.interactionHighlight,
   },
-  // The kebab's box without its offsets: the archive glyph fills its view box, so it needs
-  // none of the nudging the three dots do.
   archiveButton: {
     width: ARCHIVE_BUTTON_SIZE,
     height: ARCHIVE_BUTTON_SIZE,
-    marginRight: ARCHIVE_BUTTON_KEBAB_GAP,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,

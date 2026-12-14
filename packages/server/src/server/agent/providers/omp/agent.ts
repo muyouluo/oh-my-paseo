@@ -58,7 +58,7 @@ import {
   buildProviderUsageLaunch,
   checkProviderLaunchAvailable,
   createProviderEnv,
-  resolveProviderLaunch,
+  resolveProviderRuntimeLaunch,
   type ProviderRuntimeSettings,
   type ResolvedProviderLaunch,
 } from "../../provider-launch-config.js";
@@ -3125,9 +3125,6 @@ export class OmpAgentClient implements AgentClient {
   }
 
   private async resolveOmpLaunch(): Promise<ResolvedProviderLaunch> {
-    return resolveProviderLaunch({
-      commandConfig: this.runtimeSettings?.command,
-      defaultBinary: "omp",
-    });
+    return resolveProviderRuntimeLaunch("omp", this.runtimeSettings);
   }
 }

@@ -32,6 +32,7 @@ Windows、Android 和 Web 共用一个 R 编号。当前编号保存在 `package
 
 - Antigravity 使用 `agy acp`。Windows 额外检查用户目录下的标准安装位置和 Codex 安装器重定向位置。只安装图形界面时还需 CLI。
 - DeepSeek Harness 由内置插件 `deepseek-harness-provider` 提供，使用 `dsh --profile acp`。Windows 还检查用户的 npm 启动脚本。服务商的账号、模型和授权设置沿用对应 CLI。若模型列表缺项，先检查设置中当前主机的服务商状态和模型筛选，再检查 CLI 登录。手机和网页不需要单独安装 CLI。
+- DeepSeek Harness 启动时就确定能否接收图片。默认启动命令会通过 `--patch` 使用 `deepseek-official / deepseek-flash` 声明图片能力，实际请求仍使用会话选择的模型。若自行指定了其他命令、启动参数，或已在 `profiles/acp/cordis.patch.yml` 或主目录的 `cordis.patch.yml` 中配置 `id: acp`，请确认该配置的 `provider` 和 `model` 支持图片。修改后需新建 ACP 连接。
 - 先查明确设置的路径和 PATH，再检查 Windows 的补充路径。手工指定的路径无效时不会偷偷切换到其他副本。选择助手后先确认运行权限。
 
 ## 构建与发布约定

@@ -2,7 +2,11 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { Logger } from "pino";
 import { z } from "zod";
 
-import { createProviderEnv, type ProviderRuntimeSettings } from "../../provider-launch-config.js";
+import {
+  createProviderEnv,
+  resolveWindowsProviderCommand,
+  type ProviderRuntimeSettings,
+} from "../../provider-launch-config.js";
 import {
   JSONL_RPC_NO_TIMEOUT,
   JsonlRpcProcess,
@@ -82,7 +86,7 @@ export class OmpCliRuntime implements OmpRuntime {
     let process: JsonlRpcProcess;
     try {
       input.signal?.throwIfAborted();
-      ({ env, process } = this.spawnOmp(input, integrationExtension.path));
+      ({ env, process } = await this.spawnOmp(input, integrationExtension.path));
     } catch (error) {
       await integrationExtension.cleanup();
       throw error;
@@ -106,10 +110,10 @@ export class OmpCliRuntime implements OmpRuntime {
     }
   }
 
-  private spawnOmp(
+  private async spawnOmp(
     input: OmpStartSessionInput,
     extensionPath: string,
-  ): { env: Record<string, string>; process: JsonlRpcProcess } {
+  ): Promise<{ env: Record<string, string>; process: JsonlRpcProcess }> {
     const launch = buildOmpLaunch({
       command: this.command,
       runtimeSettings: this.options.runtimeSettings,
@@ -125,12 +129,13 @@ export class OmpCliRuntime implements OmpRuntime {
     launch.env = env;
     const [command, ...args] = launch.argv;
     const processLaunch: JsonlRpcLaunch = {
-      command,
+      command: await resolveWindowsProviderCommand(command, env),
       args,
       cwd: launch.cwd,
       env: launch.env,
       wrap: launch.wrap,
     };
+    input.signal?.throwIfAborted();
     const spawn = this.spawnProcess;
     const process = new JsonlRpcProcess({
       launch: processLaunch,

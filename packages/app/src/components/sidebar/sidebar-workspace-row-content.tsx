@@ -36,10 +36,7 @@ import type { Theme } from "@/styles/theme";
 import { OpenWorkspaceChats } from "@/components/sidebar/open-workspace-chats";
 import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
 import { SCRIM_WIDTH, TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
-import {
-  ARCHIVE_BUTTON_FOOTPRINT,
-  SidebarWorkspaceArchiveButton,
-} from "@/components/sidebar/sidebar-workspace-menu";
+import { SidebarWorkspaceArchiveButton } from "@/components/sidebar/sidebar-workspace-menu";
 import { useWorkspaceLabelDefinitions } from "@/workspace-labels";
 
 const checkedIconMapping = (theme: Theme) => ({
@@ -67,7 +64,7 @@ export function SidebarWorkspaceRowFrame({
   selected: boolean;
   isCreating?: boolean;
   isDragging?: boolean;
-  /** Hover would fade the kebab in over the title being edited and open the hover card. */
+  /** Keep hover actions and the hover card out of the title editor. */
   isEditingTitle?: boolean;
   /** Hover cards would cover neighbouring rows while the user clicks through a selection. */
   isSelectionMode?: boolean;
@@ -129,7 +126,8 @@ export function SidebarWorkspaceRowFrame({
       </WorkspaceHoverCard>
     );
   };
-  if (isCreating || isSelectionMode || isEditingTitle || isDragging || showArchiveIndicator)
+  // Keep the chat controls mounted during inline rename so the editor keeps the row width.
+  if (isCreating || isSelectionMode || isDragging || showArchiveIndicator)
     return row(false, workspace.statusBucket);
   return (
     <OpenWorkspaceChats workspace={workspace} selected={selected}>
@@ -423,10 +421,10 @@ export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => ({
     lineHeight: 14,
   },
   hidden: { opacity: 0 },
-  // The time or diff ends on the rail's visible edge, past the slot's; the kebab overlay keeps the
+  // The time or diff ends on the rail's visible edge, past the slot's; the action overlay keeps the
   // slot's edge and its scrim reaches the text's.
   trailingText: { marginRight: TRAILING_TEXT_END_MARGIN },
-  // Stays position:relative at zero width so the absolutely-positioned kebab keeps
+  // Stays position:relative at zero width so the absolutely-positioned action keeps
   // anchoring to the same right edge whether or not the slot holds anything.
   trailingActionSlot: {
     position: "relative",
@@ -468,7 +466,7 @@ export type SidebarWorkspaceTrailingPresentation = "visible" | "hidden" | "absen
  * into each of them and immediately drifted — one call site kept hiding the diff after the
  * others stopped.
  *
- * The trailing content survives the kebab on hover and fades under the scrim instead of
+ * The trailing content survives the archive action on hover and fades under the scrim instead of
  * blinking out. Touch has no hover, so its permanent kebab still hides the content outright
  * rather than scrimming an unhovered row whose background doesn't match the gradient.
  */
@@ -524,20 +522,16 @@ export function resolveTrailingActionVisibility({
     };
   }
 
-  const showKebab = Boolean(allowRowActions && (isHovered || isTouchPlatform)) && !showShortcut;
+  const showKebab = allowRowActions && isTouchPlatform && !showShortcut;
+  const showArchiveButton = allowRowActions && !isTouchPlatform && isHovered && !showShortcut;
   let trailingPresentation: SidebarWorkspaceTrailingPresentation = "absent";
   if (hasContent) trailingPresentation = showShortcut ? "hidden" : "visible";
   return {
     trailingPresentation,
     showKebab,
-    // One-click archive is a pointer affordance: on touch it would sit a few pixels from the
-    // kebab and turn a miss into an archive.
-    showArchiveButton: showKebab && isHovered && !isTouchPlatform,
+    showArchiveButton,
     showArchivingSpinner: false,
-    // The scrim paints the row's own hover background, so it can only be drawn on a hovered
-    // row — over an unhovered one the gradient fades to the wrong color. That is also why
-    // touch, which shows the kebab without ever hovering, never gets one.
-    showScrim: showKebab && isHovered,
+    showScrim: showArchiveButton,
     renderSlot: allowRowActions || hasTrailing,
     reserveSlotWidth,
   };
@@ -593,13 +587,10 @@ export function SidebarWorkspaceTrailingActionOverlay({
   children,
 }: {
   visible: boolean;
-  /** Fade the row into the kebab when something (the diff stat) is still rendered behind it. */
+  /** Fade the row into the trailing action when something (the diff stat) is still rendered behind it. */
   scrimBackdrop?: SidebarSurfaceBackdrop;
   workspaceKey: string;
-  /**
-   * Shows the archive button left of the kebab. It overlays the title like the kebab does, so
-   * the scrim widens to cover it rather than the slot reserving its width.
-   */
+  /** Overlays the title without changing the row width. */
   onArchiveButtonPress?: () => void;
   /** Replaces hover actions with a neutral spinner in the same trailing slot. */
   showArchiveIndicator?: boolean;
@@ -634,13 +625,13 @@ export function SidebarWorkspaceTrailingActionOverlay({
       </>
     );
   }
-  if (!visible || !children) return null;
+  if (!visible || (!children && !onArchiveButtonPress)) return null;
   return (
     <>
       {scrimBackdrop ? (
         <TrailingActionScrim
           backdrop={scrimBackdrop}
-          width={onArchiveButtonPress ? SCRIM_WIDTH + ARCHIVE_BUTTON_FOOTPRINT : SCRIM_WIDTH}
+          width={SCRIM_WIDTH}
           overhang={TRAILING_TEXT_OVERHANG}
           testID="sidebar-workspace-trailing-scrim"
         />

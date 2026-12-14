@@ -6,13 +6,6 @@ import FolderPlus from "lucide-react-native/icons/folder-plus";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
-import QrCode from "lucide-react-native/icons/qr-code";
-import Ellipsis from "lucide-react-native/icons/ellipsis";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { SidebarFooterMenuTrigger } from "@/components/sidebar/sidebar-footer-menu-trigger";
-import { PairDeviceModal } from "@/devices/pair-device-modal";
-import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
-import { useHosts } from "@/runtime/host-runtime";
 import { useTranslation } from "react-i18next";
 import {
   memo,
@@ -49,11 +42,7 @@ import { SidebarSeparator } from "@/components/sidebar/sidebar-separator";
 import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-scroll";
 import { SidebarToastRegion, SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
 import { SidebarSelectionHost } from "@/sidebar-selection";
-import {
-  SidebarNavRows,
-  useOpenNewWorkspace,
-  useVisibleSidebarNavItems,
-} from "@/components/sidebar/sidebar-nav-rows";
+import { SidebarNavRows, useVisibleSidebarNavItems } from "@/components/sidebar/sidebar-nav-rows";
 import { SidebarFooterIconHighlight } from "@/components/sidebar/sidebar-footer-icon-highlight";
 import { SidebarHelpMenu } from "@/components/sidebar/sidebar-help-menu";
 import { SidebarHostPicker } from "@/components/sidebar/sidebar-host-picker";
@@ -139,7 +128,6 @@ function DevBuildBadge({ label }: { label: string }) {
 interface SidebarLabels {
   addProject: string;
   hosts: string;
-  newWorkspace: string;
   schedules: string;
   search: string;
   settings: string;
@@ -213,7 +201,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
     (): SidebarLabels => ({
       addProject: t("sidebar.actions.addProject"),
       hosts: t("sidebar.actions.hosts"),
-      newWorkspace: t(builtinSidebarNavLabelKey("new-workspace")),
       schedules: t(builtinSidebarNavLabelKey("schedules")),
       search: t(builtinSidebarNavLabelKey("search")),
       settings: t("sidebar.actions.settings"),
@@ -406,12 +393,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
             />
           </SidebarListTopScrimProvider>
 
-          {!isCompactLayout ? (
-            <>
-              <SidebarCalloutSlot />
-              <PairPhoneShortcut />
-            </>
-          ) : null}
+          {!isCompactLayout ? <SidebarCalloutSlot /> : null}
 
           {!isCompactLayout ? (
             <SidebarFooter
@@ -466,9 +448,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
                 isCompact={isCompactLayout}
                 isDocked={isDocked}
                 active={active}
-                closeSidebar={closeSidebar}
                 searchLabel={labels.search}
-                newWorkspaceLabel={labels.newWorkspace}
               />
 
               <PhoneSidebarChrome
@@ -608,29 +588,17 @@ const SidebarTopChrome = memo(function SidebarTopChrome({
   isCompact,
   isDocked,
   active,
-  closeSidebar,
   searchLabel,
-  newWorkspaceLabel,
 }: {
   isCompact: boolean;
   isDocked: boolean;
   active: boolean;
-  closeSidebar: () => void;
   searchLabel: string;
-  newWorkspaceLabel: string;
 }) {
   if (isCompact) {
     return <WindowChromeSafeArea placement="below" />;
   }
-  return (
-    <DesktopSidebarTopChrome
-      isDocked={isDocked}
-      active={active}
-      closeSidebar={closeSidebar}
-      searchLabel={searchLabel}
-      newWorkspaceLabel={newWorkspaceLabel}
-    />
-  );
+  return <DesktopSidebarTopChrome isDocked={isDocked} active={active} searchLabel={searchLabel} />;
 });
 
 // The wordmark and the keyboard shortcut share the same filtered recent-workspace
@@ -669,30 +637,18 @@ function WorkspaceMenu() {
 function DesktopSidebarTopChrome({
   isDocked,
   active,
-  closeSidebar,
   searchLabel,
-  newWorkspaceLabel,
 }: {
   isDocked: boolean;
   active: boolean;
-  closeSidebar: () => void;
   searchLabel: string;
-  newWorkspaceLabel: string;
 }) {
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
   const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
   const searchKeys = useShortcutKeys(builtinSidebarNavShortcutAction("search"));
-  const newWorkspaceKeys = useShortcutKeys(builtinSidebarNavShortcutAction("new-workspace"));
   const handleSearch = useCallback(() => {
     setCommandCenterOpen(true);
   }, [setCommandCenterOpen]);
-  const handleNewWorkspace = useOpenNewWorkspace(closeSidebar);
-  const { t } = useTranslation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const shortcut = useMemo(
-    () => (newWorkspaceKeys ? <Shortcut chord={newWorkspaceKeys} /> : null),
-    [newWorkspaceKeys],
-  );
   const showSidebarToggle = !hasTopLeftWindowControls && (isDocked || active);
 
   return (
@@ -714,73 +670,12 @@ function DesktopSidebarTopChrome({
             shortcutKeys={searchKeys}
           />
         </View>
-        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-          <SidebarFooterMenuTrigger
-            icon={Ellipsis}
-            label={t("sidebar.actions.moreActions")}
-            menuOpen={menuOpen}
-            testID="sidebar-global-new-workspace"
-          />
-          <DropdownMenuContent side="bottom" align="end" offset={6} width={222}>
-            <DropdownMenuItem
-              testID="sidebar-global-new-workspace-item"
-              onSelect={handleNewWorkspace}
-              trailing={shortcut}
-            >
-              {newWorkspaceLabel}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </View>
     </View>
   );
 }
 
-function PairPhoneShortcut() {
-  const { t } = useTranslation();
-  const hosts = useHosts();
-  const selected = useActiveWorkspaceSelection();
-  const localId = useLocalDaemonServerId();
-  const target =
-    hosts.find((host) => host.serverId === selected?.serverId) ??
-    hosts.find((host) => host.serverId === localId) ??
-    (hosts.length === 1 ? hosts[0] : undefined);
-  // Freeze the selected host for the lifetime of the dialog, even if navigation changes.
-  const [pairing, setPairing] = useState<{ serverId: string; label: string } | null>(null);
-  const open = useCallback(() => {
-    if (target) setPairing({ serverId: target.serverId, label: target.label });
-  }, [target]);
-  const close = useCallback(() => setPairing(null), []);
-  const label = t("workbench.pairPhone");
-  return (
-    <>
-      {target ? (
-        <View style={styles.pairAction}>
-          <SidebarQuickAction
-            onPress={open}
-            testID="sidebar-pair-phone"
-            label={label}
-            detail={target.label}
-            icon={QrCode}
-          />
-        </View>
-      ) : null}
-      {pairing ? (
-        <PairDeviceModal
-          visible
-          title={`${label} · ${pairing.label}`}
-          serverId={pairing.serverId}
-          onClose={close}
-          testID="sidebar-pair-sheet"
-        />
-      ) : null}
-    </>
-  );
-}
-
 function SidebarQuickAction({
-  iconOnly = false,
-  detail,
   onPress,
   testID,
   label,
@@ -792,8 +687,6 @@ function SidebarQuickAction({
   label: string;
   icon: LucideIcon;
   shortcutKeys?: ReturnType<typeof useShortcutKeys>;
-  iconOnly?: boolean;
-  detail?: string;
 }) {
   return (
     <Tooltip delayDuration={300} enabledOnDesktop enabledOnMobile={false}>
@@ -803,36 +696,23 @@ function SidebarQuickAction({
         nativeID={testID}
         collapsable={false}
         accessible
-        accessibilityLabel={detail ? `${label} · ${detail}` : label}
+        accessibilityLabel={label}
         accessibilityRole="button"
         dataSet={WINDOW_NO_DRAG_DATASET}
         onPress={onPress}
       >
         {({ hovered }) => (
-          <View
-            style={[
-              styles.actionBody,
-              iconOnly && styles.composeAction,
-              hovered && styles.actionHover,
-            ]}
-          >
+          <View style={[styles.actionBody, hovered && styles.actionHover]}>
             <DensityIcon
               icon={icon}
               size="md"
-              color={iconOnly || hovered ? "foreground" : "foregroundMuted"}
+              color={hovered ? "foreground" : "foregroundMuted"}
               strokeWidth={1.65}
             />
-            {iconOnly ? null : (
-              <Text style={[styles.actionLabel, hovered && styles.actionActive]} numberOfLines={1}>
-                {label}
-              </Text>
-            )}
-            {detail ? (
-              <Text style={styles.actionDetail} numberOfLines={1}>
-                {detail}
-              </Text>
-            ) : null}
-            {shortcutKeys && !iconOnly ? <Shortcut chord={shortcutKeys} /> : null}
+            <Text style={[styles.actionLabel, hovered && styles.actionActive]} numberOfLines={1}>
+              {label}
+            </Text>
+            {shortcutKeys ? <Shortcut chord={shortcutKeys} /> : null}
           </View>
         )}
       </TooltipTrigger>
@@ -1200,7 +1080,6 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderColor: "transparent",
   },
-  composeAction: { width: 34, justifyContent: "center", paddingHorizontal: 0 },
   actionHover: { backgroundColor: theme.colors.surfaceSidebarHover },
   actionLabel: {
     color: theme.colors.foregroundMuted,
@@ -1209,15 +1088,6 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
   },
   actionActive: { color: theme.colors.foreground },
-  pairAction: {
-    paddingHorizontal: LIST_INSET,
-    paddingVertical: theme.spacing[0.5],
-  },
-  actionDetail: {
-    maxWidth: "49%",
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.sm,
-  },
   devBuildBadge: {
     maxWidth: "45%",
     marginRight: theme.spacing[2],

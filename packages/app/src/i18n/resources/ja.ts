@@ -1580,6 +1580,7 @@ export const ja: TranslationResources = {
     showSteps: "すべての手順を表示",
     restoreGrouped: "グループ表示に戻す",
     connectHost: "Oh My Paseo を実行しているパソコンに接続して、会話を再開できます。",
+    workspaceTools: "ワークスペースツール",
     focusMode: "集中モード",
     splitPane: "ペインを分割",
     launchOptions: "起動オプション",

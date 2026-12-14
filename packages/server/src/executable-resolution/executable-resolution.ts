@@ -41,7 +41,9 @@ async function enumerateCandidates(
   env?: ProcessEnvRecord,
   probe = true,
 ): Promise<string[]> {
-  const rawPath = env?.PATH !== undefined ? env.PATH : process.env.PATH;
+  // A spread of Windows process.env is case-sensitive and often contains "Path".
+  const rawPath =
+    env?.PATH ?? (process.platform === "win32" ? env?.Path : undefined) ?? process.env.PATH;
   const absolutePathDirs = extractAbsolutePathDirs(rawPath);
   if (absolutePathDirs.length === 0) {
     return [];
@@ -193,8 +195,8 @@ async function isLocalExecutable(candidate: string): Promise<boolean> {
 export interface ExecutableResolutionOptions {
   probeTimeoutMs?: number;
   env?: ProcessEnvRecord;
-  /** When false, resolves using the same candidate rules (including Windows WinGet fallback) without spawning `--version`. */
-  probe?: boolean;
+  /** False skips --version. Windows launchers can probe only when choosing between installations. */
+  probe?: boolean | "if-ambiguous";
 }
 
 export async function findExecutable(
@@ -211,18 +213,20 @@ export async function findExecutable(
     return null;
   }
 
-  const checkCandidate = probe
-    ? (command: string, timeout: number) =>
-        probeExecutable(command, { probeTimeoutMs: timeout, env })
-    : (command: string) => isLocalExecutable(command);
+  function checkCandidate(command: string, timeout: number, multiple = false) {
+    return probe === true || (probe === "if-ambiguous" && multiple)
+      ? probeExecutable(command, { probeTimeoutMs: timeout, env })
+      : isLocalExecutable(command);
+  }
 
   if (process.platform === "win32") {
     return windowsExecutableResolution.find(trimmed, {
-      enumeratePathCandidates: (command) => enumerateCandidates(command, env, probe),
+      enumeratePathCandidates: (command) => enumerateCandidates(command, env, false),
       probeExecutable: checkCandidate,
       exists: existsSync,
       localAppData: env?.LOCALAPPDATA,
       appData: env?.APPDATA,
+      userProfile: env?.USERPROFILE,
       probeTimeoutMs,
     });
   }
@@ -231,7 +235,7 @@ export async function findExecutable(
     return (await checkCandidate(trimmed, probeTimeoutMs)) ? trimmed : null;
   }
 
-  const candidates = await enumerateCandidates(trimmed, env, probe);
+  const candidates = await enumerateCandidates(trimmed, env, probe === true);
   for (const candidate of candidates) {
     if (await checkCandidate(candidate, probeTimeoutMs)) {
       return candidate;

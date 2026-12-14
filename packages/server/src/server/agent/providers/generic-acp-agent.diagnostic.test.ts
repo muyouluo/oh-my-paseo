@@ -1,5 +1,5 @@
 import { buildProviderRegistry } from "../provider-registry.js";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -24,6 +24,37 @@ function historyBudgetClock(): () => number {
 }
 
 describe("GenericACPAgentClient diagnostics", () => {
+  test.runIf(process.platform === "win32")(
+    "probes and connects to Cursor outside PATH",
+    async () => {
+      await withFakeACPAgent("success", async (scriptPath, mode, root) => {
+        const bin = path.join(root, "cursor-agent");
+        await mkdir(bin);
+        const command = path.join(bin, "cursor-agent.cmd");
+        await writeFile(
+          command,
+          [
+            "@echo off",
+            'if "%1"=="--version" (echo cursor-fixture-version & exit /b 0)',
+            'if not "%1"=="acp" exit /b 1',
+            `"${process.execPath}" "${scriptPath}" ${mode}`,
+          ].join("\r\n"),
+        );
+        const client = new GenericACPAgentClient({
+          logger: createTestLogger(),
+          command: ["cursor-agent", "acp"],
+          env: { PATH: root, LOCALAPPDATA: root, APPDATA: root, USERPROFILE: root },
+          diagnosticPhaseTimeoutMs: TEST_ACP_TIMEOUT_MS,
+        });
+        await expect(client.isAvailable()).resolves.toBe(true);
+        const { diagnostic } = await client.getDiagnostic();
+        expect(diagnostic).toContain(command);
+        expect(diagnostic).toContain("cursor-fixture-version");
+        expect(diagnostic).toContain("ACP session/new: ok");
+      });
+    },
+  );
+
   test("filters empty ACP sessions by replaying history and returns prompt previews", async () => {
     await withFakeACPAgent("history-list", async (scriptPath, mode, testDir) => {
       const closeTracePath = path.join(testDir, "session-close.jsonl");

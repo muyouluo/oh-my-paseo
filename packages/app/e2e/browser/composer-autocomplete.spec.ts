@@ -210,8 +210,7 @@ function createHeldReply(): {
 }
 
 async function openAppWideNewWorkspace(page: Page): Promise<void> {
-  await page.getByTestId("sidebar-global-new-workspace").first().click();
-  await page.getByTestId("sidebar-global-new-workspace-item").click();
+  await page.keyboard.press("ControlOrMeta+n");
   await page.waitForURL((url) => url.pathname === "/new", { timeout: 30_000 });
 }
 

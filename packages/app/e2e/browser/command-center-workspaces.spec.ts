@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect } from "@playwright/test";
 import { test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
+import { openArchivedListFromSearch } from "../support/helpers/workspace-recovery";
 import { createIdleAgent, createMockIdleAgent } from "../support/helpers/archive-tab";
 import { expectAgentTabActive } from "../support/helpers/launcher";
 import {
@@ -215,14 +216,14 @@ test.describe("Command center workspaces", () => {
       title: "Billing cleanup",
     });
     try {
-      await createIdleAgent(archived.client, {
+      await createMockIdleAgent(archived.client, {
         cwd: archived.repoPath,
         workspaceId: archived.workspaceId,
         title: "Audit invoice totals",
       });
       expect((await archived.client.archiveWorkspace(archived.workspaceId)).error).toBeNull();
       await gotoAppShell(page);
-      const panel = await openCommandCenter(page);
+      const panel = await openArchivedListFromSearch(page);
       const input = panel.getByTestId("command-center-input");
       const activeRow = panel.getByTestId(
         `command-center-workspace-${getServerId()}:${active.workspaceId}`,
@@ -230,6 +231,14 @@ test.describe("Command center workspaces", () => {
       const archivedRow = panel.getByTestId(
         `command-center-workspace-${getServerId()}:${archived.workspaceId}`,
       );
+
+      await test.step("search can list all archives without a permanent sidebar group", async () => {
+        await expect(page.getByTestId("sidebar-archived-group")).toHaveCount(0);
+        await expect(archivedRow).toBeVisible({ timeout: 30_000 });
+        await expect(activeRow).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(input).toHaveValue("");
+      });
 
       await test.step("an empty query never lists archived workspaces", async () => {
         await selectCommandCenterTab(panel, "Workspaces");

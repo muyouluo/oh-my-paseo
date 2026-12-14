@@ -57,7 +57,7 @@ test("developer toasts leave concurrent sidebar layout checks uninterrupted", as
   await gotoAppShell(page);
   await showDeveloperToast(page);
   await expect(page.locator('[data-testid="sidebar-search"]:visible')).toBeVisible();
-  await expect(page.locator('[data-testid="sidebar-global-new-workspace"]:visible')).toBeVisible();
+  await expect(page.locator('[data-testid="sidebar-global-new-workspace"]:visible')).toHaveCount(0);
   await expectFooterIconRow(page, { usageIcon: false });
   await expect(page.locator("#error-toast")).toBeHidden();
 });
@@ -120,9 +120,9 @@ test.describe("Sidebar items in Appearance settings", () => {
     await gotoAppShell(page);
 
     await expect(page.locator('[data-testid="sidebar-search"]:visible')).toBeVisible();
-    await expect(
-      page.locator('[data-testid="sidebar-global-new-workspace"]:visible'),
-    ).toBeVisible();
+    await expect(page.locator('[data-testid="sidebar-global-new-workspace"]:visible')).toHaveCount(
+      0,
+    );
     await expect(page.locator('[data-testid="sidebar-schedules"]:visible')).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
     await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);
@@ -147,9 +147,9 @@ test.describe("Sidebar items in Appearance settings", () => {
       timeout: 30_000,
     });
     await expect(page.locator('[data-testid="sidebar-search"]:visible')).toBeVisible();
-    await expect(
-      page.locator('[data-testid="sidebar-global-new-workspace"]:visible'),
-    ).toBeVisible();
+    await expect(page.locator('[data-testid="sidebar-global-new-workspace"]:visible')).toHaveCount(
+      0,
+    );
     await expect(page.locator('[data-testid="sidebar-schedules"]:visible')).toBeVisible();
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
     await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);

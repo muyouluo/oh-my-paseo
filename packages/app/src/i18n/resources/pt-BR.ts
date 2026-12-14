@@ -1592,6 +1592,7 @@ export const ptBR: TranslationResources = {
     showSteps: "Mostrar todas as etapas",
     restoreGrouped: "Agrupar etapas novamente",
     connectHost: "Conecte-se ao computador com o Oh My Paseo para retomar suas conversas.",
+    workspaceTools: "Ferramentas do espaço de trabalho",
     focusMode: "Foco",
     splitPane: "Dividir painel",
     launchOptions: "Opções de inicialização",
