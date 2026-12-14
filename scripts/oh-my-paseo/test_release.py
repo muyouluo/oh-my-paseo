@@ -20,6 +20,18 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.begin_release(manifest, stamp, 15)
 
+    def test_windows_zip_paths_are_portable_and_unambiguous(self):
+        from zipfile import ZipInfo
+        win = ZipInfo(r"win-unpacked\resources\app.asar")
+        normal = ZipInfo("win-unpacked/resources/app.asar")
+        self.assertIs(release.zip_entries([win])[normal.filename], win)
+        with self.assertRaises(ValueError):
+            release.zip_entries([win, normal])
+        for path in (r"..\file", r"a\..\file", r"\\server\file", r"C:\file",
+                     "/absolute", "a/../file", "a//file", "a/./file", "a\0file"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                release.zip_entries([ZipInfo(path)])
+
     def setUp(self):
         self.tag = "oh-my-paseo-r14"
         self.checksum = "a" * 64
@@ -63,6 +75,24 @@ class ReleaseTests(unittest.TestCase):
                 gh.snapshot({**self.draft, field: value}, self.tag, self.checksum, draft=True)
         with self.assertRaises(ValueError):
             gh.snapshot(self.draft, self.tag, "b" * 64, draft=True)
+
+    def test_publish_requires_green_ci_and_same_draft(self):
+        verified = gh.snapshot(self.draft, self.tag, self.checksum, draft=True)
+        with patch.object(gh, "api") as api, patch.object(gh, "draft_for", return_value=self.draft):
+            for state in (None, "failure", "cancelled"):
+                api.return_value = {"workflow_runs": [{"event": "push", "conclusion": state}]}
+                with self.assertRaises(ValueError):
+                    gh.publish(self.tag, self.checksum, "commit", verified)
+            green = {"workflow_runs": [{"event": "push", "conclusion": "success"}]}
+            api.return_value = green
+            with self.assertRaises(ValueError):
+                gh.publish(self.tag, self.checksum, "commit", "changed")
+            self.assertTrue(all(call.args[0].startswith("actions/") for call in api.call_args_list))
+            api.side_effect = [green, {**self.draft, "draft": False, "html_url": "test release"}]
+            gh.publish(self.tag, self.checksum, "commit", verified)
+            self.assertEqual(api.call_args.args[:3], ("releases/42", "--method", "PATCH"))
+            self.assertIn("draft=false", api.call_args.args)
+            self.assertIn("make_latest=true", api.call_args.args)
 
     def test_public_update_requires_exact_installer_and_android_links(self):
         public = {**self.draft, "draft": False}

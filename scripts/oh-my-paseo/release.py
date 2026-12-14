@@ -25,27 +25,43 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def zip_entries(members):
+    # .NET Framework may write backslashes. Python normalizes these only on Windows.
+    # Preserve ZipInfo for actual reads and reject collisions after normalization.
+    entries = {}
+    for member in members:
+        name = member.orig_filename.replace("\\", "/")
+        parts = name.removesuffix("/").split("/")
+        require("\0" not in name and ":" not in name and
+                all(part not in ("", ".", "..") for part in parts), f"Invalid ZIP path {name!r}")
+        require(name not in entries, f"Duplicate ZIP entry {name!r}")
+        entries[name] = member
+    return entries
+
+
 def verify_zip(path, stamp, windows):
     prefix = "win-unpacked/" if windows else ""
     renderer = prefix + "resources/app-dist/" if windows else ""
     with ZipFile(path) as archive:
-        names = archive.namelist()
-        require(len(set(names)) == len(names), f"Duplicate entries in {path.name}")
-        for name in names:
-            require(not re.search(r"(^/|\\|:|(^|/)\.\.(/|$))", name), f"Invalid path {name}")
+        entries = zip_entries(archive.infolist())
         require(archive.testzip() is None, f"Corrupt ZIP {path.name}")
         manifests = [renderer + "oh-my-paseo.json"]
         if windows:
             manifests.append(prefix + "oh-my-paseo.json")
-            if b"UseThisVersion.ps1" in archive.read(prefix + "UseThisVersion.cmd"):
-                require(archive.getinfo(prefix + "UseThisVersion.ps1").file_size > 0, "Missing shortcut helper")
+            if stamp["revision"] >= 11:
+                public = ROOT / "scripts/oh-my-paseo/windows/update-key.json"
+                bundled = archive.read(entries[prefix + "resources/update-key.json"])
+                require(json.loads(bundled) == json.loads(public.read_bytes()),
+                        "Bundled update public key differs from release key")
+            if b"UseThisVersion.ps1" in archive.read(entries[prefix + "UseThisVersion.cmd"]):
+                require(entries[prefix + "UseThisVersion.ps1"].file_size > 0, "Missing shortcut helper")
             for file in ("Preview.cmd", "UseThisVersion.cmd", "Oh My Paseo.exe", "resources/app.asar"):
-                require(archive.getinfo(prefix + file).file_size > 0, f"Missing or empty {file}")
+                require(entries[prefix + file].file_size > 0, f"Missing or empty {file}")
         for file in manifests:
-            require(json.loads(archive.read(file)) == stamp, f"Mismatched build in {file}")
-        require(b"<title>Oh My Paseo</title>" in archive.read(renderer + "index.html"),
+            require(json.loads(archive.read(entries[file])) == stamp, f"Mismatched build in {file}")
+        require(b"<title>Oh My Paseo</title>" in archive.read(entries[renderer + "index.html"]),
                 f"Wrong renderer in {path.name}")
-        require(json.loads(archive.read(renderer + "manifest.json"))["name"] == stamp["product"],
+        require(json.loads(archive.read(entries[renderer + "manifest.json"]))["name"] == stamp["product"],
                 f"Wrong web manifest in {path.name}")
 
 
@@ -88,11 +104,6 @@ def validate_release(folder, stamp, tools, java):
     for file in files:
         require(file.is_file() and not file.is_symlink(), f"Missing asset {file.name}")
     verify_zip(files[0], stamp, True)
-    if revision >= 11:
-        with ZipFile(files[0]) as zipfile:
-            public = ROOT / "scripts/oh-my-paseo/windows/update-key.json"
-            require(json.loads(zipfile.read("win-unpacked/resources/update-key.json")) == json.loads(public.read_bytes()),
-                    "Bundled update public key differs from release key")
     verify_apk(files[1], revision, tools, java)
     verify_zip(files[2], stamp, False)
     if revision >= 11:
