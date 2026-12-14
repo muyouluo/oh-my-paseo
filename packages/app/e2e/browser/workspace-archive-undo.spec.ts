@@ -21,7 +21,6 @@ import {
 } from "../support/helpers/archive-tab";
 import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
-import { getWorkspaceTabTestIds } from "../support/helpers/workspace-tabs";
 import {
   archivedToast,
   archiveFromRowButton,
@@ -46,6 +45,12 @@ import {
   waitForSidebarHydration,
   waitForWorkspaceInSidebar,
 } from "../support/helpers/workspace-ui";
+
+function visibleConversationIds(page: Page) {
+  return page
+    .locator('[data-testid^="sidebar-chat-agent_"]:visible')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
+}
 
 async function clearIndexedDbDatabases(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -373,17 +378,22 @@ test.describe("Workspace archive undo", () => {
       await seedClient.archiveAgent(preArchivedAgent.id);
       await expect.poll(() => fetchAgentArchivedAt(seedClient, preArchivedAgent.id)).not.toBeNull();
       await openWorkspaceWithAgents(page, [agents[0], agents[1]]);
-      const tabsBefore = await getWorkspaceTabTestIds(page);
+      const chatIds = () => visibleConversationIds(page);
+      const tabsBefore = await chatIds();
+      expect(tabsBefore).toHaveLength(2);
 
       await archiveFromRowButton(page, worktree.workspaceId);
       // The archive has taken its agents down and now parks in teardown.
       await teardown.expectStarted();
       await undoButton(page).click();
-      await workspaceRow(page, worktree.workspaceId).click();
-
-      for (const agent of agents) {
-        await expect(page.getByTestId(`workspace-tab-agent_${agent.id}`).first()).toBeVisible();
-      }
+      const row = workspaceRow(page, worktree.workspaceId);
+      await expect(row).toBeVisible();
+      if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+      const first = page
+        .getByTestId(`sidebar-chat-agent_${agents[0].id}`)
+        .filter({ visible: true });
+      await first.click({ timeout: 15_000 });
+      await expect.poll(chatIds).toEqual(tabsBefore);
       await expect(
         page.getByTestId("agent-unarchiving-callout").filter({ visible: true }),
       ).toHaveCount(1);
@@ -398,7 +408,7 @@ test.describe("Workspace archive undo", () => {
         page.getByTestId("agent-unarchiving-callout").filter({ visible: true }),
       ).toHaveCount(0);
 
-      await page.getByTestId(`workspace-tab-agent_${agents[0].id}`).first().click();
+      await first.click();
       await expect(
         page.getByTestId("agent-unarchiving-callout").filter({ visible: true }),
       ).toHaveCount(1);
@@ -440,9 +450,8 @@ test.describe("Workspace archive undo", () => {
         return win.__stopMidUndoLoadingCheck?.();
       });
       expect(sawMidUndoLoading).toBe(false);
-      await expect
-        .poll(() => getWorkspaceTabTestIds(page))
-        .toEqual([...tabsBefore, `workspace-tab-agent_${preArchivedAgent.id}`]);
+      // An archived chat opened for review stays out of the active conversation tree.
+      await expect.poll(chatIds).toEqual(tabsBefore);
     } finally {
       teardown.release();
       await seedClient.close().catch(() => undefined);
@@ -601,7 +610,7 @@ test.describe("Workspace archive undo", () => {
           ).some(isVisible);
           if (seen.firstRevealedTabsCount === -1 && composerVisible) {
             seen.firstRevealedTabsCount = Array.from(
-              document.querySelectorAll('[data-testid^="workspace-tab-"]'),
+              document.querySelectorAll('[data-testid^="sidebar-chat-agent_"]'),
             ).filter(isVisible).length;
             const stream =
               Array.from(document.querySelectorAll('[data-testid="agent-chat-scroll"]')).find(

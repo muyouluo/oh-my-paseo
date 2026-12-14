@@ -676,7 +676,8 @@ export async function expectUsageItemLoading(page: Page): Promise<void> {
   await expect(item).toBeVisible();
   await expect(item).toHaveAccessibleName("Usage");
   await expect(item).toHaveAttribute("aria-busy", "true");
-  await expect(item.getByText("Loading usage...", { exact: true })).toBeVisible();
+  // The placeholder is a visual track. Its busy state is exposed to screen readers.
+  await expect(item.getByTestId("sidebar-usage-pinned-value")).toHaveCount(0);
 }
 
 /** With no pinned value to show, the Usage item is a plain Usage row. */

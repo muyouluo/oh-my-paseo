@@ -187,20 +187,19 @@ export async function openWorkspaceWithAgents(
       { timeout: 60_000 },
     );
 
-    await waitForWorkspaceTabsVisible(page);
     await expectWorkspaceTabVisible(page, agent.id);
   }
 }
 
 export async function expectWorkspaceTabVisible(page: Page, agentId: string): Promise<void> {
   await expect(
-    page.getByTestId(`workspace-tab-agent_${agentId}`).filter({ visible: true }).first(),
+    page.getByTestId(`sidebar-chat-agent_${agentId}`).filter({ visible: true }).first(),
   ).toBeVisible({ timeout: 30_000 });
 }
 
 export async function expectWorkspaceTabHidden(page: Page, agentId: string): Promise<void> {
   await expect(
-    page.getByTestId(`workspace-tab-agent_${agentId}`).filter({ visible: true }),
+    page.getByTestId(`sidebar-chat-agent_${agentId}`).filter({ visible: true }),
   ).toHaveCount(0, {
     timeout: 30_000,
   });
@@ -215,7 +214,7 @@ export async function expectWorkspaceArchiveOutcome(
 }
 
 export async function selectWorkspaceAgentTab(page: Page, agentId: string): Promise<void> {
-  const tab = page.getByTestId(`workspace-tab-agent_${agentId}`).filter({ visible: true });
+  const tab = page.getByTestId(`sidebar-chat-agent_${agentId}`).filter({ visible: true });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
@@ -235,7 +234,7 @@ export async function closeWorkspaceAgentTab(page: Page, agentId: string): Promi
 }
 
 export async function expectArchivedAgentFocused(page: Page, agentId: string): Promise<void> {
-  await expectWorkspaceTabVisible(page, agentId);
+  await expectWorkspaceTabHidden(page, agentId);
   await expect(
     page.getByText("This agent is archived").filter({ visible: true }).first(),
   ).toBeVisible({

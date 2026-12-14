@@ -1,7 +1,11 @@
 import FilePenLine from "lucide-react-native/icons/file-pen-line";
 import Plus from "lucide-react-native/icons/plus";
 import { generateDraftId } from "@/stores/draft-keys";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getWorkspaceArchiveUndoArchivedAgentIds,
+  subscribeWorkspaceArchiveIntents,
+} from "@/contexts/session-workspace-upserts";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -182,8 +186,25 @@ export function useWorkspaceChats(workspace: SidebarWorkspaceEntry, selected: bo
       return session ? workspaceAutoOpenAgentIds(session, workspaceId) : undefined;
     }),
   );
+  // Local undo restores the workspace row before the daemon finishes teardown.
+  // Keep only the conversations active at archive time available during that gap.
+  const readRestoring = useCallback(
+    () => getWorkspaceArchiveUndoArchivedAgentIds({ serverId, workspaceId }),
+    [serverId, workspaceId],
+  );
+  const restoring = useSyncExternalStore(
+    subscribeWorkspaceArchiveIntents,
+    readRestoring,
+    readRestoring,
+  );
+  const visibleDirectory = useMemo(
+    () => (restoring?.size ? [...new Set([...(directory ?? []), ...restoring])] : directory),
+    [directory, restoring],
+  );
   const autoOpen = useCreateFlowStore(
-    useShallow((state) => sidebarAutoOpenIds(tabs, directory, serverId, state.pendingByDraftId)),
+    useShallow((state) =>
+      sidebarAutoOpenIds(tabs, visibleDirectory, serverId, state.pendingByDraftId),
+    ),
   );
   const currentTabs = useSessionStore(
     useShallow((state) => {
@@ -191,6 +212,7 @@ export function useWorkspaceChats(workspace: SidebarWorkspaceEntry, selected: bo
       if (!session?.hasHydratedAgents || !tabs.length) return tabs;
       return tabs.filter(({ target }) => {
         if (target.kind !== "agent") return true;
+        if (restoring?.has(target.agentId)) return true;
         const agent = session.agents.get(target.agentId);
         if (!agent) return !!pinned?.has(target.agentId);
         return !agent.archivedAt && agent.workspaceId === workspaceId;

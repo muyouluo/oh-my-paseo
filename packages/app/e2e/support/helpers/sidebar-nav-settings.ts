@@ -294,7 +294,7 @@ export async function expectFooterSeparator(page: Page, _shown: boolean): Promis
     "border-top-width",
     "1px",
   );
-  await expect(page.locator('[data-testid="sidebar-footer"]:visible')).toHaveCSS(
+  await expect(page.locator('[data-testid="sidebar-footer"]:visible')).not.toHaveCSS(
     "border-top-color",
     "rgba(0, 0, 0, 0)",
   );
