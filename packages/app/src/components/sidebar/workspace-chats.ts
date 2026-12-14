@@ -2,6 +2,25 @@ import type { PendingCreateAttempt } from "@/stores/create-flow-store";
 import type { WorkspaceTab, WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { buildDeterministicWorkspaceTabId } from "@/workspace-tabs/identity";
 
+import { aggregateSidebarStateBuckets, type SidebarStateBucket } from "@/utils/sidebar-agent-state";
+
+export function workspaceRowStatus(
+  summary: SidebarStateBucket,
+  visible: ReadonlySet<SidebarStateBucket>,
+  expanded: boolean,
+  terminal: SidebarStateBucket,
+  scripts: boolean,
+): SidebarStateBucket {
+  // Keep independent work visible when a conversation owns the same badge.
+  const own = expanded && visible.has(summary) ? "done" : summary;
+  return aggregateSidebarStateBuckets([
+    own,
+    terminal,
+    scripts ? "running" : "done",
+    ...(expanded ? [] : visible),
+  ]);
+}
+
 export interface WorkspaceChatLink {
   tabId: string;
   target: Extract<WorkspaceTabTarget, { kind: "agent" | "draft" }>;
@@ -51,6 +70,5 @@ export function workspaceChats(
     const target = { kind: "agent", agentId } as const;
     chats.push({ tabId: buildDeterministicWorkspaceTabId(target), target });
   }
-  // One conversation already has a direct shortcut on its workspace row.
-  return chats.length > 1 ? chats : [];
+  return chats;
 }

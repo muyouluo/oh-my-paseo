@@ -1,0 +1,290 @@
+import type { Page } from "@playwright/test";
+import { test, expect } from "../support/fixtures";
+import {
+  openArchivedAgentFromMenu,
+  openArchivedAgentsMenu,
+} from "../support/helpers/archived-agents";
+import { unarchiveAgentFromConversation } from "../support/helpers/archive-tab";
+import { gotoWorkspace } from "../support/helpers/launcher";
+import {
+  seedMockAgentWorkspace,
+  seedRunningMockAgentWorkspace,
+} from "../support/helpers/mock-agent";
+import { getServerId } from "../support/helpers/server-id";
+
+function trackQueueErrors(page: Page) {
+  const failures: string[] = [];
+  page.on("console", (event) => {
+    if (event.type() === "error" && event.text().includes("Subscription failed")) {
+      failures.push(event.text());
+    }
+  });
+  return failures;
+}
+
+test("restores the conversation icon from archived history and supports the brand preference", async ({
+  page,
+}) => {
+  test.setTimeout(85000);
+  const queueErrors = trackQueueErrors(page);
+  const seed = await seedMockAgentWorkspace({
+    repoPrefix: "Lighthouse-",
+    title: "History sample",
+    initialPrompt: "Keep this line in the history",
+  });
+  try {
+    await seed.client.createAgent({
+      provider: "mock",
+      cwd: seed.cwd,
+      workspaceId: seed.workspaceId,
+      title: "Another conversation",
+      modeId: "load-test",
+      model: "e2e-fast-stream",
+    });
+    await page.setViewportSize({ width: 1440, height: 870 });
+    await gotoWorkspace(page, seed.workspaceId);
+    const chat = page.getByTestId("sidebar-chat-agent_" + seed.agentId);
+    await chat.click();
+    const message = page
+      .getByTestId("user-message")
+      .filter({ hasText: "Keep this line in the history" });
+    await expect(message).toBeVisible();
+    await chat.click({ button: "right" });
+    await page.getByTestId("sidebar-change-chat-icon").click();
+    await page.getByTestId("icon-choice-rocket").click();
+    const icon = chat.getByTestId("symbol-rocket");
+    await expect(icon).toBeVisible();
+    await chat.hover();
+    await page.getByTestId("sidebar-archive-agent_" + seed.agentId).click();
+    await expect(chat).toHaveCount(0);
+    await openArchivedAgentsMenu(page);
+    await openArchivedAgentFromMenu(page, "History sample");
+    await unarchiveAgentFromConversation(page);
+    await expect(icon).toBeVisible();
+    await expect(message).toBeVisible();
+    await page.getByTestId("sidebar-display-preferences-menu").filter({ visible: true }).click();
+    await page.getByTestId("sidebar-display-show").click();
+    await page.getByTestId("sidebar-model-brands").click();
+    await expect(icon).toHaveCount(0);
+    await page.getByTestId("sidebar-model-brands").click();
+    await expect(icon).toBeVisible();
+    await page.goto("about:blank");
+    expect(queueErrors).toEqual([]);
+  } finally {
+    await seed.cleanup();
+  }
+});
+
+test("running conversation needs confirmation and passes status up on collapse", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const queueErrors = trackQueueErrors(page);
+  const seed = await seedRunningMockAgentWorkspace({
+    repoPrefix: "Journey-",
+    title: "检查测试结果",
+    model: "five-minute-stream",
+    initialPrompt: "Check the latest test results",
+  });
+  try {
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await gotoWorkspace(page, seed.workspaceId);
+    const tab = "agent_" + seed.agentId;
+    const project = page.locator('[data-testid^="sidebar-project-row-"]').first();
+    const chat = page.getByTestId("sidebar-chat-" + tab);
+    const key = getServerId() + ":" + seed.workspaceId;
+    const row = page.getByTestId("sidebar-workspace-row-" + key).first();
+    const toggle = page.getByTestId("sidebar-chats-toggle-" + key);
+    const badge = "project-status-badge";
+    await expect(chat.getByTestId(badge)).toBeVisible({ timeout: 18000 });
+    await expect(row.getByTestId(badge)).toHaveCount(0);
+    await page
+      .getByText("Check the latest test results", { exact: true })
+      .first()
+      .waitFor({ state: "visible", timeout: 8000 });
+    await page.screenshot({ path: info.outputPath("running.png") });
+    await toggle.click();
+    await expect(row.getByTestId(badge)).toBeVisible();
+    await expect(project.getByTestId(badge)).toHaveCount(0);
+    await project.click();
+    await expect(project.getByTestId(badge)).toBeVisible();
+    await project.click();
+    await toggle.click();
+    const archive = page.getByTestId("sidebar-archive-" + tab);
+    await chat.hover();
+    const dialogs: string[] = [];
+    page.once("dialog", (d) => {
+      dialogs.push(d.message());
+      void d.dismiss();
+    });
+    await archive.click();
+    expect(dialogs[0]).toContain("Archive running agent");
+    await expect(chat).toBeVisible();
+    page.once("dialog", (d) => {
+      dialogs.push(d.message());
+      void d.accept();
+    });
+    await archive.click();
+    expect(dialogs).toHaveLength(2);
+    await expect(chat).toHaveCount(0);
+    await expect
+      .poll(async () => (await seed.client.fetchAgent({ agentId: seed.agentId }))?.agent.archivedAt)
+      .toBeTruthy();
+    await page.getByTestId("undo-chat-archive").click();
+    await expect(chat).toBeVisible();
+    await expect
+      .poll(async () => (await seed.client.fetchAgent({ agentId: seed.agentId }))?.agent.status)
+      .not.toBe("running");
+    await page.goto("about:blank");
+    expect(queueErrors).toEqual([]);
+  } finally {
+    await seed.cleanup();
+  }
+});
+
+test("sidebar owns conversations, icon sync, archive and undo", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.setTimeout(110000);
+  const queueErrors = trackQueueErrors(page);
+  const seed = await seedMockAgentWorkspace({ repoPrefix: "Orchard-", title: "对比 CI 耗时" });
+  try {
+    const other = await seed.client.createAgent({
+      provider: "mock",
+      cwd: seed.cwd,
+      workspaceId: seed.workspaceId,
+      title: "讨论会话状态图标",
+      modeId: "load-test",
+      model: "e2e-fast-stream",
+    });
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await gotoWorkspace(page, seed.workspaceId);
+    const first = page.getByTestId("sidebar-chat-agent_" + seed.agentId);
+    const second = page.getByTestId("sidebar-chat-agent_" + other.id);
+    const key = getServerId() + ":" + seed.workspaceId;
+    const row = page.getByTestId("sidebar-workspace-row-" + key).first();
+    const fold = page.getByTestId("sidebar-chats-toggle-" + key);
+    const current = page.getByTestId("workspace-current-conversation").filter({ visible: true });
+    const project = page.locator('[data-testid^="sidebar-project-row-"]').first();
+    await first.click({ timeout: 18000 });
+    await expect(current).toHaveText("对比 CI 耗时");
+    await expect(row).toHaveAttribute("aria-selected", "false");
+    await expect(page.locator('[data-testid^="workspace-tab-agent_"]')).toHaveCount(0);
+    await fold.click();
+    await expect(first).toHaveCount(0);
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await project.click();
+    await expect(row).toHaveCount(0);
+    await expect(project).toHaveAttribute("aria-selected", "true");
+    await project.click();
+    await fold.click();
+    await second.click();
+    await expect(current).toHaveText("讨论会话状态图标");
+    await current.click();
+    await page.getByTestId("conversation-switch-agent_" + seed.agentId).click();
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Control+w");
+    await expect(first).toBeVisible();
+    await first.click({ button: "right" });
+    await page.getByTestId("sidebar-change-chat-icon").click({ timeout: 6000 });
+    await page.getByTestId("icon-theme-picker").click();
+    await page.getByTestId("icon-theme-forest").click();
+    await page.getByTestId("icon-choice-fox").hover();
+    await page.screenshot({ path: info.outputPath("picker.png") });
+    await page.getByTestId("icon-choice-fox").click();
+    await expect(first.getByTestId("symbol-fox")).toBeVisible();
+    await expect(current.getByTestId("symbol-fox")).toBeVisible();
+    await first.click({ button: "right" });
+    await page.getByTestId("sidebar-rename-chat").click();
+    await page.getByTestId("sidebar-rename-modal-input").fill("核对 CI 耗时");
+    await page.getByTestId("sidebar-rename-modal-submit").click();
+    await expect(current).toHaveText("核对 CI 耗时");
+    await expect(current.getByTestId("symbol-fox")).toBeVisible();
+    await row.click({ button: "right" });
+    await page.getByTestId("sidebar-workspace-icon").click();
+    await page.getByTestId("icon-choice-compass").click();
+    await project.click({ button: "right" });
+    await page.getByTestId("sidebar-project-icon").click();
+    await page.getByTestId("icon-theme-picker").click();
+    await page.getByTestId("icon-theme-forest").click();
+    await page.getByTestId("icon-choice-owl").click();
+    await page.getByTestId("project-appearance-save").click();
+    await expect(project.getByTestId("symbol-owl")).toBeVisible();
+    await page.reload();
+    await expect(first.getByTestId("symbol-fox")).toBeVisible({ timeout: 20000 });
+    await expect(project.getByTestId("symbol-owl")).toBeVisible();
+    await first.click();
+    await page.mouse.move(600, 350);
+    await page.screenshot({ path: info.outputPath("sidebar.png") });
+    // A separate browser profile shares the host connection only, with no icon or replica cache.
+    const { origins } = await page.context().storageState();
+    const allowed = new Set(["@paseo:e2e", "@paseo:daemon-registry", "@paseo:onboarding"]);
+    const peer = await browser.newPage({
+      baseURL,
+      colorScheme: "dark",
+      viewport: { width: 1376, height: 824 },
+      storageState: {
+        cookies: [],
+        origins: origins.map((origin) => ({
+          origin: origin.origin,
+          localStorage: origin.localStorage.filter(({ name }) => allowed.has(name)),
+        })),
+      },
+    });
+    try {
+      await peer.route(/:6767\b/, (route) => route.abort());
+      await peer.routeWebSocket(/:6767\b/, (socket) => socket.close());
+      await gotoWorkspace(peer, seed.workspaceId);
+      const clone = peer.getByTestId("sidebar-chat-agent_" + seed.agentId);
+      await expect(clone.getByTestId("symbol-fox")).toBeVisible({ timeout: 15000 });
+      await expect(
+        peer.locator('[data-testid^="sidebar-project-row-"]').first().getByTestId("symbol-owl"),
+      ).toBeVisible();
+      await clone.click();
+      await expect(
+        peer.getByTestId("workspace-current-conversation").filter({ visible: true }),
+      ).toHaveText("核对 CI 耗时");
+      await peer.mouse.move(600, 350);
+      await peer.screenshot({ path: info.outputPath("second-client.png") });
+    } finally {
+      await peer.close();
+    }
+    await second.hover();
+    await page.getByTestId("sidebar-archive-agent_" + other.id).click();
+    await expect(second).toHaveCount(0);
+    await expect(first).toBeVisible();
+    await page.getByTestId("undo-chat-archive").click();
+    await expect(second).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
+    await expect(first).toBeInViewport({ ratio: 0.97 });
+    await expect(project).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(async () => (await first.boundingBox())?.x ?? -1).toBeGreaterThan(25);
+    await page.screenshot({ path: info.outputPath("phone.png") });
+    const more = project.locator('[data-testid^="sidebar-project-more-"]');
+    await more.click();
+    await expect(page.getByTestId("sidebar-project-icon")).toBeVisible();
+    const backdrop = page
+      .getByRole("button", { name: "Bottom sheet backdrop", exact: true })
+      .last();
+    await backdrop.click({ position: { x: 50, y: 85 } });
+    await expect(page.getByTestId("sidebar-project-icon")).toHaveCount(0);
+    await first.click();
+    await expect(
+      page.getByTestId("workspace-header-title").filter({ visible: true }).first(),
+    ).toHaveText("核对 CI 耗时");
+    await page
+      .getByTestId("workspace-tab-switcher-trigger")
+      .filter({ visible: true })
+      .first()
+      .click();
+    await expect(page.getByTestId("workspace-tab-switcher-new-terminal")).toBeVisible();
+    await expect(page.getByTestId("workspace-tab-switcher-new-agent")).toHaveCount(0);
+    await page.goto("about:blank");
+    expect(queueErrors).toEqual([]);
+  } finally {
+    await seed.cleanup();
+  }
+});

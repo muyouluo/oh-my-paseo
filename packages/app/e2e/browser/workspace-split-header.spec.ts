@@ -78,7 +78,7 @@ test("a single chat keeps its title, menu and draft through resizing and focus m
     await expect(tab).toContainText(title);
     await fillComposerDraft(page, draft);
     await visible(page, "workspace-new-tab-button").click();
-    await expect(visible(page, "workspace-new-tab-menu-agent")).toContainText("New agent");
+    await expect(visible(page, "workspace-new-tab-menu-agent")).toHaveCount(0);
     await expect(visible(page, "workspace-new-tab-menu-terminal")).toContainText("New terminal");
     // The embedded browser is only available in the desktop app.
     await expect(visible(page, "workspace-new-tab-menu-browser")).toHaveCount(0);
@@ -88,8 +88,8 @@ test("a single chat keeps its title, menu and draft through resizing and focus m
       await page.setViewportSize({ width, height: 820 });
       await expect(tab).toBeVisible();
       await expect(visible(page, "workspace-header-title")).toHaveCount(1);
-      const selected = tab.getByTestId(`workspace-tab-agent_${agent.agentId}`);
-      await expect(selected).toHaveAttribute("aria-selected", "true");
+      const selected = tab.getByTestId("workspace-current-conversation");
+      await expect(tab.locator('[data-testid^="workspace-tab-agent_"]')).toHaveCount(0);
       await expect(selected).toHaveAccessibleName(title);
       await expect(menu).toBeVisible();
       await expect(tab.getByTestId("workspace-new-tab-button")).toBeVisible();

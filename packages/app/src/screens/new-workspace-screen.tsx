@@ -349,6 +349,7 @@ interface WorkspaceCreationResult {
 
 async function createMultiplicityWorkspace(input: {
   idempotencyKey: string;
+  title: string;
   launchTarget: LaunchTarget;
   worktreeSlug: string;
   client: NonNullable<ReturnType<typeof useHostRuntimeClient>>;
@@ -381,6 +382,7 @@ async function createMultiplicityWorkspace(input: {
   });
   const request: Omit<CreateWorkspaceRequestOptions, "idempotencyKey" | "onEvent"> = {
     agent: input.agent,
+    ...(input.title ? { title: input.title } : {}),
     source: isWorktree
       ? {
           kind: "worktree",
@@ -1040,6 +1042,7 @@ export function NewWorkspaceScreen({
     draftId: draftId ?? generateDraftId(),
     worktreeSlug: createNameId(),
   }));
+  const [workspaceTitle, setWorkspaceTitle] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [creationResult, setCreationResult] = useState<
     WorkspaceCreationResult | { workspace: null }
@@ -1416,6 +1419,7 @@ export function NewWorkspaceScreen({
         : undefined;
       const normalizedWorkspace = await createMultiplicityWorkspace({
         idempotencyKey: creationIdentity.draftId,
+        title: workspaceTitle.trim(),
         launchTarget,
         worktreeSlug: creationIdentity.worktreeSlug,
         client: connectedClient,
@@ -1454,6 +1458,7 @@ export function NewWorkspaceScreen({
       withConnectedClient,
       workingDirectory,
       workspaceStart,
+      workspaceTitle,
     ],
   );
 
@@ -1643,6 +1648,11 @@ export function NewWorkspaceScreen({
   const formStack = useNewWorkspaceForm({
     isCompact,
     isPending,
+    name: {
+      value: workspaceTitle,
+      onChange: setWorkspaceTitle,
+      editable: !isPending && !workspace,
+    },
     restoreFocusRef: terminalTakesPrompt ? composerFocusRef : undefined,
     pluginItems: (
       <PluginNewWorkspaceItems serverId={selectedServerId} screen={pluginScreen} setup={setup} />

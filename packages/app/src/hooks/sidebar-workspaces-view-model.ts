@@ -223,6 +223,9 @@ export function deriveProjectStatusBucket(input: {
       });
       const workspace = workspaceKey ? session.workspaces.get(workspaceKey) : undefined;
       if (!workspace) continue;
+      if (workspace.scripts.some((script) => script.lifecycle === "running"))
+        buckets.push("running");
+      if (workspace.terminalStatus) buckets.push(workspace.terminalStatus);
       buckets.push(
         deriveEffectiveWorkspaceStatus({
           serverId,

@@ -54,7 +54,7 @@ describe("buildWorkspaceTabMenuEntries", () => {
     ]);
   });
 
-  it("uses stacked ordering labels for mobile menus", () => {
+  it("keeps agent tools but leaves archiving to the sidebar on mobile", () => {
     const entries = buildWorkspaceTabMenuEntries({
       surface: "mobile",
       tab: createAgentTab(),
@@ -76,11 +76,7 @@ describe("buildWorkspaceTabMenuEntries", () => {
       "Copy resume command",
       "Copy agent id",
       "Rename",
-      "Close tabs above",
-      "Close tabs below",
-      "Close other tabs",
       "Reload agent",
-      "Close",
     ]);
   });
 

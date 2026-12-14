@@ -109,16 +109,22 @@ test.describe("Model B sidebar shape", () => {
       const plus = page.getByTestId(`sidebar-new-chat-${getServerId()}:${other.workspaceId}`);
       await expect(plus).toBeVisible();
       await plus.click();
-      await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "true");
+      const selectedDraft = page.locator(
+        '[data-testid^="sidebar-chat-draft_"][aria-selected="true"]',
+      );
+      await expect(selectedDraft).toHaveCount(1);
+      await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "false");
       await expectComposerVisible(page);
-      const rail = page.getByTestId("workspace-inline-tab").filter({ visible: true });
-      await expect(
-        rail.locator('[data-testid^="workspace-tab-draft_"][aria-selected="true"]'),
-      ).toBeVisible();
+      await expect(page.locator('[data-testid^="workspace-tab-draft_"]')).toHaveCount(0);
       await workspaceRow(page, origin.workspaceId).click();
       await expectAgentTabActive(page, origin.agentId);
       await page.getByTestId(`sidebar-new-chat-${getServerId()}:${origin.workspaceId}`).click();
-      await expect(rail.locator('[data-testid^="workspace-tab-"][aria-selected]')).toHaveCount(2);
+      await expect(
+        page
+          .getByTestId("sidebar-open-chats")
+          .filter({ has: page.getByTestId("sidebar-chat-agent_" + origin.agentId) })
+          .getByRole("tab"),
+      ).toHaveCount(2);
       await page.screenshot({ path: info.outputPath("workspace-tabs.png") });
     } finally {
       await other.cleanup();
@@ -126,7 +132,9 @@ test.describe("Model B sidebar shape", () => {
     }
   });
 
-  test("a single conversation and a terminal expose no nested chat list", async ({ page }) => {
+  test("a single conversation stays in the tree and the terminal keeps its tab", async ({
+    page,
+  }) => {
     const mock = await seedMockAgentWorkspace({
       repoPrefix: "model-b-leaf-",
       title: "Leaf workspace",
@@ -136,7 +144,7 @@ test.describe("Model B sidebar shape", () => {
       // Open the workspace and materialize both an agent tab and a terminal tab.
       await gotoWorkspace(page, mock.workspaceId);
       await expect(
-        page.getByTestId(`workspace-tab-agent_${mock.agentId}`).filter({ visible: true }),
+        page.getByTestId(`sidebar-chat-agent_${mock.agentId}`).filter({ visible: true }),
       ).toBeVisible();
 
       await clickNewTerminal(page);
@@ -150,7 +158,8 @@ test.describe("Model B sidebar shape", () => {
         .first();
       await expect(workspaceRow(page, mock.workspaceId).first()).toBeVisible({ timeout: 30_000 });
       await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
-      await expect(sidebar.getByTestId("sidebar-open-chats")).toHaveCount(0);
+      await expect(sidebar.getByTestId("sidebar-open-chats")).toHaveCount(1);
+      await expect(sidebar.getByTestId(`sidebar-chat-agent_${mock.agentId}`)).toBeVisible();
       await expect(sidebar.locator('[data-testid^="sidebar-terminal-row-"]')).toHaveCount(0);
     } finally {
       await mock.cleanup();
@@ -160,6 +169,12 @@ test.describe("Model B sidebar shape", () => {
   test("keeps one sidebar row through draft creation while the directory arrives first", async ({
     page,
   }) => {
+    const queueFailures: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("Subscription failed")) {
+        queueFailures.push(message.text());
+      }
+    });
     const gate = await delayBrowserAgentCreatedStatus(page);
     const mock = await seedMockAgentWorkspace({
       repoPrefix: "sidebar-draft-",
@@ -176,7 +191,7 @@ test.describe("Model B sidebar shape", () => {
       const tree = page.getByTestId("sidebar-open-chats");
       const chats = tree.getByRole("tab");
       await expect(chats).toHaveCount(2);
-      await expect(rail.locator('[data-testid^="workspace-tab-"][aria-selected]')).toHaveCount(2);
+      await expect(rail.getByTestId("workspace-current-conversation")).toHaveCount(1);
       expect(Math.abs((await rail.boundingBox())!.y - before!.y)).toBeLessThan(2);
       const draft = chats.nth(1);
       await expect(draft).toHaveAttribute("aria-selected", "true");
@@ -228,6 +243,9 @@ test.describe("Model B sidebar shape", () => {
         expect(frame.labels[0]).toBe("Existing conversation");
         expect(frame.selected).toBe(true);
       }
+      // Detach the live draft before removing the entire fixture project from the daemon.
+      await page.goto("about:blank");
+      expect(queueFailures).toEqual([]);
     } finally {
       gate.release();
       await mock.cleanup();
@@ -267,10 +285,9 @@ test.describe("Model B sidebar shape", () => {
         expect((await second.boundingBox())!.x).toBeGreaterThan((await row.boundingBox())!.x);
         await second.click();
         await expect(second).toHaveAttribute("aria-selected", "true");
-        await expect(page.getByTestId(`workspace-tab-agent_${other.id}`)).toHaveAttribute(
-          "aria-selected",
-          "true",
-        );
+        await expect(
+          page.getByTestId("workspace-current-conversation").filter({ visible: true }),
+        ).toHaveText("Second chat");
         await expect(page.getByTestId("workspace-hover-card")).toHaveCount(0);
         await section.click();
         await expect(row).toHaveCount(0);
@@ -315,7 +332,7 @@ test.describe("Model B sidebar shape", () => {
       await expect(b1).toBeVisible();
       await expect(b2).toHaveAttribute("aria-selected", "false");
       await b2.click();
-      await expect(workspaceRow(page, b)).toHaveAttribute("aria-selected", "true");
+      await expect(workspaceRow(page, b)).toHaveAttribute("aria-selected", "false");
       await expect(b2).toHaveAttribute("aria-selected", "true");
       await expect(a1).toHaveAttribute("aria-selected", "false");
       await expect(a2).toBeVisible();
@@ -407,7 +424,7 @@ test.describe("Model B sidebar shape", () => {
         /Working$/,
       );
 
-      // The workspace owns the status glyph. Its project belongs in the subtitle.
+      // The expanded workspace leaves the badge on the running chat.
       await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
       await expect(
         workspaceRow(page, idleProject.workspaceId)

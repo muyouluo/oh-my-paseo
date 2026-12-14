@@ -4260,6 +4260,7 @@ test("archiving the last workspace emits a remove carrying the now-empty project
       projectId: project.projectId,
       projectDisplayName: "repo",
       projectCustomName: null,
+      projectAppearance: {},
       projectCustomIconRevision: null,
       projectRootPath: REPO_CWD,
       projectKind: "git",
@@ -10065,8 +10066,7 @@ test("workspace auto-name replaces the unchanged prompt title", async () => {
   }
 });
 
-test("workspace auto-name uses the backing root for a nested worktree", async () => {
-  vi.useFakeTimers();
+test.each([false, true])("nested worktree with explicit title %s", async (preserveTitle) => {
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "workspace-auto-name-rejected-")));
   const repoDir = path.join(tempDir, "repo");
   mkdirSync(repoDir);
@@ -10131,7 +10131,10 @@ test("workspace auto-name uses the backing root for a nested worktree", async ()
     logger: asSessionLogger(createTestLogger()),
     generateWorkspaceName: async () => {
       generateCalls += 1;
-      return { title: "Generated Invalid Branch Title", branch: "Invalid Branch Name" };
+      return {
+        title: "Generated title",
+        branch: preserveTitle ? "fix-checkout" : "Invalid Branch Name",
+      };
     },
   });
 
@@ -10139,20 +10142,21 @@ test("workspace auto-name uses the backing root for a nested worktree", async ()
     workspaceAutoName.scheduleForWorktree({
       workspace,
       firstAgentContext: { prompt: "Fix checkout title" },
+      preserveTitle,
     });
-    await vi.runAllTimersAsync();
-    await vi.waitFor(() => expect(emittedCwds).toEqual([workspaceCwd]));
+    await vi.waitFor(() => expect(emittedCwds).toEqual([workspaceCwd]), { timeout: 10_000 });
 
     expect(generateCalls).toBe(1);
+    const expectedBranch = preserveTitle ? "fix-checkout" : "placeholder-branch";
     expect(stored.get(workspace.workspaceId)).toMatchObject({
-      title: "Generated Invalid Branch Title",
-      branch: "placeholder-branch",
+      title: preserveTitle ? "Fix checkout title" : "Generated title",
+      branch: expectedBranch,
     });
     expect(
       execFileSync("git", ["branch", "--show-current"], { cwd: repoDir, stdio: "pipe" })
         .toString()
         .trim(),
-    ).toBe("placeholder-branch");
+    ).toBe(expectedBranch);
     expect(await readPaseoWorktreeMetadata(repoDir)).toMatchObject({
       version: 2,
       firstAgentBranchAutoName: {
@@ -10160,10 +10164,9 @@ test("workspace auto-name uses the backing root for a nested worktree", async ()
         placeholderBranchName: "placeholder-branch",
       },
     });
-    expect(gitMutations).toEqual([]);
+    expect(gitMutations).toEqual(preserveTitle ? ["rename-branch"] : []);
     expect(emittedCwds).toEqual([workspaceCwd]);
   } finally {
-    vi.useRealTimers();
     rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
@@ -10249,6 +10252,32 @@ test("workspace creation includes inline image count in the naming context", asy
     .toContainEqual([
       expect.objectContaining({ firstAgentContext: expect.objectContaining({ imageCount: 1 }) }),
     ]);
+});
+
+test("a directory title matching the first prompt line skips automatic naming", async () => {
+  const emitted: SessionOutboundMessage[] = [];
+  const generateWorkspaceName = vi.fn(async () => ({ title: "Generated", branch: null }));
+  const session = createSessionForWorkspaceTests({
+    onMessage: (message) => emitted.push(message),
+    generateWorkspaceName,
+  });
+  vi.useFakeTimers();
+  try {
+    await session.handleMessage({
+      type: "workspace.create.request",
+      requestId: "explicit-title",
+      source: { kind: "directory", path: REPO_CWD },
+      title: "  首页改版  ",
+      firstAgentContext: { prompt: "首页改版\n调整布局" },
+    });
+    await vi.runAllTimersAsync();
+    expect(findByType(emitted, "workspace.create.response")?.payload.workspace?.title).toBe(
+      "首页改版",
+    );
+    expect(generateWorkspaceName).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("workspace.create.response persists the first prompt as the initial title", async () => {

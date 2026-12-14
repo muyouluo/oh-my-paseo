@@ -249,13 +249,15 @@ test.describe("New workspace: fullscreen composer across the compact breakpoint"
     await test.step("chat: fullscreen covers the centered form and exits back into it", async () => {
       await resizeComposerViewport(page, "portrait");
       const draft = "Chat first line\nChat second line\nChat third line";
+      const name = page.getByTestId("new-workspace-name");
+      await name.fill("Mobile draft");
       await fillNewWorkspaceDraft(page, draft);
       await enterComposerFullscreen(page);
       await expectComposerFullscreenControls(page);
       await expectNewWorkspaceHeaderHidden(page);
       await resizeComposerViewport(page, "landscape");
       await expectComposerFullscreenControls(page);
-      await expectNewWorkspaceFullscreen(page, "Create");
+      await expectNewWorkspaceFullscreen(page, "Send message");
       // The desktop form's own import button is dropped from the fullscreen slot.
       await expect(
         page.getByTestId("new-workspace-import-session").filter({ visible: true }),
@@ -269,11 +271,13 @@ test.describe("New workspace: fullscreen composer across the compact breakpoint"
         page.getByTestId("new-workspace-import-session").filter({ visible: true }),
       ).toBeVisible();
       await expectNewWorkspaceDraft(page, `${draft} wide`);
+      await expect(name).toHaveValue("Mobile draft");
     });
 
     // Exercise the terminal prompt's fullscreen and compact launch sheet on the phone.
     await test.step("terminal: the prompt's fullscreen shows only exit and Launch", async () => {
       await resizeComposerViewport(page, "portrait");
+      await page.getByTestId("new-workspace-options").click();
       // The compact launch control opens a sheet, not the desktop menu.
       await launchTrigger(page).click();
       const option = page.getByRole("menuitem").filter({ hasText: PROMPT_PROFILE.name });
@@ -289,6 +293,7 @@ test.describe("New workspace: fullscreen composer across the compact breakpoint"
       await expectNewWorkspaceHeaderVisible(page);
       await expect(projectPicker).toBeVisible();
       await expect(terminalPromptInput(page)).toHaveValue(prompt);
+      await expect(page.getByTestId("new-workspace-name")).toHaveValue("Mobile draft");
     });
   });
 });

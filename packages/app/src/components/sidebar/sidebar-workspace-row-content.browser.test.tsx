@@ -86,9 +86,11 @@ describe("SidebarWorkspaceRowFrame", () => {
     const target = document.querySelector<HTMLElement>('[data-testid="row-hover-target"]');
     expect(host).not.toBeNull();
     expect(target).not.toBeNull();
-    // WorkspaceHoverCard bypassed when revealsWithoutHover is true: row-hover-target is direct child of frame-host.
-    expect(target?.parentElement).toBe(host);
-    expect(states[states.length - 1]).toBe(false);
+    // The row and its add button share the conversation group without a hover-card wrapper.
+    const add = host?.querySelector('[data-testid^="sidebar-new-chat-"]');
+    expect(add).toBeTruthy();
+    expect(target?.parentElement?.parentElement).toBe(add?.parentElement);
+    expect(add?.parentElement?.parentElement).toBe(host);
 
     await act(async () => {
       target?.dispatchEvent(

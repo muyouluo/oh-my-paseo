@@ -47,6 +47,7 @@ import { useShortcutKeys } from "@/keyboard";
 import { useWorkspaceReadState } from "@/hooks/use-workspace-read-state";
 import {
   SidebarWorkspaceRowFrame,
+  rowAccessibility,
   SidebarWorkspaceRowContent,
   resolveTrailingActionVisibility,
   type SidebarWorkspaceTrailingPresentation,
@@ -903,11 +904,6 @@ function StatusWorkspaceRowInnerContent({
     ? selectWorkspaceServiceSummary(workspace.scripts)
     : null;
 
-  const rowSelected = isSelectionMode ? isBulkSelected : selected;
-  const accessibilityState = useMemo(
-    () => (isSelectionMode ? { checked: isBulkSelected } : { selected }),
-    [isSelectionMode, isBulkSelected, selected],
-  );
   const isEditingTitle = titleEditor !== null;
   const disableDrag = isEditingTitle || isSelectionMode;
   const didLongPressRef = dragInteraction?.didLongPressRef;
@@ -941,7 +937,16 @@ function StatusWorkspaceRowInnerContent({
       isSelectionMode={isSelectionMode}
       showArchiveIndicator={showArchiveIndicator}
     >
-      {({ isHovered, contextMenuOpen, onContextMenuOpenChange, hoverHandlers }) => {
+      {({
+        isHovered,
+        contextMenuOpen,
+        onContextMenuOpenChange,
+        hoverHandlers,
+        chatSelected,
+        rowBucket,
+      }) => {
+        const rowSelected = isSelectionMode ? isBulkSelected : selected && !chatSelected;
+        const accessibilityState = rowAccessibility(isSelectionMode, rowSelected);
         const showShortcut = showShortcutBadge && shortcutNumber !== null;
         const {
           trailingPresentation,
@@ -1004,7 +1009,7 @@ function StatusWorkspaceRowInnerContent({
               openInFileManagerPath={workspace.workspaceDirectory}
               disabled={isArchiving}
               enabled={!isEditingTitle && !isSelectionMode}
-              aria-selected={isSelectionMode ? undefined : selected}
+              aria-selected={isSelectionMode ? undefined : rowSelected}
               aria-checked={isSelectionMode ? isBulkSelected : undefined}
               accessibilityRole={isSelectionMode ? "checkbox" : "button"}
               accessibilityState={accessibilityState}
@@ -1019,6 +1024,7 @@ function StatusWorkspaceRowInnerContent({
               testID={`sidebar-workspace-row-${workspace.workspaceKey}`}
             >
               <SidebarWorkspaceRowContent
+                rowBucket={rowBucket}
                 workspace={workspace}
                 hostBadge={hostBadge}
                 leadingProjectName={projectName}

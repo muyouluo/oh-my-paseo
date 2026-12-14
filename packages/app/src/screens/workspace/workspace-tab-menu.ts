@@ -315,7 +315,9 @@ export function buildWorkspaceTabMenuEntries(
     },
   });
 
-  return entries;
+  return tab.target.kind === "agent" && surface === "mobile"
+    ? entries.filter((entry) => !entry.key.startsWith("close"))
+    : entries;
 }
 
 export function buildWorkspaceDesktopTabActions(

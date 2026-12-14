@@ -78,6 +78,18 @@ function nonSquarePng(): Buffer {
 }
 
 describe("project custom icon", () => {
+  it("keeps the project theme independent of the chosen logo and uploaded bytes", async () => {
+    const target = await project();
+    const logo = { kind: "symbol" as const, value: "owl", color: "#ccddee" };
+    await target.set({ type: "appearance", patch: { logo } });
+    const changed = await target.set({ type: "appearance", patch: { theme: "forest" } });
+    expect(changed.appearance).toEqual({ theme: "forest", logo });
+    const uploaded = await target.set({ type: "upload", data: PNG_1X1.toString("base64") });
+    expect(uploaded.appearance).toEqual({ theme: "forest", logo: null });
+    const reset = await target.set({ type: "automatic" });
+    expect(reset.appearance).toEqual({ theme: "forest", logo: null });
+  });
+
   it("stores uploaded bytes as the custom icon", async () => {
     const target = await project();
 

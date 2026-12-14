@@ -33,6 +33,7 @@ interface CompactHeaderProps {
   /** Back button action. Defaults to navigating back. */
   onBack?: () => void;
   title?: ReactNode;
+  titleIcon?: ReactNode;
   titleTestID?: string;
   /** A line under the title. */
   subtitle?: ReactNode;
@@ -56,6 +57,7 @@ export function CompactHeader({
   inDesktopTitlebar = false,
   onBack,
   title,
+  titleIcon,
   titleTestID,
   subtitle,
   loading = false,
@@ -91,6 +93,7 @@ export function CompactHeader({
               <View style={styles.island}>
                 {navigation === "menu" ? <SidebarMenuToggle /> : <BackButton onBack={onBack} />}
               </View>
+              {!loading && titleIcon}
               <View style={styles.titleGroup}>
                 <CompactHeaderTitle
                   loading={loading}

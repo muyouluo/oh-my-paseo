@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { WorkspaceTab } from "@/workspace-tabs/model";
-import { sidebarAutoOpenIds, workspaceChats } from "./workspace-chats";
+import { sidebarAutoOpenIds, workspaceChats, workspaceRowStatus } from "./workspace-chats";
+
+describe("workspace status", () => {
+  it("shows a conversation status exactly once", () => {
+    const busy = new Set(["running", "needs_input"] as const);
+    expect(workspaceRowStatus("needs_input", busy, true, "done", false)).toBe("done");
+    expect(workspaceRowStatus("running", busy, false, "done", false)).toBe("needs_input");
+  });
+  it("keeps independent terminals and scripts visible while expanded", () => {
+    const visible = new Set(["failed", "running"] as const);
+    expect(workspaceRowStatus("failed", visible, true, "running", false)).toBe("running");
+    expect(workspaceRowStatus("failed", visible, true, "done", true)).toBe("running");
+    expect(workspaceRowStatus("failed", visible, false, "running", true)).toBe("failed");
+    expect(workspaceRowStatus("done", new Set(), true, "done", false)).toBe("done");
+  });
+});
 
 const makeTab = (n: number): WorkspaceTab => ({
   tabId: "tab-" + n,
@@ -25,7 +40,7 @@ describe("sidebar draft handoff", () => {
     expect(workspaceChats(open, early)).toEqual(before);
     expect(
       workspaceChats([draft], sidebarAutoOpenIds([draft], ["id-1"], "local", { new: pending })),
-    ).toEqual([]);
+    ).toEqual([{ tabId: draft.tabId, target: draft.target }]);
     const sent = { ...pending, agentId: "id-1", lifecycle: "sent" } as const;
     expect(
       workspaceChats(
@@ -53,14 +68,14 @@ describe("sidebar draft handoff", () => {
 });
 
 describe("workspace chat shortcuts", () => {
-  it("does not repeat a single conversation or include supporting panes", () => {
+  it("shows even one conversation and omits supporting panes", () => {
     expect(
       workspaceChats([
         tabs[0],
         { ...makeTab(1), target: { kind: "files" } },
         { ...makeTab(2), target: { kind: "new_tab" } },
       ]),
-    ).toEqual([]);
+    ).toEqual([{ tabId: tabs[0].tabId, target: tabs[0].target }]);
   });
   it("carries the existing target so cross-workspace navigation can reveal the exact draft", () => {
     expect(
@@ -83,6 +98,8 @@ describe("workspace chat shortcuts", () => {
     expect(
       workspaceChats([tabs[2], tabs[0]], directory, new Set(["id-1"])).map((chat) => chat.tabId),
     ).toEqual(["tab-2", "tab-0"]);
-    expect(workspaceChats([tabs[2], tabs[0]], directory, new Set(["id-1", "id-2"]))).toEqual([]);
+    expect(workspaceChats([tabs[2], tabs[0]], directory, new Set(["id-1", "id-2"]))).toEqual([
+      { tabId: tabs[0].tabId, target: tabs[0].target },
+    ]);
   });
 });

@@ -293,6 +293,8 @@ export interface ComboboxItemProps {
   /** Muted text before the label, such as a pull request number. */
   labelPrefix?: string;
   description?: string;
+  /** Place a long description below the label so paths can wrap. */
+  descriptionLines?: 1 | 2;
   kind?: "directory" | "file";
   leadingSlot?: ReactNode;
   trailingSlot?: ReactNode;
@@ -333,6 +335,7 @@ export function ComboboxItem({
   label,
   labelPrefix,
   description,
+  descriptionLines = 1,
   kind,
   leadingSlot,
   trailingSlot,
@@ -377,9 +380,9 @@ export function ComboboxItem({
   const itemContentStyle = useMemo(
     () => [
       styles.comboboxItemContent,
-      (description || labelPrefix) && styles.comboboxItemContentInline,
+      (labelPrefix || (description && descriptionLines === 1)) && styles.comboboxItemContentInline,
     ],
-    [description, labelPrefix],
+    [description, descriptionLines, labelPrefix],
   );
   const labelStyle = useMemo(
     () => [styles.comboboxItemLabel, labelPrefix && styles.comboboxItemLabelAfterPrefix],
@@ -420,7 +423,7 @@ export function ComboboxItem({
           {label}
         </Text>
         {description ? (
-          <Text numberOfLines={1} style={styles.comboboxItemDescription}>
+          <Text numberOfLines={descriptionLines} style={styles.comboboxItemDescription}>
             {description}
           </Text>
         ) : null}

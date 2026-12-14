@@ -164,14 +164,29 @@ export async function waitForWorkspaceTabsVisible(page: Page): Promise<void> {
   });
 }
 
-/** Open the pane-local `+` menu and pick Agent. */
+/** The current workspace owns the new conversation action. */
 export async function createAgentTabFromMenu(page: Page): Promise<void> {
-  const trigger = visibleTestId(page, "workspace-new-tab-button").first();
-  await expect(trigger).toBeVisible({ timeout: 10_000 });
-  await trigger.click();
-  const item = visibleTestId(page, "workspace-new-tab-menu-agent").first();
-  await expect(item).toBeVisible({ timeout: 10_000 });
-  await item.click();
+  const currentGroup = page
+    .getByTestId("sidebar-open-chats")
+    .filter({
+      has: page.locator('[role="tab"][aria-selected="true"]'),
+    })
+    .first();
+  const selected = page
+    .locator('[data-testid^="sidebar-workspace-row-"][aria-selected="true"]')
+    .first();
+  if (await currentGroup.isVisible()) {
+    await currentGroup
+      .locator("xpath=preceding-sibling::*[1]")
+      .locator('[data-testid^="sidebar-new-chat-"]')
+      .click();
+    return;
+  }
+  const id = await selected.getAttribute("data-testid", { timeout: 1000 }).catch(() => null);
+  const add = id
+    ? page.getByTestId(id.replace("sidebar-workspace-row-", "sidebar-new-chat-"))
+    : page.locator('[data-testid^="sidebar-new-chat-"]').filter({ visible: true }).first();
+  await add.click();
 }
 
 export async function getVisibleWorkspaceAgentTabIds(page: Page): Promise<string[]> {

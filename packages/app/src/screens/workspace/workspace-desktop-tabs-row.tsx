@@ -1,3 +1,4 @@
+import { ConversationTitle } from "./conversation-title";
 import { useContainerWidth } from "@/hooks/use-container-width";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import React, {
@@ -523,6 +524,7 @@ export interface WorkspaceDesktopTabsRowProps {
 }
 
 interface ResolvedWorkspaceDesktopTabsRowProps extends Omit<WorkspaceDesktopTabsRowProps, "tabs"> {
+  conversations: WorkspaceDesktopTabRowItem[];
   tabs: ResolvedWorkspaceDesktopTabRowItem[];
   expectedTabKeys: ReadonlySet<string>;
 }
@@ -993,7 +995,29 @@ export function useWorkspaceNewTabKeyboardAction({
   useActionHandler("paseo/workspace.tab.menu.open", createNewTab, { scope: actionScope });
 }
 
+function isConversation(item: WorkspaceDesktopTabRowItem) {
+  return item.tab.kind === "agent" || item.tab.kind === "draft";
+}
 export function WorkspaceDesktopTabsRow(props: WorkspaceDesktopTabsRowProps) {
+  const { onReorderTabs } = props;
+  const conversations = useMemo(() => props.tabs.filter(isConversation), [props.tabs]);
+  const tools = useMemo(() => props.tabs.filter((item) => !isConversation(item)), [props.tabs]);
+  const reorder = useCallback(
+    (ordered: WorkspaceTabDescriptor[]) => {
+      let next = 0;
+      onReorderTabs(
+        props.tabs.map((item) => (isConversation(item) ? item.tab : (ordered[next++] ?? item.tab))),
+      );
+    },
+    [props.tabs, onReorderTabs],
+  );
+  return (
+    <ToolTabsRow {...props} conversations={conversations} tabs={tools} onReorderTabs={reorder} />
+  );
+}
+function ToolTabsRow(
+  props: WorkspaceDesktopTabsRowProps & { conversations: WorkspaceDesktopTabRowItem[] },
+) {
   const [presentations, setPresentations] = useState(
     () => new Map<string, WorkspaceTabPresentation>(),
   );
@@ -1044,14 +1068,7 @@ export function WorkspaceDesktopTabsRow(props: WorkspaceDesktopTabsRowProps) {
       expectedTabKeys={currentTabKeys}
     />
   );
-  const only = props.tabs.length === 1 ? resolvedTabs[0] : null;
-  const headerSlot = {
-    label:
-      only?.tab.kind === "agent" && only.presentation.titleState === "ready"
-        ? only.presentation.label
-        : undefined,
-    row,
-  };
+  const headerSlot = { row };
   return (
     <>
       {props.renderFrame ? props.renderFrame(headerSlot) : row}
@@ -1203,6 +1220,14 @@ function useTabRail(availableWidth: number | undefined, host: PaneHost) {
   return { width, style, inline, onLayout: inline ? slot.onLayout : undefined };
 }
 
+function toolRailWidth(width: number, conversations: WorkspaceDesktopTabRowItem[]) {
+  if (!conversations.length) return width;
+  return Math.max(1, width - (conversations.some((item) => item.isActive) ? width * 0.38 : 42));
+}
+function railActions(conversations: number, tools: number, overflow: boolean) {
+  const toolbar = conversations > 0 || overflow;
+  return { toolbar, hide: !tools && !!conversations };
+}
 function ResolvedWorkspaceDesktopTabsRow({
   host = "main",
   launchPurpose = "primary",
@@ -1210,6 +1235,7 @@ function ResolvedWorkspaceDesktopTabsRow({
   isFocused = false,
   ownsKeyboardShortcuts = isFocused,
   tabs,
+  conversations,
   expectedTabKeys,
   normalizedServerId,
   normalizedWorkspaceId,
@@ -1242,7 +1268,7 @@ function ResolvedWorkspaceDesktopTabsRow({
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   const frame = useTabRail(availableWidth, host);
-  const tabsContainerWidth = frame.width;
+  const tabsContainerWidth = toolRailWidth(frame.width, conversations);
   const newTabKeys = useShortcutKeys("paseo/workspace.tab.menu.open");
   const tabScrollBoundary = useHorizontalScrollBoundary();
   const { labelMeasurements, handleTabLabelLayout } = useTabLabelMeasurements(expectedTabKeys);
@@ -1460,6 +1486,11 @@ function ResolvedWorkspaceDesktopTabsRow({
     [layout.requiresHorizontalScrollFallback],
   );
 
+  const controls = railActions(
+    conversations.length,
+    tabs.length,
+    layout.requiresHorizontalScrollFallback,
+  );
   const row = (
     <View style={frame.style} onLayout={frame.onLayout} testID="workspace-tabs-row">
       <View
@@ -1478,7 +1509,14 @@ function ResolvedWorkspaceDesktopTabsRow({
         ))}
       </View>
       <WorkspaceExitFocusModeButton visible={focusModeEnabled} onPress={onExitFocusMode} />
-      <View style={styles.tabsScrollContainer}>
+      <ConversationTitle
+        items={conversations}
+        serverId={normalizedServerId}
+        workspaceId={normalizedWorkspaceId}
+        onSelect={onNavigateTab}
+        withTools={tabs.length > 0}
+      />
+      <View style={[styles.tabsScrollContainer, controls.hide && styles.emptyRail]}>
         <Animated.ScrollView
           ref={tabsScrollRef}
           horizontal
@@ -1503,7 +1541,7 @@ function ResolvedWorkspaceDesktopTabsRow({
             getItemData={getTabDragData}
             renderItem={renderTab}
           />
-          {!layout.requiresHorizontalScrollFallback ? (
+          {!controls.toolbar ? (
             <WorkspaceNewTabButton
               panePanelKinds={panePanelKinds}
               host={host}
@@ -1528,7 +1566,7 @@ function ResolvedWorkspaceDesktopTabsRow({
         panePanelKinds={panePanelKinds}
         host={host}
         launchPurpose={launchPurpose}
-        showNewTabButton={layout.requiresHorizontalScrollFallback}
+        showNewTabButton={controls.toolbar}
         split={split}
         showMaximizeAction={showPaneMaximizeAction}
         paneMaximized={paneMaximized}
@@ -1700,6 +1738,7 @@ const styles = StyleSheet.create((theme) => ({
   tabsScroll: {
     minWidth: 0,
   },
+  emptyRail: { flex: 0, width: 0, overflow: "hidden" },
   tabsScrollContainer: {
     minWidth: 0,
     flex: 1,

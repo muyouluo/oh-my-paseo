@@ -318,6 +318,7 @@ function buildRealtimeVoiceButtonStyle(pressed: boolean, voiceButtonDisabled: bo
 const EMPTY_METRICS: AgentMetric[] = [];
 
 const EMPTY_AGENT_STATE = {
+  archived: false,
   provider: null,
   status: null,
   contextWindowMaxTokens: null,
@@ -333,6 +334,7 @@ function buildAgentStateSelector(serverId: string, agentId: string) {
     if (!agent) return EMPTY_AGENT_STATE;
     const usage = agent.lastUsage;
     return {
+      archived: agent.archivedAt != null,
       provider: agent.provider ?? null,
       status: agent.status ?? null,
       contextWindowMaxTokens: usage?.contextWindowMaxTokens ?? null,
@@ -1765,7 +1767,8 @@ function ComposerContentImpl({
     return false;
   });
   // COMPAT(agentMessageQueue): added in v0.18.2, remove gate after 2027-06-01.
-  const supportsQueue = useHostFeature(serverId, "agentMessageQueue");
+  // A history preview can read the timeline, but only active agents have a live queue.
+  const supportsQueue = useHostFeature(serverId, "agentMessageQueue") && !agentState.archived;
   const activeSendBehavior = resolveActiveSendBehavior(
     appSettings.sendBehavior,
     hasPendingPermission,

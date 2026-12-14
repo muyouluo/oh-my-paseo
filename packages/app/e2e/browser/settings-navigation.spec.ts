@@ -764,9 +764,9 @@ test.describe("Settings — compact master-detail", () => {
       });
 
       const switcher = page.getByTestId("workspace-tab-switcher-trigger").filter({ visible: true });
-      const newAgent = page.getByTestId("workspace-tab-switcher-new-agent");
+      const newTerminal = page.getByTestId("workspace-tab-switcher-new-terminal");
       await switcher.click();
-      await expect(newAgent).toBeInViewport();
+      await expect(newTerminal).toBeInViewport();
 
       // Navigate without dismissing the sheet through its backdrop first.
       await page
@@ -776,14 +776,14 @@ test.describe("Settings — compact master-detail", () => {
         .dispatchEvent("click");
       await page.getByTestId("sidebar-settings").first().dispatchEvent("click");
       await expectAppRoute(page, buildSettingsRoute());
-      await expect(newAgent).toHaveCount(0);
+      await expect(newTerminal).toHaveCount(0);
 
       await leaveSettingsForSidebar(page);
       await openCompactWorkspaceFromSidebar(page, workspace);
       await expect(switcher).toBeVisible();
-      await expect(newAgent).toHaveCount(0);
+      await expect(newTerminal).toHaveCount(0);
       await switcher.click();
-      await expect(newAgent).toBeInViewport();
+      await expect(newTerminal).toBeInViewport();
     } finally {
       await workspace.cleanup();
     }

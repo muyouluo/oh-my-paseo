@@ -12,6 +12,7 @@ import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { DensityIcon } from "@/components/ui/density-icon";
+import { FormTextInput } from "@/components/ui/form-field";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import type { CheckoutWorktree, TerminalProfile } from "@getpaseo/protocol/messages";
@@ -69,13 +70,14 @@ interface PickerControl {
 export interface NewWorkspaceFormProps {
   isCompact: boolean;
   isPending: boolean;
+  name: { value: string; onChange: (text: string) => void; editable: boolean };
   /** Plugin fields, drawn after the base ref. */
   pluginItems: ReactNode;
   /**
    * Where focus goes when a field's picker closes, so the user keeps typing the prompt. Without
    * one, focus returns to the field that opened the picker.
    */
-  restoreFocusRef?: RefObject<unknown>;
+  restoreFocusRef?: RefObject<{ focus: () => void } | null>;
   project: PickerControl & {
     options: ComboboxOption[];
     projectByOptionId: Map<string, HostProjectListItem>;
@@ -462,8 +464,33 @@ function renderPhoneForm({
   );
 }
 
+function WorkspaceNameField({
+  name,
+  restoreFocusRef,
+}: Pick<NewWorkspaceFormProps, "name" | "restoreFocusRef">) {
+  const { t } = useTranslation();
+  const focusPrompt = useCallback(() => restoreFocusRef?.current?.focus(), [restoreFocusRef]);
+  const label = t("newWorkspace.titlePlaceholder");
+  return (
+    <View style={styles.workspaceName}>
+      <FormTextInput
+        testID="new-workspace-name"
+        accessibilityLabel={label}
+        placeholder={label}
+        initialValue={name.value}
+        onChangeText={name.onChange}
+        editable={name.editable}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType={restoreFocusRef ? "next" : "done"}
+        onSubmitEditing={focusPrompt}
+      />
+    </View>
+  );
+}
+
 /**
- * The New workspace setup fields, one trigger per field, each opening its picker. Compact shows
+ * The destination pickers sit above the optional workspace name. Compact shows
  * a destination row and discloses launch options. Desktop uses one row. Either way, a field
  * that does not apply to the selected project is left out. Host always shows, even with one host, so
  * its Add host action keeps multi-host discoverable.
@@ -656,7 +683,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         desktopPlacement="bottom-start"
         anchorRef={isolation.anchorRef}
         restoreFocusRef={restoreFocusRef}
-        desktopMinWidth={280}
+        desktopMinWidth={360}
         renderOption={isolationPicker.renderOption}
       />
       <Combobox
@@ -697,8 +724,8 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     </>
   );
 
-  if (isCompact)
-    return renderPhoneForm({
+  const fields = isCompact ? (
+    renderPhoneForm({
       presentation,
       optionsLabel: t("workbench.launchOptions"),
       isPending,
@@ -709,9 +736,8 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       baseField,
       pluginItems,
       pickers,
-    });
-
-  return (
+    })
+  ) : (
     <View testID="new-workspace-ref-picker-row" style={styles.desktopRow} pointerEvents="box-none">
       <View style={styles.desktopControl}>{projectField}</View>
       <View style={styles.desktopControl}>{hostField}</View>
@@ -723,9 +749,19 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       {pickers}
     </View>
   );
+  return (
+    <>
+      {fields}
+      <WorkspaceNameField name={props.name} restoreFocusRef={restoreFocusRef} />
+    </>
+  );
 }
 
 const styles = StyleSheet.create((theme) => ({
+  workspaceName: {
+    paddingHorizontal: theme.spacing[4],
+    marginBottom: theme.spacing[2],
+  },
   compactStack: {
     marginBottom: theme.spacing[1],
     paddingHorizontal: theme.spacing[4],

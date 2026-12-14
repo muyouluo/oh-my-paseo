@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 
 import type { Logger } from "pino";
 import { z } from "zod";
+import { ProjectAppearanceSchema } from "@getpaseo/protocol/messages";
 
 import { writeJsonFileAtomic } from "./atomic-file.js";
 import { applyRecordPatch } from "./record-patch.js";
@@ -40,6 +41,7 @@ const PersistedProjectRecordSchema = z.object({
     .optional()
     .transform((value) => value ?? null),
   // Identifies the project's stored custom icon; null means automatic.
+  appearance: ProjectAppearanceSchema.optional(),
   customIconRevision: z
     .string()
     .nullable()

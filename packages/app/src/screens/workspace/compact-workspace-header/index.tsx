@@ -1,4 +1,5 @@
 import { Fragment, useMemo, type ReactNode } from "react";
+import { ChatGlyph } from "@/workbench-icons/identity";
 import { SessionTitle } from "./session-tabs";
 import type { WorkspaceCompactHeaderTabs } from "../adaptive-workspace-chrome";
 import { usePanelStore } from "@/stores/panel-store";
@@ -51,9 +52,17 @@ export function CompactWorkspaceHeader({
   isCompact,
 }: CompactWorkspaceHeaderProps) {
   const actionsInBar = resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
+  const active = paneTabs?.tabs.find((tab) => tab.key === paneTabs.activeTabKey)?.target;
+  const titleIcon = useMemo(
+    () =>
+      active?.kind === "agent" ? (
+        <ChatGlyph serverId={serverId} workspaceId={workspaceId} agentId={active.agentId} />
+      ) : null,
+    [active, serverId, workspaceId],
+  );
   const sessionTitle = useMemo(
     () =>
-      paneTabs && paneTabs.tabs.length > 1 ? (
+      paneTabs && paneTabs.tabs.length > 0 ? (
         <SessionTitle
           pane={paneTabs}
           serverId={serverId}
@@ -94,6 +103,7 @@ export function CompactWorkspaceHeader({
         <CompactHeader
           navigation="menu"
           inDesktopTitlebar={inDesktopTitlebar}
+          titleIcon={titleIcon}
           title={sessionTitle}
           titleTestID="workspace-header-title"
           subtitle={projectRow}

@@ -489,39 +489,29 @@ interface WorkspaceHeaderTitleBarProps {
 }
 
 function useWorkspaceBreadcrumb({
-  title,
   subtitle,
   isSubtitleDistinct,
   currentBranchName,
-}: Pick<
-  WorkspaceHeaderTitleBarProps,
-  "title" | "subtitle" | "isSubtitleDistinct" | "currentBranchName"
->) {
+}: Pick<WorkspaceHeaderTitleBarProps, "subtitle" | "isSubtitleDistinct" | "currentBranchName">) {
   const isCompact = useIsCompactFormFactor();
+  const { t } = useTranslation();
   // Size the breadcrumb from the space left after window controls and Git actions.
   // The slot is flex: 1, so changing its contents cannot change the measurement.
-  const [detail, setDetail] = useState<"title" | "project" | "branch">("branch");
+  const [space, setSpace] = useState(640);
   const onTitleLayout = useCallback((event: LayoutChangeEvent) => {
-    const { width } = event.nativeEvent.layout;
-    if (width < 276) {
-      setDetail("title");
-      return;
-    }
-    setDetail(width < 356 ? "project" : "branch");
+    setSpace(event.nativeEvent.layout.width);
   }, []);
-  const showProject = !isCompact && detail !== "title" && isSubtitleDistinct;
-  const branchName =
-    !isCompact && currentBranchName !== title && currentBranchName !== subtitle
-      ? currentBranchName
-      : null;
-  const branch = detail === "branch" || (detail === "project" && !showProject) ? branchName : null;
+  const showProject = !isCompact && space >= 276 && isSubtitleDistinct;
+  const branch = !isCompact && space >= 420 ? currentBranchName : null;
   const collapsedPath = [
     !showProject && isSubtitleDistinct ? subtitle : null,
-    !branch ? branchName : null,
+    !isCompact && currentBranchName
+      ? `${t("newWorkspace.fields.branch")} · ${currentBranchName}`
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
-  return { isCompact, onTitleLayout, showProject, branch, collapsedPath };
+  return { isCompact, onTitleLayout, showProject, collapsedPath, branch };
 }
 
 function WorkspaceHeaderTitleBar({
@@ -542,14 +532,12 @@ function WorkspaceHeaderTitleBar({
   onOpenSetupTab,
 }: WorkspaceHeaderTitleBarProps) {
   const actionsInBar = resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
-  const { isCompact, onTitleLayout, showProject, branch, collapsedPath } = useWorkspaceBreadcrumb({
-    title,
+  const { isCompact, onTitleLayout, showProject, collapsedPath, branch } = useWorkspaceBreadcrumb({
     subtitle,
     isSubtitleDistinct,
     currentBranchName,
   });
-  const tabSuppliesTitle = inlineTab?.label === title;
-  const menuAfterTab = tabSuppliesTitle && !showProject && !branch;
+
   const menu = actionsInBar ? null : (
     <WorkspaceHeaderMenuDesktop
       collapsedPath={collapsedPath}
@@ -582,20 +570,19 @@ function WorkspaceHeaderTitleBar({
           <View style={styles.headerTitleSkeleton} />
         </View>
       ) : null}
-      {!isLoading && !menuAfterTab ? (
+      {!isLoading ? (
         <View style={titleTextGroupStyle}>
           {showProject ? (
             <WorkspaceHeaderProjectRow
               variant="breadcrumb"
               subtitle={subtitle}
               isSubtitleDistinct
-              showSeparator={!tabSuppliesTitle || Boolean(branch)}
+              showSeparator
               serverId={normalizedServerId}
             />
           ) : null}
-          {tabSuppliesTitle ? null : (
-            <ScreenTitle testID="workspace-header-title">{title}</ScreenTitle>
-          )}
+          <ScreenTitle testID="workspace-header-title">{title}</ScreenTitle>
+          {branch ? <WorkspaceHeaderBranch name={branch} /> : null}
           {isCompact ? (
             <WorkspaceHeaderProjectRow
               variant="subtitle"
@@ -604,16 +591,14 @@ function WorkspaceHeaderTitleBar({
               serverId={normalizedServerId}
             />
           ) : null}
-          {branch ? <WorkspaceHeaderBranch name={branch} /> : null}
         </View>
       ) : null}
-      {!menuAfterTab ? menu : null}
+      {menu}
       {inlineTab ? (
         <View style={styles.inlineTab} testID="workspace-inline-tab">
           <InlineWorkspaceTab title={title} slot={inlineTab} />
         </View>
       ) : null}
-      {menuAfterTab ? menu : null}
     </View>
   );
 }
@@ -2196,7 +2181,10 @@ function WorkspaceScreenContent({
       if (!persistenceKey) {
         return;
       }
-      const tabIds = tabsToClose.map((tab) => tab.tabId);
+      const tabIds = tabsToClose
+        .filter((tab) => tab.kind !== "agent" && tab.kind !== "draft")
+        .map((tab) => tab.tabId);
+      if (!tabIds.length) return;
       if (await closeWorkspaceTabs(persistenceKey, tabIds, scope)) {
         clearCloseHover(tabIds);
       }
@@ -2404,7 +2392,10 @@ function WorkspaceScreenContent({
           handleCreateNewTab({ paneId: focusedPaneTabState.pane?.id });
           return;
         case "paseo/workspace.tab.close-current":
-          if (activeTabId) {
+          if (
+            activeTabId &&
+            !tabs.some((tab) => tab.tabId === activeTabId && tab.kind === "agent")
+          ) {
             void handleCloseTabById(activeTabId);
           }
           return;
@@ -3165,7 +3156,6 @@ function WorkspaceScreenContent({
           normalizedWorkspaceId={normalizedWorkspaceId}
           onSelectSwitcherTab={handleSelectSwitcherTab}
           createTerminalDisabled={createTerminalDisabled}
-          onCreateDraftTab={handleCreateDraftTab}
           onCreateTerminal={handleCreateTerminal}
           onCopyResumeCommand={handleCopyResumeCommand}
           onCopyAgentId={handleCopyAgentId}
@@ -3184,7 +3174,6 @@ function WorkspaceScreenContent({
       normalizedWorkspaceId,
       handleSelectSwitcherTab,
       createTerminalDisabled,
-      handleCreateDraftTab,
       handleCreateTerminal,
       handleCopyResumeCommand,
       handleCopyAgentId,

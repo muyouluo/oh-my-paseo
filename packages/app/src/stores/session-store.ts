@@ -142,6 +142,7 @@ export interface WorkspaceDescriptor {
   pinnedAt?: string | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
+  terminalStatus?: WorkspaceDescriptorPayload["terminalStatus"];
   status: WorkspaceDescriptorPayload["status"];
   statusEnteredAt: Date | null;
   /** What the workspace's agents wait on in total. Absent from older daemons. */
@@ -193,6 +194,7 @@ export function normalizeWorkspaceDescriptor(
     // COMPAT(workspaceLabels): old daemons omit assignments.
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
+    terminalStatus: payload.terminalStatus,
     status: payload.status,
     statusEnteredAt,
     waitingOn: payload.waitingOn,
@@ -214,6 +216,7 @@ export interface ProjectDescriptor {
   projectDisplayName: string;
   projectCustomName: string | null;
   projectCustomIconRevision?: string | null;
+  projectAppearance?: WorkspaceProjectDescriptorPayload["projectAppearance"];
   projectIconRevision?: string;
   projectRootPath: string;
   projectKind: WorkspaceDescriptorPayload["projectKind"];
@@ -228,6 +231,7 @@ export function normalizeProjectDescriptor(
     projectDisplayName: payload.projectDisplayName,
     projectCustomName: payload.projectCustomName ?? null,
     projectCustomIconRevision: payload.projectCustomIconRevision ?? null,
+    projectAppearance: payload.projectAppearance,
     projectIconRevision: payload.projectIconRevision,
     projectRootPath: payload.projectRootPath,
     projectKind: payload.projectKind,

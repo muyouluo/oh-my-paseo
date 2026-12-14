@@ -83,12 +83,17 @@ test("a remounted draft reconciles its original creation after reconnect", async
 
 test("repeated new-workspace prompt submissions create one workspace and one agent", async ({
   creation,
+  page,
 }) => {
   await creation.openWorkspaceForm("local");
-  await creation.submitRepeatedly("Create", "Start one agent in one new workspace.");
+  await page.getByTestId("new-workspace-name").fill("Release review");
+  await creation.submitRepeatedly("Send message", "Start one agent in one new workspace.");
   await creation.expectPromptVisible();
   await creation.expectOneCreatedWorkspace();
   await creation.expectAgentCount(1);
+  await expect(page.getByTestId("workspace-header-title").filter({ visible: true })).toHaveText(
+    "Release review",
+  );
 });
 
 test("separate drafts can intentionally create two agents in the same workspace", async ({

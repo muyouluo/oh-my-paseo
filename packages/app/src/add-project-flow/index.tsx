@@ -49,6 +49,8 @@ import {
 import { NewFolderTab, useNewFolderTab } from "./new-folder-tab";
 import { defaultProjectLocation } from "./options";
 import type { AddProjectTabView } from "./tab-view";
+import { ThemeChooser } from "@/workbench-icons/picker";
+import type { IconTheme } from "@/workbench-icons/catalog";
 import { useAddProjectActions } from "./use-add-project-actions";
 import { useAddProjectHosts } from "./use-add-project-hosts";
 
@@ -138,7 +140,8 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
     remembered: rememberedLocation,
     projectPaths: recommendedPaths,
   });
-  const actions = useAddProjectActions({ hostId: state.hostId, setState, onClose });
+  const [iconTheme, setIconTheme] = useState<IconTheme>("mixed");
+  const actions = useAddProjectActions({ hostId: state.hostId, setState, onClose, iconTheme });
 
   // An offline host keeps its drafts, but nothing submits until it is back or the user picks
   // another host. Gated here, once, so the footer, Enter and the native Go key all agree.
@@ -333,6 +336,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
           testID="add-project-flow-tabs"
         />
       ) : null}
+      {host ? <ThemeChooser value={iconTheme} onChange={setIconTheme} /> : null}
       {/* Keyed by tab so each tab's input mounts with its own draft and takes focus. */}
       <View key={host ? state.tab : "no-host"} style={styles.tabBody}>
         {body}

@@ -318,29 +318,31 @@ describe("mobile sidebar project row cleanup", () => {
       views.getBoundingClientRect().left,
     );
 
-    // 3. Project header chevron is inline after project name (not on right edge).
+    // Project menu and workspace creation affordances leave the same trailing slot for folding.
     const projectRow = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-row-${PROJECT_ID}"]`,
     )!;
     const projectChevron = projectRow.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`,
     );
-    const newWorktreeButton = projectRow.querySelector<HTMLElement>(
-      `[data-testid="sidebar-project-new-worktree-${PROJECT_ID}"]`,
-    );
-    expect(projectChevron).not.toBeNull();
-    expect(newWorktreeButton).not.toBeNull();
-    // Trailing SidebarGroupChevron is not rendered on touch project headers.
-    expect(projectRow.querySelector('[data-testid="sidebar-group-chevron"]')).toBeNull();
-
-    const plusRect = newWorktreeButton!.getBoundingClientRect();
+    const more = projectRow.querySelector<HTMLElement>(
+      `[data-testid="sidebar-project-more-${PROJECT_ID}"]`,
+    )!;
+    expect(
+      projectRow.querySelector(`[data-testid="sidebar-project-new-worktree-${PROJECT_ID}"]`),
+    ).toBeNull();
+    const menuRect = more.getBoundingClientRect();
     const projectChevronRect = projectChevron!.getBoundingClientRect();
-    expect(projectChevronRect.right).toBeLessThan(plusRect.left);
-    expect(plusRect.width).toBeCloseTo(44, 0);
-    expect(plusRect.height).toBeCloseTo(44, 0);
-    expect(centerX(plusRect)).toBeCloseTo(368, 1);
-
-    // 4. Workspace row kebab visual box is 32x32 centered at x=368.
+    expect(menuRect.right).toBeLessThanOrEqual(projectChevronRect.left);
+    expect(menuRect.width).toBeCloseTo(44, 0);
+    expect(menuRect.height).toBeCloseTo(44, 0);
+    expect(centerX(projectChevronRect)).toBeCloseTo(368, 1);
+    const add = container.querySelector<HTMLElement>(
+      `[data-testid="sidebar-new-chat-${SERVER_ID}:ws-main"]`,
+    )!;
+    const addRect = add.getBoundingClientRect();
+    expect(addRect.width).toBeCloseTo(44, 0);
+    expect(addRect.right).toBeLessThanOrEqual(projectChevronRect.left);
     const workspaceKebab1 = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-workspace-kebab-${SERVER_ID}:ws-main"]`,
     );
@@ -353,17 +355,17 @@ describe("mobile sidebar project row cleanup", () => {
     const kebab2Rect = workspaceKebab2!.getBoundingClientRect();
     expect(kebab1Rect.width).toBeCloseTo(32, 0);
     expect(kebab1Rect.height).toBeCloseTo(32, 0);
-    expect(centerX(kebab1Rect)).toBeCloseTo(368, 1);
-    expect(centerX(kebab2Rect)).toBeCloseTo(368, 1);
+    expect(centerX(kebab1Rect)).toBeCloseTo(centerX(kebab2Rect), 1);
+    expect(centerX(kebab1Rect)).toBeLessThan(addRect.left);
 
-    // 5. Zero vertical overlap between + (44x44) and workspace kebabs (with top:4, bottom:8 hitSlop).
+    // Keep the menu and workspace touch targets separate.
     const [firstKebabRect, secondKebabRect] = [kebab1Rect, kebab2Rect].sort(
       (a, b) => a.top - b.top,
     );
     const firstKebabHitTop = firstKebabRect!.top - 4;
     const firstKebabHitBottom = firstKebabRect!.bottom + 8;
     const secondKebabHitTop = secondKebabRect!.top - 4;
-    expect(plusRect.bottom).toBeLessThanOrEqual(firstKebabHitTop + 0.5);
+    expect(menuRect.bottom).toBeLessThanOrEqual(firstKebabHitTop + 0.5);
     expect(firstKebabHitBottom).toBeLessThanOrEqual(secondKebabHitTop + 0.5);
   });
 
@@ -376,9 +378,14 @@ describe("mobile sidebar project row cleanup", () => {
     const projectRow = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-row-${PROJECT_ID}"]`,
     )!;
-    expect(projectRow.querySelector('[data-testid="sidebar-group-chevron"]')).not.toBeNull();
-    expect(
-      projectRow.querySelector(`[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`),
-    ).toBeNull();
+    const chevron = projectRow.querySelector<HTMLElement>(
+      `[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`,
+    )!;
+    const more = projectRow.querySelector<HTMLElement>(
+      `[data-testid="sidebar-project-more-${PROJECT_ID}"]`,
+    )!;
+    expect(chevron.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      more.getBoundingClientRect().right,
+    );
   });
 });

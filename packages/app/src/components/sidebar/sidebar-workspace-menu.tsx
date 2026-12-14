@@ -227,6 +227,7 @@ function NewWorkspaceMenuItem({
   );
 }
 
+import { editIcon } from "@/workbench-icons/dialogs";
 function SidebarWorkspaceMenuItems({
   surface,
   workspaceKey,
@@ -248,6 +249,9 @@ function SidebarWorkspaceMenuItems({
   openInFileManagerPath,
 }: SidebarWorkspaceMenuItemsProps & { surface: MenuSurface }): ReactNode {
   const { t } = useTranslation();
+  const changeSymbol = useCallback(() => {
+    if (serverId && workspaceId) editIcon({ kind: "symbol", serverId, workspaceId });
+  }, [serverId, workspaceId]);
   const archiveTrailing = useMemo(
     () => (archiveShortcutKeys ? <Shortcut chord={archiveShortcutKeys} /> : null),
     [archiveShortcutKeys],
@@ -280,6 +284,15 @@ function SidebarWorkspaceMenuItems({
           onSelect={onCopyBranchName}
         >
           {t("sidebar.workspace.actions.copyBranchName")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {serverId && workspaceId ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          onSelect={changeSymbol}
+          testID="sidebar-workspace-icon"
+        >
+          {t("workbenchIcons.change")}
         </WorkspaceMenuItem>
       ) : null}
       {onRename ? (

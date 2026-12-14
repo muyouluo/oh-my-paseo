@@ -3,11 +3,9 @@ import {
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_ROW_PADDING,
   SIDEBAR_TRAILING_CONTROL_GAP,
-  TRAILING_GLYPH_INSET,
 } from "@/components/sidebar/sidebar-metrics";
 import { SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
 import { PressHighlight as Pressable } from "@/components/ui/press-highlight";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import {
   View,
   Text,
@@ -86,11 +84,7 @@ import {
   useContextMenu,
 } from "@/components/ui/context-menu";
 import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visual";
-import {
-  SidebarGroupChevron,
-  SidebarInlineChevron,
-  sidebarGroupStyles,
-} from "@/components/sidebar/sidebar-group-header";
+import { SidebarGroupChevron, sidebarGroupStyles } from "@/components/sidebar/sidebar-group-header";
 import { useToast } from "@/contexts/toast-context";
 import {
   SidebarListScroll,
@@ -129,6 +123,7 @@ import {
 import { useLimitedSidebarGroup } from "@/components/sidebar/use-limited-sidebar-group";
 import {
   SidebarWorkspaceRowFrame,
+  rowAccessibility,
   SidebarWorkspaceRowContent,
   SidebarWorkspaceShortcutBadge,
   resolveTrailingActionVisibility,
@@ -147,7 +142,6 @@ import {
   useSidebarWorkspaceTrailing,
 } from "@/components/sidebar/workspace-trailing";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isHoverPointer } from "@/components/ui/menu/menu-pointer";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 import { useShortcutKeys } from "@/keyboard";
@@ -175,7 +169,7 @@ import type { HostBadgeModel } from "@/hosts/appearance";
 import { useHostBadges } from "@/hosts/use-host-badges";
 import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
-import { bySizing, controlSizingForLayout, TOUCH_TARGET } from "@/components/ui/control-geometry";
+import { bySizing, TOUCH_TARGET } from "@/components/ui/control-geometry";
 
 const workspaceKeyExtractor = (workspace: SidebarWorkspacePlacement) => workspace.workspaceKey;
 
@@ -183,7 +177,6 @@ const projectViewKeyExtractor = (project: SidebarProjectEntry) => project.viewKe
 
 const WORKSPACE_STATUS_DOT_WIDTH = 14;
 const ThemedExternalLink = withUnistyles(ExternalLink);
-const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedPlus = withUnistyles(Plus);
 const ThemedEllipsis = withUnistyles(Ellipsis);
 const ThemedTrash2 = withUnistyles(Trash2);
@@ -419,44 +412,29 @@ const prBadgeStyles = StyleSheet.create((theme) => ({
 
 function ProjectRowTrailingActions({
   projectViewKey,
-  displayName,
-  worktreeTarget,
   isHovered,
-  isTouchSizing,
   chevron,
-  onBeginWorkspaceSetup,
+  hasMenu,
 }: {
   projectViewKey: string;
-  displayName: string;
-  worktreeTarget: SidebarProjectHostTarget | null;
   isHovered: boolean;
-  isTouchSizing: boolean;
   chevron: "expand" | "collapse" | null;
-  onBeginWorkspaceSetup: () => void;
+  hasMenu: boolean;
 }) {
   const revealsWithoutHover = useRevealsWithoutHover();
-  const actionsVisible = isHovered || revealsWithoutHover;
-  const isCompact = useIsCompactFormFactor();
-  if (isCompact && !worktreeTarget) {
-    return null;
-  }
   return (
     <View style={styles.projectTrailingActions}>
-      {!isCompact ? (
-        <ProjectMoreButton visible={actionsVisible} projectViewKey={projectViewKey} />
-      ) : (
-        <NewWorktreeButton
-          displayName={displayName}
-          onPress={onBeginWorkspaceSetup}
-          visible={actionsVisible}
-          testID={`sidebar-project-new-worktree-${projectViewKey}`}
+      {hasMenu ? (
+        <ProjectMoreButton
+          visible={isHovered || revealsWithoutHover}
+          projectViewKey={projectViewKey}
         />
-      )}
-      {/* Touch puts the fold chevron inline after the title; pointer keeps it on the right rail
-          and reserves its slot when hidden so the menu keeps its column. */}
-      {!isTouchSizing ? (
-        <SidebarGroupChevron collapsed={chevron === "expand"} hidden={chevron === null} />
       ) : null}
+      <SidebarGroupChevron
+        collapsed={chevron === "expand"}
+        hidden={chevron === null}
+        testID={`sidebar-project-chevron-${projectViewKey}`}
+      />
     </View>
   );
 }
@@ -506,6 +484,7 @@ function ProjectMoreButton({
 
 const plusLeadingIcon = <ThemedPlus size={14} uniProps={foregroundMutedColorMapping} />;
 
+import { editIcon } from "@/workbench-icons/dialogs";
 function ProjectMenuItems({
   onNewWorkspace,
   worktreeTarget,
@@ -526,7 +505,9 @@ function ProjectMenuItems({
   const { t } = useTranslation();
   const toast = useToast();
   const localDaemonServerId = useLocalDaemonServerId();
-  const isCompact = useIsCompactFormFactor();
+  const changeAppearance = useCallback(() => {
+    if (settingsTarget) editIcon({ kind: "project", ...settingsTarget });
+  }, [settingsTarget]);
   const handleOpenProjectSettings = useCallback(() => {
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
@@ -545,13 +526,18 @@ function ProjectMenuItems({
 
   return (
     <>
-      {!isCompact && worktreeTarget ? (
+      {worktreeTarget ? (
         <ContextMenuItem
           testID={`sidebar-project-new-worktree-${projectViewKey}`}
           leading={plusLeadingIcon}
           onSelect={onNewWorkspace}
         >
           {t("sidebar.workspace.actions.newWorkspace")}
+        </ContextMenuItem>
+      ) : null}
+      {settingsTarget ? (
+        <ContextMenuItem testID="sidebar-project-icon" onSelect={changeAppearance}>
+          {t("workbenchIcons.logo")}
         </ContextMenuItem>
       ) : null}
       {settingsTarget ? (
@@ -713,83 +699,6 @@ function WorkspaceRowRightGroup({
   );
 }
 
-function NewWorktreeButton({
-  displayName,
-  onPress,
-  visible,
-  loading = false,
-  testID,
-}: {
-  displayName: string;
-  onPress: () => void;
-  visible: boolean;
-  loading?: boolean;
-  testID: string;
-}) {
-  const { t } = useTranslation();
-
-  const pressableStyle = useCallback(
-    () => [styles.projectIconActionButton, !visible && styles.projectIconActionButtonHidden],
-    [visible],
-  );
-
-  const handlePress = useCallback(
-    (event: GestureResponderEvent) => {
-      event.stopPropagation();
-      onPress();
-    },
-    [onPress],
-  );
-
-  return (
-    <View style={styles.projectTrailingControlSlot} pointerEvents={visible ? "auto" : "none"}>
-      <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
-        <TooltipTrigger asChild disabled={!visible}>
-          <Pressable
-            style={pressableStyle}
-            onPress={handlePress}
-            disabled={loading}
-            accessibilityRole={platformIsWeb ? undefined : "button"}
-            accessibilityLabel={t("sidebar.workspace.actions.createWorkspaceFor", {
-              projectName: displayName,
-            })}
-            testID={testID}
-          >
-            {({ hovered, pressed }) => (
-              <View
-                style={[
-                  styles.projectIconActionVisual,
-                  (Boolean(hovered) || pressed) &&
-                    !loading &&
-                    styles.projectIconActionButtonHovered,
-                ]}
-              >
-                {loading ? (
-                  <ThemedLoadingSpinner size={14} uniProps={foregroundMutedColorMapping} />
-                ) : (
-                  <ThemedPlus
-                    size={15}
-                    uniProps={
-                      hovered || pressed ? foregroundColorMapping : foregroundMutedColorMapping
-                    }
-                  />
-                )}
-              </View>
-            )}
-          </Pressable>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="center" offset={8}>
-          <View style={styles.projectActionTooltipRow}>
-            <Text style={styles.projectActionTooltipText}>
-              {t("sidebar.workspace.actions.newWorkspace")}
-            </Text>
-          </View>
-        </TooltipContent>
-      </Tooltip>
-    </View>
-  );
-}
-
 function NewWorkspaceGhostRow({
   project,
   displayName,
@@ -855,7 +764,7 @@ function ProjectHeaderRow({
   const localDaemonServerId = useLocalDaemonServerId();
   const projectPath = resolveSidebarProjectLocalPath(project, localDaemonServerId);
   const settingsTarget = project.hosts[0] ?? null;
-  const isTouchSizing = controlSizingForLayout(useIsCompactFormFactor()) === "touch";
+
   const handleBeginWorkspaceSetup = useCallback(() => {
     if (!worktreeTarget) {
       return;
@@ -931,28 +840,22 @@ function ProjectHeaderRow({
         />
 
         <View style={styles.projectTitleGroup}>
-          <Text style={sidebarGroupStyles.name} numberOfLines={1}>
+          <Text
+            style={[sidebarGroupStyles.name, selected && styles.selectedProjectName]}
+            numberOfLines={1}
+          >
             {displayName}
           </Text>
           {project.workspaces.length > 1 ? (
             <Text style={styles.projectCount}>{project.workspaces.length}</Text>
           ) : null}
-          {isTouchSizing && chevron !== null ? (
-            <SidebarInlineChevron
-              collapsed={chevron === "expand"}
-              testID={`sidebar-project-chevron-${project.viewKey}`}
-            />
-          ) : null}
         </View>
       </View>
       <ProjectRowTrailingActions
         projectViewKey={project.viewKey}
-        displayName={displayName}
-        worktreeTarget={worktreeTarget}
+        hasMenu={Boolean(onRemoveProject)}
         isHovered={isHovered}
-        isTouchSizing={isTouchSizing}
         chevron={chevron}
-        onBeginWorkspaceSetup={handleBeginWorkspaceSetup}
       />
       {showShortcutBadge && shortcutNumber !== null ? (
         <View style={styles.projectShortcutBadgeOverlay} pointerEvents="none">
@@ -974,6 +877,7 @@ function ProjectHeaderRow({
         <PressHighlight
           accessibilityRole="button"
           aria-expanded={expanded}
+          aria-selected={selected}
           style={projectRowStyle}
           highlightStyle={sidebarGroupStyles.headerPressed}
           onHighlightChange={setIsHighlighted}
@@ -990,7 +894,7 @@ function ProjectHeaderRow({
   }
 
   return (
-    <ContextMenu open={contextMenuOpen} onOpenChange={handleContextMenuOpenChange}>
+    <ContextMenu enabledOnMobile open={contextMenuOpen} onOpenChange={handleContextMenuOpenChange}>
       <View
         {...dragAttributes}
         {...dragHandleProps?.listeners}
@@ -1002,6 +906,7 @@ function ProjectHeaderRow({
           enabledOnMobile={false}
           accessibilityRole="button"
           aria-expanded={expanded}
+          aria-selected={selected}
           style={projectRowStyle}
           highlightStyle={sidebarGroupStyles.headerPressed}
           onHighlightChange={setIsHighlighted}
@@ -1101,11 +1006,6 @@ function WorkspaceRowInner({
     onPressIn: interaction.handlePressIn,
   });
 
-  const rowSelected = isSelectionMode ? isBulkSelected : selected;
-  const accessibilityState = useMemo(
-    () => (isSelectionMode ? { checked: isBulkSelected } : { selected }),
-    [isSelectionMode, isBulkSelected, selected],
-  );
   const isEditingTitle = titleEditor !== null;
   const disableDrag = isEditingTitle || isSelectionMode;
 
@@ -1119,7 +1019,16 @@ function WorkspaceRowInner({
       isSelectionMode={isSelectionMode}
       showArchiveIndicator={showArchiveIndicator}
     >
-      {({ isHovered, contextMenuOpen, onContextMenuOpenChange, hoverHandlers }) => {
+      {({
+        isHovered,
+        contextMenuOpen,
+        onContextMenuOpenChange,
+        hoverHandlers,
+        chatSelected,
+        rowBucket,
+      }) => {
+        const rowSelected = isSelectionMode ? isBulkSelected : selected && !chatSelected;
+        const accessibilityState = rowAccessibility(isSelectionMode, rowSelected);
         const serviceSummary = showsServiceStatus
           ? selectWorkspaceServiceSummary(workspace.scripts)
           : null;
@@ -1165,7 +1074,7 @@ function WorkspaceRowInner({
               openInFileManagerPath={workspace.workspaceDirectory}
               disabled={isArchiving}
               enabled={!isEditingTitle && !isSelectionMode}
-              aria-selected={isSelectionMode ? undefined : selected}
+              aria-selected={isSelectionMode ? undefined : rowSelected}
               aria-checked={isSelectionMode ? isBulkSelected : undefined}
               accessibilityRole={isSelectionMode ? "checkbox" : "button"}
               accessibilityState={accessibilityState}
@@ -1180,6 +1089,7 @@ function WorkspaceRowInner({
               testID={`sidebar-workspace-row-${workspace.workspaceKey}`}
             >
               <SidebarWorkspaceRowContent
+                rowBucket={rowBucket}
                 workspace={workspace}
                 hostBadge={hostBadge}
                 leadingProjectName={leadingProjectName}
@@ -1882,8 +1792,15 @@ function ProjectBlock({
         displayName={displayName}
         iconDataUri={iconDataUri}
         statusBucket={aggregateStatusBucket}
-        selected={false}
-        chevron={rowModel.chevron}
+        selected={
+          collapsed &&
+          isProjectSelectedByRoute({
+            selection: activeWorkspaceSelection,
+            project,
+            enabled: selectionEnabled,
+          })
+        }
+        chevron={project.workspaces.length ? rowModel.chevron : null}
         onPress={handleToggleCollapsed}
         worktreeTarget={
           rowModel.trailingAction.kind === "new_workspace" ? rowModel.trailingAction.target : null
@@ -2777,16 +2694,6 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     flexShrink: 0,
   },
-  projectIconActionVisual: {
-    width: bySizing({ touch: 28, pointer: 24 }),
-    height: bySizing({ touch: 28, pointer: 24 }),
-    borderRadius: theme.borderRadius.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  projectIconActionButtonHovered: {
-    backgroundColor: theme.colors.surfaceSidebarHover,
-  },
   projectIconActionButtonHidden: {
     opacity: 0,
   },
@@ -2799,19 +2706,10 @@ const styles = StyleSheet.create((theme) => ({
   projectTrailingControlSlot: {
     width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
     height: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    marginRight: bySizing({ touch: TRAILING_GLYPH_INSET - TOUCH_TARGET / 2, pointer: 0 }),
+    marginRight: bySizing({ touch: 8, pointer: 0 }),
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-  },
-  projectActionTooltipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-  },
-  projectActionTooltipText: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
   },
   projectShortcutBadgeOverlay: {
     position: "absolute",
@@ -2852,7 +2750,7 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 0,
   },
   workspaceSelected: {
-    backgroundColor: theme.colors.surfaceSidebarSelected,
+    backgroundColor: "rgba(44,142,255,0.13)",
   },
   workspaceRowHovered: {
     backgroundColor: theme.colors.surfaceSidebarHover,
@@ -2868,8 +2766,9 @@ const styles = StyleSheet.create((theme) => ({
     zIndex: 3,
     ...theme.shadow.md,
   },
+  selectedProjectName: { color: theme.colors.accentBright },
   sidebarRowSelected: {
-    backgroundColor: theme.colors.surfaceSidebarSelected,
+    backgroundColor: "rgba(44,142,255,0.13)",
   },
   workspaceRowContainer: {
     position: "relative",

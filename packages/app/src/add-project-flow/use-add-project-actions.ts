@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import type { IconTheme } from "@/workbench-icons/catalog";
+import { useTranslation } from "react-i18next";
+import { useToast } from "@/contexts/toast-api-context";
 import { router } from "expo-router";
 import type { WorkspaceProjectDescriptorPayload } from "@getpaseo/protocol/messages";
 import { pickDirectory } from "@/desktop/pick-directory";
@@ -39,11 +42,14 @@ type SubmissionOutcome =
  * state and, on success, closes the flow and opens a new workspace for the project.
  */
 export function useAddProjectActions(input: {
+  iconTheme?: IconTheme;
   hostId: string | null;
   setState: Dispatch<SetStateAction<AddProjectFlowState>>;
   onClose: () => void;
 }): AddProjectActions {
-  const { hostId, setState, onClose } = input;
+  const { hostId, setState, onClose, iconTheme } = input;
+  const { t } = useTranslation();
+  const toast = useToast();
   const client = useHostRuntimeClient(hostId ?? "");
   const openProject = useOpenProject(hostId);
   const cloneGithubProject = useCloneGithubProject(hostId);
@@ -71,6 +77,14 @@ export function useAddProjectActions(input: {
       let outcome: SubmissionOutcome;
       try {
         outcome = await work();
+        if (isCurrent() && outcome.ok && client && iconTheme && iconTheme !== "mixed") {
+          await client
+            .setProjectIcon(outcome.project.projectId, {
+              type: "appearance",
+              patch: { theme: iconTheme },
+            })
+            .catch(() => toast.error(t("workbenchIcons.failed")));
+        }
       } catch (error) {
         const message = error instanceof Error && error.message ? error.message : fallbackError;
         outcome = { ok: false, error: message };
@@ -92,7 +106,7 @@ export function useAddProjectActions(input: {
         }),
       );
     },
-    [onClose, setState],
+    [onClose, setState, toast, t, client, iconTheme],
   );
 
   const openFolder = useCallback(

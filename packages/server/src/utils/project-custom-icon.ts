@@ -29,11 +29,21 @@ export async function setProjectCustomIcon(input: {
   return serialize(input.projectId, async () => {
     if (!(await input.projects.get(input.projectId))) throw new Error("Project not found");
 
+    const source = input.source;
+    if (source.type === "appearance") {
+      const updated = await input.projects.update(input.projectId, (current) => ({
+        ...current,
+        appearance: { ...current.appearance, ...source.patch },
+        updatedAt: new Date().toISOString(),
+      }));
+      if (!updated) throw new Error("Project not found");
+      return updated;
+    }
     let customIconRevision: string | null = null;
-    if (input.source.type === "automatic") {
+    if (source.type === "automatic") {
       await removeProjectCustomIcon(input);
     } else {
-      const bytes = Buffer.from(input.source.data, "base64");
+      const bytes = Buffer.from(source.data, "base64");
       validateIcon(bytes);
       await writeFileAtomic(cachePath(input.paseoHome, input.projectId), bytes);
       customIconRevision = randomUUID();
@@ -42,6 +52,7 @@ export async function setProjectCustomIcon(input: {
     const updated = await input.projects.update(input.projectId, (current) => ({
       ...current,
       customIconRevision,
+      ...(current.appearance ? { appearance: { ...current.appearance, logo: null } } : {}),
       updatedAt: new Date().toISOString(),
     }));
     if (!updated) {

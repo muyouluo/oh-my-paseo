@@ -131,6 +131,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
     const builtIns: Record<BuiltInLaunchItemId, WorkspaceTabLaunchItem & { hidden?: boolean }> = {
       agent: {
         id: "agent",
+        hidden: surface === "menu",
         label: t("workspace.tabs.actions.newAgent"),
         Icon: SquarePen,
         shortcutActionId: "paseo/workspace.tab.target.agent",

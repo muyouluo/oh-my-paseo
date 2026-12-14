@@ -1221,7 +1221,22 @@ export const UpdateAgentRequestMessageSchema = z.object({
 
 // The daemon accepts only image bytes chosen or acquired by the client. It must
 // never fetch a user-provided URL on the host's network.
+export const ProjectAppearanceSchema = z.object({
+  theme: z
+    .string()
+    .regex(/^[a-z-]{1,32}$/)
+    .optional(),
+  logo: z
+    .object({
+      kind: z.enum(["symbol", "text", "emoji"]),
+      value: z.string().min(1).max(40),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    })
+    .nullable()
+    .optional(),
+});
 export const ProjectIconSourceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("appearance"), patch: ProjectAppearanceSchema }),
   z.object({ type: z.literal("automatic") }),
   z.object({ type: z.literal("upload"), data: z.string() }),
 ]);
@@ -5002,6 +5017,8 @@ export const WorkspaceDescriptorPayloadSchema = z
     background: z.boolean().optional(),
     archivingAt: z.string().nullable().optional().default(null),
     status: WorkspaceStateBucketSchema,
+    // Separate from the summary when a visible conversation already accounts for it.
+    terminalStatus: WorkspaceStateBucketSchema.optional(),
     /** The sum of `waitingOn` over the workspace's non-background agents. Absent from older daemons. */
     waitingOn: z.number().int().nonnegative().optional(),
     /**
@@ -5177,6 +5194,7 @@ export const FetchRecentProviderSessionsResponseMessageSchema = z.object({
 // project row with a new-workspace child so projects persist after their last
 // workspace is archived.
 export const WorkspaceProjectDescriptorPayloadSchema = z.object({
+  projectAppearance: ProjectAppearanceSchema.optional(),
   projectId: z.string(),
   // COMPAT(projectKey): added in v0.2.4 on 2026-07-28; remove optional after 2027-01-28.
   projectKey: z.string().optional(),

@@ -69,6 +69,7 @@ export class WorkspaceAutoName {
     input: {
       workspace: PersistedWorkspaceRecord;
       firstAgentContext: FirstAgentContext;
+      preserveTitle: boolean;
     },
     context: ScheduleContext = {},
   ): void {
@@ -106,6 +107,7 @@ export class WorkspaceAutoName {
   private async maybeAutoNameWorkspaceBranchForFirstAgent(input: {
     workspace: PersistedWorkspaceRecord;
     firstAgentContext: FirstAgentContext;
+    preserveTitle: boolean;
     currentSelection: CurrentSelection;
   }): Promise<void> {
     const worktreeRoot = input.workspace.worktreeRoot ?? input.workspace.cwd;
@@ -125,15 +127,16 @@ export class WorkspaceAutoName {
       },
     });
 
-    if (!generated) {
+    if (!generated && !input.preserveTitle) {
       generated = await this.generateFromContext({
         cwd: input.workspace.cwd,
         firstAgentContext: input.firstAgentContext,
         currentSelection: input.currentSelection,
       });
     }
-    const generatedTitle = generated?.title ?? null;
-    if (!generatedTitle) {
+    // A user-supplied title can match the first line of the prompt exactly.
+    const generatedTitle = input.preserveTitle ? null : (generated?.title ?? null);
+    if (!generatedTitle && !result.renamed) {
       return;
     }
 
@@ -178,11 +181,11 @@ export class WorkspaceAutoName {
 
   private async applyGeneratedWorkspaceTitle(
     workspaceId: string,
-    input: { title: string; branch?: string | null; promptTitle?: string | null },
+    input: { title: string | null; branch?: string | null; promptTitle?: string | null },
   ): Promise<void> {
     await this.workspaceRegistry.update(workspaceId, (current) => {
       let title = current.title;
-      if (!title || (input.promptTitle && title === input.promptTitle)) {
+      if (input.title && (!title || (input.promptTitle && title === input.promptTitle))) {
         title = input.title;
       }
       return {

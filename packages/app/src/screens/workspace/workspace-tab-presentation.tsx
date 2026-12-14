@@ -1,3 +1,4 @@
+import { ChatGlyph, type Identity } from "@/workbench-icons/identity";
 import type { Theme } from "@/styles/theme";
 import { StatusIcon } from "@/components/status-icon";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
@@ -16,6 +17,7 @@ import { usePanelInstanceAttributes } from "@/panels/panel-instance-attributes";
 
 export interface WorkspaceTabPresentation {
   key: string;
+  chat?: Identity;
   kind: WorkspaceTabDescriptor["kind"];
   label: string;
   subtitle: string;
@@ -88,6 +90,10 @@ function WorkspaceTabPresentationResolverInner({
   const presentation = useMemo(
     () => ({
       key: tab.key,
+      chat:
+        tab.target.kind === "agent"
+          ? { serverId, workspaceId, agentId: tab.target.agentId }
+          : undefined,
       kind: tab.kind,
       label,
       subtitle: descriptor.subtitle,
@@ -107,6 +113,9 @@ function WorkspaceTabPresentationResolverInner({
       descriptor.titleState,
       tab.key,
       tab.kind,
+      tab.target,
+      serverId,
+      workspaceId,
       modified,
       registration.showCloseButton,
     ],
@@ -149,7 +158,11 @@ export function WorkspaceTabIcon({
       statusDotBorderColor={statusDotBorderColor}
       backdrop={backdrop}
     >
-      <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />
+      {presentation.chat ? (
+        <ChatGlyph {...presentation.chat} />
+      ) : (
+        <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />
+      )}
     </StatusIcon>
   );
 }

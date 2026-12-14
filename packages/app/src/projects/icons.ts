@@ -72,6 +72,9 @@ export function useProjectIcon({ serverId, cwd }: { serverId: string; cwd: strin
   };
 }
 
+import { useSessionStore } from "@/stores/session-store";
+import { useShallow } from "zustand/react/shallow";
+import { logoUri } from "@/workbench-icons/art";
 function areIconMapsEqual(
   left: ReadonlyMap<string, string | null>,
   right: ReadonlyMap<string, string | null>,
@@ -114,6 +117,15 @@ export function useProjectIcons(input: {
     return Array.from(unique.values());
   }, [input.projects]);
 
+  const marks = useSessionStore(
+    useShallow((state) =>
+      requests.map((target) => {
+        const logo = state.sessions[target.serverId]?.projects.get(target.projectId)
+          ?.projectAppearance?.logo;
+        return logo ? logoUri(logo) : null;
+      }),
+    ),
+  );
   const queries = useQueries(
     {
       queries: requests.map((request) => {
@@ -140,7 +152,7 @@ export function useProjectIcons(input: {
   return useMemo(() => {
     const byTarget = new Map<string, string | null>();
     requests.forEach((request, index) => {
-      byTarget.set(`${request.serverId}:${request.projectId}`, data[index] ?? null);
+      byTarget.set(`${request.serverId}:${request.projectId}`, marks[index] ?? data[index] ?? null);
     });
 
     const byProject = new Map<string, string | null>();
@@ -153,5 +165,5 @@ export function useProjectIcons(input: {
     const stabilized = stabilizeProjectIconMap(previousResultRef.current, byProject);
     previousResultRef.current = stabilized;
     return stabilized;
-  }, [data, input.projects, requests]);
+  }, [data, input.projects, requests, marks]);
 }

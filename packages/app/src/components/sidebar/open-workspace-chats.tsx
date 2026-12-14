@@ -6,7 +6,13 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useShallow } from "zustand/react/shallow";
-import { useProviderIcon } from "@/components/provider-icons";
+import { ChatActions } from "./chat-actions";
+import { CornerStatus } from "./project-leading-visual";
+import { ChatGlyph } from "@/workbench-icons/identity";
+import { ContextMenuTrigger } from "@/components/ui/context-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { isHoverPointer } from "@/components/ui/menu/menu-pointer";
+import type { PointerEvent } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -20,19 +26,24 @@ import {
   findPaneById,
   useWorkspaceLayoutStore,
 } from "@/stores/workspace-layout-store";
-import { deriveSidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { type SidebarStateBucket, deriveSidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { workspaceAutoOpenAgentIds } from "@/workspace-tabs/agent-visibility";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import { SidebarGroupChevron, sidebarGroupStyles } from "./sidebar-group-header";
-import { sidebarAutoOpenIds, workspaceChats, type WorkspaceChatLink } from "./workspace-chats";
+import {
+  sidebarAutoOpenIds,
+  workspaceChats,
+  workspaceRowStatus,
+  type WorkspaceChatLink,
+} from "./workspace-chats";
 
 const status = {
-  running: { color: "statusDotRunning", label: "sidebar.statusBucket.working" },
-  waiting: { color: "statusDotRunning", label: "sidebar.statusBucket.waiting" },
-  needs_input: { color: "statusDotWarning", label: "sidebar.statusBucket.needsInput" },
-  failed: { color: "statusDotDanger", label: "sidebar.statusBucket.failed" },
-  attention: { color: "statusDotRunning", label: "sidebar.statusBucket.readyToReview" },
+  running: "sidebar.statusBucket.working",
+  waiting: "sidebar.statusBucket.waiting",
+  needs_input: "sidebar.statusBucket.needsInput",
+  failed: "sidebar.statusBucket.failed",
+  attention: "sidebar.statusBucket.readyToReview",
 } as const;
 
 const ChatLink = memo(function ChatLink({
@@ -50,7 +61,7 @@ const ChatLink = memo(function ChatLink({
 }) {
   const { t } = useTranslation();
   const agentId = target.kind === "agent" ? target.agentId : null;
-  const { title, provider, bucket } = useSessionStore(
+  const { title, provider, bucket, model } = useSessionStore(
     useShallow((state) => {
       const session = state.sessions[serverId];
       const agent = agentId
@@ -59,6 +70,7 @@ const ChatLink = memo(function ChatLink({
       return {
         title: resolveAgentLabel(agent?.title),
         provider: agent?.provider ?? "",
+        model: agent?.model,
         bucket: agent
           ? deriveSidebarStateBucket({
               status: agent.status,
@@ -72,9 +84,11 @@ const ChatLink = memo(function ChatLink({
       };
     }),
   );
-  const Icon = useProviderIcon(provider, serverId);
+
   const [hover, setHover] = useState(false);
-  const enter = useCallback(() => setHover(true), []);
+  const enter = useCallback((e: PointerEvent) => {
+    if (isHoverPointer(e)) setHover(true);
+  }, []);
   const leave = useCallback(() => setHover(false), []);
   const select = useCallback(() => {
     navigateToWorkspace({ serverId, workspaceId, target });
@@ -82,28 +96,67 @@ const ChatLink = memo(function ChatLink({
   const selection = useMemo(() => ({ selected: active }), [active]);
   const state = bucket && bucket !== "done" ? status[bucket] : null;
   const label = title ?? t(agentId ? "workspace.tabs.fallback.agent" : "panels.draft.newAgent");
-  return (
-    <View onPointerEnter={enter} onPointerLeave={leave} style={[styles.row, hover && styles.hover]}>
-      <PressHighlight
-        testID={`sidebar-chat-${tabId}`}
-        accessibilityRole="tab"
-        accessibilityLabel={state ? `${label}, ${t(state.label)}` : label}
-        accessibilityState={selection}
-        aria-selected={active}
-        onPress={select}
-        style={[styles.content, compact && styles.touch]}
-        highlightStyle={styles.hover}
-      >
-        <DensityIcon
-          icon={agentId ? Icon : FilePenLine}
-          size="sm"
-          color={active ? "accentBright" : "foregroundMuted"}
+  const glyph = (
+    <View style={styles.art}>
+      {agentId ? (
+        <ChatGlyph
+          agentId={agentId}
+          workspaceId={workspaceId}
+          serverId={serverId}
+          provider={provider}
         />
-        <Text numberOfLines={1} style={[styles.label, active && styles.active]}>
-          {label}
-        </Text>
-        {state ? <View style={styles.status(state.color)} /> : null}
-      </PressHighlight>
+      ) : (
+        <DensityIcon icon={FilePenLine} size="sm" color="foregroundMuted" />
+      )}
+      {bucket ? (
+        <CornerStatus
+          bucket={bucket}
+          backdrop={active ? "surfaceSidebarSelected" : "surfaceSidebar"}
+        />
+      ) : null}
+    </View>
+  );
+  return (
+    <View
+      onPointerEnter={enter}
+      onPointerLeave={leave}
+      style={[styles.row, hover && styles.hover, active && styles.selected]}
+    >
+      <ChatActions
+        serverId={serverId}
+        workspaceId={workspaceId}
+        agentId={agentId ?? undefined}
+        title={label}
+        tabId={tabId}
+        hover={hover && !compact}
+      >
+        <Tooltip delayDuration={550} enabledOnDesktop={!!agentId}>
+          <TooltipTrigger asChild>
+            <View style={styles.hit}>
+              <ContextMenuTrigger
+                testID={`sidebar-chat-${tabId}`}
+                accessibilityRole="tab"
+                accessibilityLabel={state ? `${label}, ${t(state)}` : label}
+                accessibilityState={selection}
+                aria-selected={active}
+                onPress={select}
+                style={[styles.content, compact && styles.touch]}
+                highlightStyle={styles.hover}
+              >
+                {glyph}
+                <Text numberOfLines={1} style={[styles.label, active && styles.active]}>
+                  {label}
+                </Text>
+              </ContextMenuTrigger>
+            </View>
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            <Text style={styles.tooltip}>
+              {[label, [provider, model].filter(Boolean).join(" · ")].filter(Boolean).join("\n")}
+            </Text>
+          </TooltipContent>
+        </Tooltip>
+      </ChatActions>
     </View>
   );
 });
@@ -117,7 +170,7 @@ export function OpenWorkspaceChats({
 }: {
   workspace: SidebarWorkspaceEntry;
   selected: boolean;
-  children: ReactNode;
+  children: (chatSelected: boolean, bucket: SidebarStateBucket) => ReactNode;
 }) {
   const { workspaceKey, serverId, workspaceId } = workspace;
   const { layout, hidden, pinned } = useWorkspaceLayoutStore(
@@ -173,7 +226,7 @@ function ChatGroup({
   workspace: SidebarWorkspaceEntry;
   chats: WorkspaceChatLink[];
   focused: string | null;
-  children: ReactNode;
+  children: (chatSelected: boolean, bucket: SidebarStateBucket) => ReactNode;
 }) {
   const { t } = useTranslation();
   const compact = useIsCompactFormFactor();
@@ -194,24 +247,47 @@ function ChatGroup({
     });
   }, [collapsed, serverId, workspaceId, toggle, workspaceKey]);
   const hasChats = chats.length > 0;
-  if (!hasChats && compact) return children;
+  const expandedChats = hasChats && !collapsed;
+  const badge = useSessionStore((state) => {
+    const session = state.sessions[serverId];
+    const independent = session?.workspaces.get(workspaceId)?.terminalStatus ?? "done";
+    const visible = new Set<SidebarStateBucket>();
+    for (const { target } of chats) {
+      if (target.kind !== "agent") continue;
+      const agent =
+        session?.agents.get(target.agentId) ?? session?.agentDetails.get(target.agentId);
+      if (agent)
+        visible.add(
+          deriveSidebarStateBucket({
+            ...agent,
+            pendingPermissionCount: agent.pendingPermissions.length,
+          }),
+        );
+    }
+    return workspaceRowStatus(
+      workspace.statusBucket,
+      visible,
+      expandedChats,
+      independent,
+      workspace.hasRunningScripts,
+    );
+  });
+  const row = children(expandedChats && chats.some((c) => c.tabId === focused), badge);
   // Siblings: disclosing a group must never activate the workspace, drag it or open its preview.
   return (
     <>
       <View style={styles.groupRow}>
-        <View style={styles.workspace}>{children}</View>
-        {!compact ? (
-          <PressHighlight
-            accessibilityRole="button"
-            accessibilityLabel={t("workspace.tabs.actions.newAgent") + " · " + workspace.name}
-            testID={`sidebar-new-chat-${workspaceKey}`}
-            onPress={createChat}
-            style={styles.addChat}
-            highlightStyle={styles.hover}
-          >
-            <DensityIcon icon={Plus} color="foregroundMuted" size="sm" />
-          </PressHighlight>
-        ) : null}
+        <View style={styles.workspace}>{row}</View>
+        <PressHighlight
+          accessibilityRole="button"
+          accessibilityLabel={t("workspace.tabs.actions.newAgent") + " · " + workspace.name}
+          testID={`sidebar-new-chat-${workspaceKey}`}
+          onPress={createChat}
+          style={styles.addChat}
+          highlightStyle={styles.hover}
+        >
+          <DensityIcon icon={Plus} color="foregroundMuted" size="sm" />
+        </PressHighlight>
         {hasChats ? (
           <PressHighlight
             accessibilityRole="button"
@@ -228,9 +304,11 @@ function ChatGroup({
               testID={`sidebar-chats-chevron-${workspaceKey}`}
             />
           </PressHighlight>
-        ) : null}
+        ) : (
+          <View style={styles.toggle} />
+        )}
       </View>
-      {hasChats && !collapsed ? (
+      {expandedChats ? (
         <View style={[sidebarGroupStyles.children, styles.tree]} testID="sidebar-open-chats">
           <View accessibilityRole="tablist" accessibilityLabel={label} aria-orientation="vertical">
             {chats.map((chat) => (
@@ -271,7 +349,16 @@ const styles = StyleSheet.create((theme) => ({
   tree: {
     marginVertical: theme.spacing[1],
   },
-  row: { borderRadius: theme.borderRadius.lg, overflow: "hidden" },
+  row: {
+    borderRadius: theme.borderRadius.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 1,
+  },
+  hit: { flex: 1, minWidth: 0 },
+  art: { width: 16, height: 16 },
+  selected: { backgroundColor: "rgba(44,142,255,0.13)" },
+  tooltip: { color: theme.colors.popoverForeground, fontSize: theme.fontSize.sm, maxWidth: 360 },
   hover: { backgroundColor: theme.colors.surfaceSidebarHover },
   content: {
     flexDirection: "row",
@@ -288,11 +375,5 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.base,
     color: theme.colors.foregroundMuted,
   },
-  active: { color: theme.colors.accentBright, fontWeight: theme.fontWeight.medium },
-  status: (color: (typeof status)[keyof typeof status]["color"]) => ({
-    width: 6,
-    height: 6,
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors[color],
-  }),
+  active: { color: theme.colors.accentBright },
 }));
