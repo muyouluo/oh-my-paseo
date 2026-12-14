@@ -222,6 +222,7 @@ export async function findExecutable(
       probeExecutable: checkCandidate,
       exists: existsSync,
       localAppData: env?.LOCALAPPDATA,
+      appData: env?.APPDATA,
       probeTimeoutMs,
     });
   }

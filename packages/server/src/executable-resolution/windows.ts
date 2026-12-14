@@ -1,11 +1,12 @@
 import { readdirSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, isAbsolute, join } from "node:path";
 
 interface WindowsFindExecutableOptions {
   enumeratePathCandidates: (name: string) => Promise<string[]>;
   probeExecutable: (executablePath: string, timeoutMs: number) => Promise<boolean>;
   exists: (path: string) => boolean;
   localAppData?: string;
+  appData?: string;
   probeTimeoutMs: number;
 }
 
@@ -46,6 +47,39 @@ function enumerateWingetPackageCandidates(
   return packageDirs.map((packageDir) => join(wingetPackages, packageDir, exeName));
 }
 
+// GUI processes can inherit an older PATH. Only try the named installers' per-user
+// locations, never a working directory or a scan of arbitrary app containers.
+function perUserCandidates(
+  command: string,
+  local: string | undefined,
+  roaming: string | undefined,
+): string[] {
+  switch (command.toLowerCase()) {
+    case "agy":
+    case "agy.exe":
+      if (!local || !isAbsolute(local)) return [];
+      return [
+        join(local, "agy", "bin", "agy.exe"),
+        // MSIX redirects writes from a CLI installer launched by Codex.
+        join(
+          local,
+          "Packages",
+          "OpenAI.Codex_2p2nqsd0c76g0",
+          "LocalCache",
+          "Local",
+          "agy",
+          "bin",
+          "agy.exe",
+        ),
+      ];
+    case "dsh":
+    case "dsh.cmd":
+      return roaming && isAbsolute(roaming) ? [join(roaming, "npm", "dsh.cmd")] : [];
+    default:
+      return [];
+  }
+}
+
 async function find(input: string, options: WindowsFindExecutableOptions): Promise<string | null> {
   if (hasPathSeparator(input)) {
     return findFirstProbeable(enumerateLiteralPathCandidates(input), options);
@@ -57,7 +91,12 @@ async function find(input: string, options: WindowsFindExecutableOptions): Promi
     options.localAppData ?? process.env.LOCALAPPDATA,
   ).filter(options.exists);
 
-  return findFirstProbeable([...pathCandidates, ...wingetCandidates], options);
+  const fallback = perUserCandidates(
+    input,
+    options.localAppData ?? process.env.LOCALAPPDATA,
+    options.appData ?? process.env.APPDATA,
+  );
+  return findFirstProbeable([...pathCandidates, ...wingetCandidates, ...fallback], options);
 }
 
 async function findFirstProbeable(

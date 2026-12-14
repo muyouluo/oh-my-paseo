@@ -4,6 +4,7 @@ import { useAllDirectoryDemand } from "./use-directory-demand";
 import { getDesktopHost } from "@/desktop/host";
 import { createMacDockBadgeCountSelector } from "@/utils/desktop-badge-state";
 import { createFaviconStatusSelector, type FaviconStatus } from "@/utils/favicon-status";
+import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { isNative } from "@/constants/platform";
 import { useSessionStore } from "@/stores/session-store";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
@@ -12,7 +13,13 @@ import { useHosts } from "@/runtime/host-runtime";
 type ColorScheme = "dark" | "light";
 
 /* eslint-disable @typescript-eslint/no-require-imports */
-const FAVICON_IMAGES: Record<ColorScheme, Record<FaviconStatus, { uri: string } | number>> = {
+type StatusIcons = Record<FaviconStatus, { uri: string } | number>;
+const OH_MY_PASEO_ICONS: StatusIcons = {
+  none: require("../../assets/images/oh-my-paseo/favicon.png"),
+  running: require("../../assets/images/oh-my-paseo/favicon-running.png"),
+  attention: require("../../assets/images/oh-my-paseo/favicon-attention.png"),
+};
+const FAVICON_IMAGES: Record<ColorScheme, StatusIcons> = {
   dark: {
     none: require("../../assets/images/favicon-dark.png"),
     running: require("../../assets/images/favicon-dark-running.png"),
@@ -27,11 +34,12 @@ const FAVICON_IMAGES: Record<ColorScheme, Record<FaviconStatus, { uri: string } 
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 function getFaviconUri(status: FaviconStatus, colorScheme: ColorScheme): string {
-  const image = FAVICON_IMAGES[colorScheme][status];
+  const image = (isOhMyPaseoBuild ? OH_MY_PASEO_ICONS : FAVICON_IMAGES[colorScheme])[status];
   if (typeof image === "object" && "uri" in image) {
     return image.uri;
   }
   const suffix = status === "none" ? "" : `-${status}`;
+  if (isOhMyPaseoBuild) return `/assets/images/oh-my-paseo/favicon${suffix}.png`;
   return `/assets/images/favicon-${colorScheme}${suffix}.png`;
 }
 

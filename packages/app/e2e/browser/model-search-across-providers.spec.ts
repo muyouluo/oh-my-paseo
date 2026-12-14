@@ -65,6 +65,44 @@ const LARGE_CATALOG = {
 };
 
 test.describe("Cross-provider model search", () => {
+  test("favorites stay put while editing and outrank recent picks on reopen", async ({ page }) => {
+    const provider = await seedModelProvider(LARGE_CATALOG);
+    const workspace = await seedWorkspace({ repoPrefix: "model-shortcuts-" });
+    try {
+      await gotoWorkspace(page, workspace.workspaceId);
+      await clickNewChat(page);
+      await expectComposerVisible(page);
+      await openModelPicker(page);
+      const viewport = page.getByTestId("combobox-desktop-container");
+      const rows = viewport.locator('[data-testid^="model-row-mock-bulk-"]');
+      await viewport.getByTestId("model-provider-mock-bulk").click();
+      const star = viewport.getByTestId("model-favorite-mock-bulk-bulk-2");
+      const third = viewport.getByTestId("model-row-mock-bulk-bulk-2");
+      await third.hover();
+      await star.click();
+      await expect(star).toHaveAccessibleName(/Remove .* from favorites/i);
+      await expect(rows.nth(2)).toHaveAttribute("data-testid", "model-row-mock-bulk-bulk-2");
+      await searchAllModels(page, "bulk model 80");
+      await viewport.getByTestId("model-row-mock-bulk-bulk-80").click();
+      await expect(viewport).toHaveCount(0);
+      await openModelPicker(page);
+      await expect(rows.nth(0)).toHaveAttribute("data-testid", "model-row-mock-bulk-bulk-2");
+      await expect(rows.nth(1)).toHaveAttribute("data-testid", "model-row-mock-bulk-bulk-80");
+      await closeModelPicker(page);
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
+      const compact = page.getByTestId("compact-model-list");
+      const compactStar = compact.getByTestId("model-favorite-mock-bulk-bulk-2");
+      await expect(compactStar).toHaveAccessibleName(/Remove .* from favorites/i);
+      await compactStar.click();
+      await expect(compactStar).toHaveAccessibleName(/^Favorite /);
+      await expect(compact).toBeVisible();
+    } finally {
+      await workspace.cleanup();
+      await provider.restore();
+    }
+  });
+
   test("one query reaches every provider and names each result's provider", async ({ page }) => {
     const provider = await seedModelProvider(STUDIO);
     const profile = await seedAgentProfiles([ROOT_VIEW_PROFILE]);
@@ -197,7 +235,7 @@ test.describe("Cross-provider model search", () => {
     }
   });
 
-  test("arrow keys move between the rail, the model list, and search results in the composer", async ({
+  test("horizontal provider tabs and vertical model navigation in the composer", async ({
     page,
   }) => {
     const provider = await seedModelProvider(STUDIO);
@@ -222,40 +260,37 @@ test.describe("Cross-provider model search", () => {
       const viewport = page.getByTestId("combobox-desktop-container");
       const trigger = page.getByTestId("combined-model-selector").filter({ visible: true }).first();
       const profileRow = viewport.getByTestId("model-profile-row-agent_profile_e2e_arrows");
-      const profilesRailRow = viewport.getByTestId("model-picker-rail-profiles");
-      const studioProviderRow = viewport.getByTestId(`model-provider-${STUDIO.id}`);
+      const profilesTab = viewport.getByTestId("model-picker-rail-profiles");
+      const studioTab = viewport.getByTestId(`model-provider-${STUDIO.id}`);
 
-      await test.step("ArrowLeft moves to the rail, ArrowDown opens each entry, ArrowRight enters its list", async () => {
-        await page.keyboard.press("ArrowLeft");
-        // The rail opens what it lands on, so ArrowUp from any provider reaches Profiles.
-        for (let step = 0; step < 10; step += 1) {
-          if ((await profilesRailRow.getAttribute("data-active")) === "true") break;
-          await page.keyboard.press("ArrowUp");
-        }
-        await expect(profilesRailRow).toHaveAttribute("data-active", "true");
+      await test.step("provider tabs stay above the models and search stays below them", async () => {
+        const tabs = viewport.getByTestId("model-provider-tabs");
+        const list = viewport.getByTestId("model-picker-list");
+        const search = viewport.getByTestId("model-search-input");
+        await expect(tabs).toBeVisible();
+        const [tabBox, listBox, searchBox] = await Promise.all([
+          tabs.boundingBox(),
+          list.boundingBox(),
+          search.boundingBox(),
+        ]);
+        expect(tabBox!.y + tabBox!.height).toBeLessThanOrEqual(listBox!.y + 1);
+        expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(searchBox!.y + 1);
+        await viewport.screenshot({ path: test.info().outputPath("desktop-picker.png") });
+        await expectWheelScrollsProviderTabs(page);
+        await profilesTab.click();
         await expect(profileRow).toBeVisible();
-
-        // Step down until Mock Studio is open (provider order can vary across environments).
         for (let step = 0; step < 10; step += 1) {
-          if ((await studioProviderRow.getAttribute("data-active")) === "true") break;
-          await page.keyboard.press("ArrowDown");
+          if ((await studioTab.getAttribute("aria-selected")) === "true") break;
+          await page.keyboard.press("ArrowRight");
         }
-        await expect(studioProviderRow).toHaveAttribute("data-active", "true");
-        await expect(viewport.getByTestId(`model-row-${STUDIO.id}-studio-fast`)).toBeVisible();
-
-        await page.keyboard.press("ArrowRight");
+        await expect(studioTab).toHaveAttribute("aria-selected", "true");
         await expect(viewport.getByTestId(`model-row-${STUDIO.id}-studio-fast`)).toHaveAttribute(
           "data-active",
           "true",
         );
-        await page.keyboard.press("ArrowLeft");
-        await expect(
-          viewport.locator('[data-testid^="model-row-"][data-active="true"]'),
-        ).toHaveCount(0);
       });
 
-      await test.step("Enter moves from the rail into the list and ArrowDown + Enter selects a model", async () => {
-        await page.keyboard.press("Enter");
+      await test.step("ArrowDown and Enter choose a model in the active tab", async () => {
         const deepRow = viewport.getByTestId(`model-row-${STUDIO.id}-studio-deep`);
         await expect(deepRow).toBeVisible();
 
@@ -304,12 +339,10 @@ test.describe("Cross-provider model search", () => {
 
       await test.step("Enter on the active profile row applies it", async () => {
         await openModelPicker(page);
-        await page.keyboard.press("ArrowLeft");
         for (let step = 0; step < 10; step += 1) {
-          if ((await profilesRailRow.getAttribute("data-active")) === "true") break;
-          await page.keyboard.press("ArrowUp");
+          if ((await profilesTab.getAttribute("aria-selected")) === "true") break;
+          await page.keyboard.press("ArrowLeft");
         }
-        await page.keyboard.press("ArrowRight");
         await expect(profileRow).toHaveAttribute("data-active", "true");
         await page.keyboard.press("Enter");
         await expect(viewport).toHaveCount(0);
@@ -443,12 +476,18 @@ test.describe("Cross-provider model search", () => {
       await clickNewChat(page);
       await expectComposerVisible(page);
 
-      // Select a model deep in the 200-item catalog.
+      // A single recent pick moves to the top. Pin enough other rows to exercise
+      // the real initial scroll offset on both form factors.
       await openModelPicker(page);
+      for (let n = 110; n < 124; n++) {
+        await searchAllModels(page, "bulk model " + n);
+        await page.getByTestId("model-row-mock-bulk-bulk-" + n).hover();
+        await page.getByTestId("model-favorite-mock-bulk-bulk-" + n).click();
+      }
       await searchAllModels(page, "bulk model 80");
       await page
         .getByTestId("combobox-desktop-container")
-        .getByTestId(`model-row-${LARGE_CATALOG.id}-bulk-80`)
+        .getByTestId("model-row-mock-bulk-bulk-80")
         .click();
       await expect(page.getByTestId("combobox-desktop-container")).toHaveCount(0);
 
@@ -565,6 +604,18 @@ test.describe("Cross-provider model search", () => {
     }
   });
 });
+
+async function expectWheelScrollsProviderTabs(page: Page) {
+  const tabs = page.getByTestId("model-provider-tabs");
+  const overflow = await tabs.evaluate((node) => node.scrollWidth - node.clientWidth);
+  if (overflow > 0) {
+    await tabs.hover();
+    await page.mouse.wheel(0, -1000);
+    await expect.poll(() => tabs.evaluate((node) => node.scrollLeft)).toBe(0);
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => tabs.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  }
+}
 
 async function startScrollSampling(page: Page, listTestId: string): Promise<void> {
   await page.evaluate((testId) => {

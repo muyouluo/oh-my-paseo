@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isOhMyPaseoDesktop } from "../distribution.js";
-import { app, ipcMain, powerMonitor } from "electron";
+import { app, ipcMain, powerMonitor, shell } from "electron";
+import { createForkUpdateHandlers } from "./oh-my-paseo-update.js";
+import { latestPortableBuild } from "../preview.js";
 import log from "electron-log/main";
 import {
   resolvePaseoHome,
@@ -511,6 +513,30 @@ export function createDaemonCommandHandlers(options?: {
   const attachments = options?.attachments ?? createDesktopAttachmentManager();
   return {
     ...createDesktopSettingsCommandHandlers({ settingsStore: getDesktopSettingsStore() }),
+    ...createForkUpdateHandlers({
+      home: getPaseoHome,
+      managed: async () => (await getDesktopSettingsStore().get()).daemon.manageBuiltInDaemon,
+      running: async () => (await resolveDesktopDaemonStatus()).status === "running",
+      start: async () => (await startDaemon()).status === "running",
+      stop: async (instance) => {
+        const home = getPaseoHome();
+        await stopDaemonInstance(home, {
+          instance,
+          timeoutMs: 20000,
+          keepTerminals: true,
+          requestShutdown: async (ready) => {
+            await runExternalCliJsonCommand([
+              "daemon",
+              "stop",
+              "--host",
+              ready.listen,
+              "--keep-terminals",
+              "--json",
+            ]);
+          },
+        });
+      },
+    }),
     desktop_get_runtime_info: () => ({
       appVersion: resolveDesktopAppVersion(),
       runningUnderARM64Translation: isRunningUnderARM64Translation(),
@@ -536,6 +562,13 @@ export function createDaemonCommandHandlers(options?: {
         launcherReason: process.env.PASEO_DESKTOP_SANDBOX_REASON,
       }),
     desktop_app_logs: () => getDesktopAppLogs(),
+    oh_my_paseo_local_update: async (args) => {
+      if (!isOhMyPaseoDesktop || process.platform !== "win32") return null;
+      const build = await latestPortableBuild(process.execPath);
+      // Never execute an installer or accept a filesystem path from a renderer.
+      if (build && args?.reveal === build.revision) shell.showItemInFolder(build.script);
+      return build?.revision ?? null;
+    },
     desktop_update_diagnostics: () => getDesktopUpdaterDiagnostics(),
     desktop_get_system_idle_time: () => powerMonitor.getSystemIdleTime() * 1000,
     cli_daemon_status: () => getCliDaemonStatus(),

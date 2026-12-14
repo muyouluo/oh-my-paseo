@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useModelShortcuts, usePickerProviders } from "@/stores/model-shortcuts-store";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
@@ -109,8 +110,9 @@ export function AgentSettingsDrawer({
   // Select pages search with this; the Model page keeps its own.
   const [pageQuery, setPageQuery] = useState("");
   const [pageSearchKey, setPageSearchKey] = useState(0);
+  const pickerProviders = usePickerProviders(providers, serverId, visible && page.kind === "model");
   const modelPage = useMobileModelPage({
-    providers,
+    providers: pickerProviders,
     profiles: profiles?.rows ?? null,
     canCreateProfile: Boolean(onEditProfiles),
     // Profiles lives directly on Agent settings Home above Model; unified search still covers it.
@@ -172,11 +174,12 @@ export function AgentSettingsDrawer({
 
   const handlePickModel = useCallback(
     (provider: string, modelId: string) => {
+      useModelShortcuts.getState().record(serverId, provider, modelId, "select");
       onSelect(provider, modelId);
       if (openedPage === null) close();
       else goHome();
     },
-    [close, goHome, onSelect, openedPage],
+    [close, goHome, onSelect, openedPage, serverId],
   );
   const handleApplyProfile = useCallback(
     (profileId: string) => {

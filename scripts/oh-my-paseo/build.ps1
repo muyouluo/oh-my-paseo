@@ -3,7 +3,7 @@
 param(
     [ValidateSet('Windows', 'Android', 'Web', 'All')][string]$Target = 'All',
     [string]$ToolchainRoot,
-    [ValidatePattern('^oh-my-paseo(?:-[a-z0-9]+)*$')][string]$Edition = 'oh-my-paseo-r4',
+    [ValidatePattern('^oh-my-paseo(?:-[a-z0-9]+)*$')][string]$Edition,
     [switch]$RebuildDeps,
     [switch]$SkipZip
 )
@@ -11,10 +11,15 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 if (!$ToolchainRoot) { $ToolchainRoot = Join-Path ([IO.Path]::GetPathRoot($root)) 'Ubu26' }
 $tools = [IO.Path]::GetFullPath($ToolchainRoot)
+$manifest = Join-Path $root 'packages\app\oh-my-paseo.json'
+$revision = (Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).revision
+if ($revision -isnot [int] -and $revision -isnot [long]) { throw 'Invalid revision' }
+if ($revision -lt 1 -or $revision -gt 2098999999) { throw 'Invalid revision' }
+if (!$Edition) { $Edition = "oh-my-paseo-r$revision" }
+if ($Edition -match '^oh-my-paseo-r(\d+)$' -and $Matches[1] -ne "$revision") { throw 'Edition must match packages/app/oh-my-paseo.json' }
 $output = Join-Path (Join-Path $root 'artifacts') $Edition
 [void][IO.Directory]::CreateDirectory($output)
-$version = (Get-Content -LiteralPath (Join-Path $root 'packages\app\package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
-$prefix = Join-Path $output "Oh-My-Paseo-$version"
+$prefix = Join-Path $output "Oh-My-Paseo-r$revision"
 $previous = @{}
 function Set-BuildEnvironment([string]$Name, [string]$Value) {
     if (!$previous.ContainsKey($Name)) { $previous[$Name] = [Environment]::GetEnvironmentVariable($Name) }
@@ -43,7 +48,8 @@ function Build-OhMyPaseoAndroid {
     if (!$jdk -or !(Test-Path -LiteralPath "$jdk\bin\javac.exe")) { throw 'JDK 21 is required. See scripts/oh-my-paseo/README.md.' }
     if (!$sdk -or !(Test-Path -LiteralPath "$sdk\build-tools\36.0.0\lib\apksigner.jar")) { throw 'Missing Android SDK or Build Tools 36.0.0.' }
     Set-BuildEnvironment JAVA_HOME $jdk
-    Set-BuildEnvironment JAVA_TOOL_OPTIONS '-Dfile.encoding=UTF-8'
+    Set-BuildEnvironment JAVA_TOOL_OPTIONS '-Dfile.encoding=UTF-8 -XX:ActiveProcessorCount=4 -XX:HeapBaseMinAddress=40g'
+    Set-BuildEnvironment CMAKE_BUILD_PARALLEL_LEVEL 3
     Set-BuildEnvironment ANDROID_HOME $sdk
     Set-BuildEnvironment ANDROID_SDK_ROOT $sdk
     Set-BuildEnvironment ANDROID_USER_HOME (Join-Path $tools 'android-user')
@@ -74,14 +80,14 @@ function Build-OhMyPaseoAndroid {
         Set-BuildEnvironment NODE_ENV production
         Set-Location -LiteralPath "$stage\packages\app"
         $nativeMarker = Join-Path $stage '.oh-my-paseo-native-ready'
-        if (!(Test-Path -LiteralPath $nativeMarker) -or !(Test-Path -LiteralPath 'android\gradlew.bat')) {
+        if (!(Test-Path -LiteralPath $nativeMarker) -or [IO.File]::ReadAllText($nativeMarker) -ne "$revision" -or !(Test-Path -LiteralPath 'android\gradlew.bat')) {
             Invoke-BuildCommand node ..\..\node_modules\expo\bin\cli prebuild --platform android --no-install --clean
-            [IO.File]::WriteAllText($nativeMarker, 'ok')
+            [IO.File]::WriteAllText($nativeMarker, "$revision")
         }
         Set-Location -LiteralPath "$stage\packages\app\android"
         $gradle = Join-Path $tools 'gradle-9.3.1\bin\gradle.bat'
         if (!(Test-Path -LiteralPath $gradle)) { $gradle = '.\gradlew.bat' }
-        Invoke-BuildCommand $gradle :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease --console=plain --no-daemon --max-workers=4 '-Dorg.gradle.parallel=false' '-PreactNativeArchitectures=arm64-v8a,x86_64' '-Pkotlin.compiler.execution.strategy=in-process'
+        Invoke-BuildCommand $gradle :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease --console=plain --no-daemon --max-workers=2 '-Dorg.gradle.parallel=false' '-PreactNativeArchitectures=arm64-v8a,x86_64' '-Pkotlin.compiler.execution.strategy=in-process'
         & "$PSScriptRoot\sign-android.ps1" -InputApk '.\app\build\outputs\apk\release\app-release.apk' -OutputApk "$prefix-android.apk"
         Get-FileHash -LiteralPath "$prefix-android.apk" -Algorithm SHA256
     } finally { Pop-Location }
@@ -92,9 +98,8 @@ function Build-OhMyPaseoWindows {
     if (Get-Process -Name 'Oh My Paseo' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
         throw 'Close this build of Oh My Paseo before repackaging it. Other copies can stay open.'
     }
-    if ($RebuildDeps -or !(Test-Path -LiteralPath 'packages\server\dist\server\builtin-plugins') -or !(Test-Path -LiteralPath 'packages\cli\dist\index.js')) {
-        Invoke-BuildCommand npm.cmd run build:server
-    }
+    # The CLI and packaged daemon must match the renderer, including same-revision fixes.
+    Invoke-BuildCommand npm.cmd run build:server
     if (!(Test-Path -LiteralPath 'node_modules\electron\dist\electron.exe')) {
         Set-BuildEnvironment ELECTRON_SKIP_BINARY_DOWNLOAD ''
         Invoke-BuildCommand node node_modules\electron\install.js
@@ -114,6 +119,8 @@ function Build-OhMyPaseoWindows {
     $preview = [IO.File]::ReadAllLines("$PSScriptRoot\Preview.cmd")
     [IO.File]::WriteAllLines("$portable\Preview.cmd", $preview, [Text.Encoding]::ASCII)
     Copy-Item -LiteralPath "$portable\Preview.cmd" -Destination "$output\Preview.cmd" -Force
+    Copy-Item -LiteralPath "$PSScriptRoot\UseThisVersion.cmd","$PSScriptRoot\UseThisVersion.ps1" -Destination $portable -Force
+    Copy-Item -LiteralPath $manifest -Destination "$portable\oh-my-paseo.json" -Force
     Write-Host "Windows app: $exe"
     if (!$SkipZip) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -122,6 +129,7 @@ function Build-OhMyPaseoWindows {
         [IO.Compression.ZipFile]::CreateFromDirectory($portable, $tmp, [IO.Compression.CompressionLevel]::Fastest, $true)
         Move-Item -LiteralPath $tmp -Destination $zip -Force
         Get-FileHash -LiteralPath $zip -Algorithm SHA256
+        & "$PSScriptRoot\windows\build.ps1" -Zip $zip -Revision $revision
     }
 }
 Push-Location -LiteralPath $root
@@ -142,7 +150,17 @@ try {
         Set-BuildEnvironment NODE_ENV ''
         Invoke-BuildCommand npm.cmd run build:app-deps
         if ($Target -in 'Windows','All') { Build-OhMyPaseoWindows }
-        if ($Target -in 'Web','All') { Export-OhMyPaseoRenderer '' "$output\web" }
+        if ($Target -in 'Web','All') {
+            Export-OhMyPaseoRenderer '' "$output\web"
+            if (!$SkipZip) {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $zip = "$prefix-web.zip"
+                $tmp = "$zip.$PID.tmp"
+                [IO.Compression.ZipFile]::CreateFromDirectory("$output\web", $tmp, [IO.Compression.CompressionLevel]::Fastest, $false)
+                Move-Item -LiteralPath $tmp -Destination $zip -Force
+                Get-FileHash -LiteralPath $zip -Algorithm SHA256
+            }
+        }
     }
     if ($Target -in 'Android','All') { Build-OhMyPaseoAndroid }
 } finally {

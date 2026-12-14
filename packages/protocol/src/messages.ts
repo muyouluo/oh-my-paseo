@@ -4350,6 +4350,8 @@ export const ServerInfoStatusPayloadSchema = z
     serverId: z.string().trim().min(1),
     hostname: ServerInfoHostnameSchema.optional(),
     version: ServerInfoVersionSchema.optional(),
+    // Optional fork build number. Upstream and older daemons only send version.
+    ohMyPaseoRevision: z.number().int().positive().optional(),
     // Best-effort machine kind detected by the daemon (e.g. "laptop", "mini", "cloud").
     // Loose string so unknown future kinds stay parseable across versions.
     machineKind: z.string().nullable().optional(),

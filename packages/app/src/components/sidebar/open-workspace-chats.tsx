@@ -11,6 +11,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { bySizing } from "@/components/ui/control-geometry";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { resolveAgentLabel } from "@/panels/tab-labels";
+import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { useSessionStore } from "@/stores/session-store";
 import {
   collectAllTabs,
@@ -22,7 +23,7 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { workspaceAutoOpenAgentIds } from "@/workspace-tabs/agent-visibility";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import { SidebarGroupChevron, sidebarGroupStyles } from "./sidebar-group-header";
-import { workspaceChats, type WorkspaceChatLink } from "./workspace-chats";
+import { sidebarAutoOpenIds, workspaceChats, type WorkspaceChatLink } from "./workspace-chats";
 
 const status = {
   running: { color: "statusDotRunning", label: "sidebar.statusBucket.working" },
@@ -125,11 +126,14 @@ export function OpenWorkspaceChats({
     })),
   );
   const tabs = useMemo(() => (layout ? collectAllTabs(layout.root) : []), [layout]);
-  const autoOpen = useSessionStore(
+  const directory = useSessionStore(
     useShallow((state) => {
       const session = state.sessions[serverId];
       return session ? workspaceAutoOpenAgentIds(session, workspaceId) : undefined;
     }),
+  );
+  const autoOpen = useCreateFlowStore(
+    useShallow((state) => sidebarAutoOpenIds(tabs, directory, serverId, state.pendingByDraftId)),
   );
   const currentTabs = useSessionStore(
     useShallow((state) => {

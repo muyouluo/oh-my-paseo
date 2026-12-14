@@ -1,4 +1,4 @@
-// Generate the local variant's launch icons from the exact path used by OhMyPaseoMark.
+// Keep the approved tile and its optically adjusted small version editable.
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -6,45 +6,59 @@ import sharp from "sharp";
 
 const root = fileURLToPath(new URL("../../packages/", import.meta.url));
 const folder = join(root, "app/assets/images/oh-my-paseo");
-const mark = JSON.parse(await readFile(join(folder, "mark.json"), "utf8"));
-const gradients = `<defs>
- <linearGradient id="tile" x1="0.24" y1="0" x2="0.62" y2="1">
-  <stop stop-color="#45454b"/><stop offset="0.44" stop-color="#242427"/><stop offset="1" stop-color="#101013"/>
- </linearGradient>
- <linearGradient id="silver" x1="0.65" y1="0" x2="0.35" y2="1">
-  <stop stop-color="#ffffff"/><stop offset=".65" stop-color="#f4f4f7"/><stop offset="1" stop-color="#d3d3db"/>
- </linearGradient>
- <linearGradient id="rim" x1="0" y1="0" x2=".2" y2=".95">
-  <stop stop-color="#bdbdc8"/><stop offset=".46" stop-color="#6b6b74"/><stop offset=".99" stop-color="#414144"/>
- </linearGradient>
-</defs>`;
+const tile = await readFile(join(folder, "icon.svg"), "utf8");
+const small = await readFile(join(folder, "icon-small.svg"), "utf8");
 
-function icon(size, scale, style = "tile") {
-  const tile =
-    style === "tile"
-      ? `<rect x="0.12" y="0.12" width="23.76" height="23.76" rx="5.54" fill="url(#tile)" stroke="url(#rim)" stroke-width=".24"/>`
-      : "";
-  const full = style === "full" ? '<rect width="24" height="24" fill="url(#tile)"/>' : "";
-  const fill = style === "mono" ? "white" : "url(#silver)";
-  const adjust = 12 * (1 - scale);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 24 24">${gradients}${tile}${full}<g transform="translate(${adjust} ${adjust}) scale(${scale})"><path d="${mark.path}" fill="${fill}" fill-rule="evenodd"/></g></svg>`;
-  const raster = sharp(Buffer.from(svg)).resize(size, size);
-  return (full ? raster.removeAlpha() : raster).png({ compressionLevel: 9 });
+function render(svg, size) {
+  return sharp(Buffer.from(svg), { density: 144 }).resize(size, size).png({ compressionLevel: 9 });
 }
 
-for (const [name, size, scale, style] of [
-  ["icon", 1024, 0.79, "full"],
-  ["foreground", 1024, 0.625, "adaptive"],
-  ["monochrome", 1024, 0.625, "mono"],
-  ["splash", 512, 0.79, "tile"],
-  ["favicon", 64, 0.82, "tile"],
-  ["notification", 96, 1, "mono"],
-])
-  await icon(size, scale, style).toFile(join(folder, name + ".png"));
+function layer(svg, css, background = "") {
+  return svg.replace("</defs>", `<style>${css}</style></defs>${background}`);
+}
+
+// Leave clipping to the OS for iOS and adaptive Android launchers.
+const square = layer(
+  tile,
+  "#tile { display:none }",
+  '<rect width="700" height="700" fill="url(#surface)"/>',
+);
+const foreground = layer(tile, "#tile, #glow { display:none }");
+const mono = layer(small, "#tile { display:none } path { stroke:white } circle { fill:white }");
+
+// Keep the entire drawing within the central 66 dp of Android's 108 dp canvas.
+function adaptive(svg) {
+  return svg
+    .replace('<g id="butterfly"', '<g transform="translate(126 126) scale(0.64)"><g id="butterfly"')
+    .replace("</svg>", "</g></svg>");
+}
+
+function status(color) {
+  // Replace the exclamation point's dot with the task indicator at favicon sizes.
+  return layer(small, "#butterfly circle { display:none }").replace(
+    "</svg>",
+    `<circle cx="555" cy="555" r="118" fill="${color}" stroke="#09070F" stroke-width="24"/></svg>`,
+  );
+}
+
+for (const [name, size, svg] of [
+  ["icon", 1024, square],
+  ["foreground", 1024, adaptive(foreground)],
+  ["monochrome", 1024, adaptive(mono)],
+  ["splash", 512, tile],
+  ["favicon", 64, small],
+  ["favicon-running", 64, status("#3b82f6")],
+  ["favicon-attention", 64, status("#22c55e")],
+  ["notification", 96, mono],
+]) {
+  const image = render(svg, size);
+  if (name === "icon") image.removeAlpha();
+  await image.toFile(join(folder, name + ".png"));
+}
 
 // Use PNG-backed icon entries so Explorer and the taskbar can choose a native density.
 const sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
-const images = await Promise.all(sizes.map((n) => icon(n, n <= 24 ? 0.855 : 0.79).toBuffer()));
+const images = await Promise.all(sizes.map((n) => render(n <= 32 ? small : tile, n).toBuffer()));
 const header = Buffer.alloc(6 + 16 * sizes.length);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(sizes.length, 4);

@@ -1,8 +1,16 @@
 import { test, expect, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
-import { gotoWorkspace, clickNewTerminal } from "../support/helpers/launcher";
+import { delayBrowserAgentCreatedStatus } from "../support/helpers/new-workspace";
+import { expectComposerVisible, submitMessageWithButton } from "../support/helpers/composer";
+import { openCommandCenterWithShortcut } from "../support/helpers/command-center";
+import {
+  gotoWorkspace,
+  clickNewTerminal,
+  clickNewChat,
+  expectAgentTabActive,
+} from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
-import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
 import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
@@ -110,6 +118,78 @@ test.describe("Model B sidebar shape", () => {
       await expect(sidebar.getByTestId("sidebar-open-chats")).toHaveCount(0);
       await expect(sidebar.locator('[data-testid^="sidebar-terminal-row-"]')).toHaveCount(0);
     } finally {
+      await mock.cleanup();
+    }
+  });
+
+  test("keeps one sidebar row through draft creation while the directory arrives first", async ({
+    page,
+  }) => {
+    const gate = await delayBrowserAgentCreatedStatus(page);
+    const mock = await seedMockAgentWorkspace({
+      repoPrefix: "sidebar-draft-",
+      title: "Existing conversation",
+    });
+    try {
+      await openAgentRoute(page, mock);
+      await expectAgentTabActive(page, mock.agentId);
+      await clickNewChat(page);
+      await expectComposerVisible(page);
+      const tree = page.getByTestId("sidebar-open-chats");
+      const chats = tree.getByRole("tab");
+      await expect(chats).toHaveCount(2);
+      const draft = chats.nth(1);
+      await expect(draft).toHaveAttribute("aria-selected", "true");
+      const draftLabel = await draft.innerText();
+      const record = await page.evaluateHandle(() => {
+        const selector = '[data-testid="sidebar-open-chats"] [role="tab"]';
+        const frames: { labels: string[]; selected: boolean }[] = [];
+        function capture() {
+          const rows = document.querySelectorAll(selector);
+          const labels: string[] = [];
+          for (const row of rows) labels.push(row.textContent ?? "");
+          const selected = rows[1]?.getAttribute("aria-selected") === "true";
+          const frame = { labels, selected };
+          if (JSON.stringify(frame) !== JSON.stringify(frames.at(-1))) frames.push(frame);
+        }
+        capture();
+        const observer = new MutationObserver(capture);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["aria-selected"],
+        });
+        return { frames, observer };
+      });
+      await submitMessageWithButton(page, "Summarize this workspace");
+      await gate.waitForDelayedCreatedStatus();
+      // The directory is allowed to arrive while the create reply is in flight.
+      await openCommandCenterWithShortcut(page);
+      const panel = page.getByTestId("command-center-panel");
+      await panel.getByTestId("command-center-input").fill("@");
+      await expect(panel.getByTestId(/^command-center-workspace-.*:agent:/)).toHaveCount(2);
+      await page.keyboard.press("Escape");
+      gate.release();
+      await expect(
+        page.getByTestId("user-message").filter({ hasText: "Summarize this workspace" }),
+      ).toHaveAttribute("aria-busy", "false", { timeout: 30000 });
+      await expect(chats).toHaveCount(2);
+      await expect(draft).not.toHaveText(draftLabel);
+      await expect(draft).toHaveAttribute("aria-selected", "true");
+      const observed = await record.evaluate(({ frames, observer }) => {
+        observer.disconnect();
+        return frames;
+      });
+      expect(observed.length).toBeGreaterThan(1);
+      for (const frame of observed) {
+        expect(frame.labels).toHaveLength(2);
+        expect(frame.labels[0]).toBe("Existing conversation");
+        expect(frame.selected).toBe(true);
+      }
+    } finally {
+      gate.release();
       await mock.cleanup();
     }
   });

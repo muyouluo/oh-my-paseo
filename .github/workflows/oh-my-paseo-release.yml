@@ -1,0 +1,74 @@
+name: Oh My Paseo release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag on main, e.g. oh-my-paseo-r11"
+        type: string
+        required: true
+      checksum:
+        description: "SHA-256 of SHA256SUMS printed by release.py prepare"
+        type: string
+        required: true
+      publish:
+        description: "Publish the verified draft and make it latest"
+        type: boolean
+        default: false
+
+concurrency:
+  group: oh-my-paseo-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify-draft:
+    if: github.repository == 'muyouluo/oh-my-paseo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag }}
+      CHECKSUM: ${{ inputs.checksum }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Check tag and draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^oh-my-paseo-r[1-9][0-9]*$ && "$CHECKSUM" =~ ^[0-9a-f]{64}$ ]]
+          test "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets > "$RUNNER_TEMP/draft.json"
+          jq -e --arg tag "$TAG" '.isDraft and (.isPrerelease | not) and .tagName == $tag and (.assets | length) == 6' "$RUNNER_TEMP/draft.json"
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/previous"
+          python3 - <<'PY'
+          import os, pathlib, re
+          tags = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "previous").read_text().splitlines()
+          previous = [int(t.split("-r")[-1]) for t in tags if re.fullmatch("oh-my-paseo-r[1-9][0-9]*", t)]
+          if int(os.environ["TAG"].split("-r")[-1]) <= max(previous, default=0):
+              raise SystemExit("A newer or equal version already exists")
+          PY
+          gh release download "$TAG" --dir "$RUNNER_TEMP/clients" -p 'Oh-My-Paseo-r*-setup.exe' -p 'Oh-My-Paseo-r*-setup.exe.sig' -p 'Oh-My-Paseo-r*-windows-x64.zip' -p 'Oh-My-Paseo-r*-android.apk' -p 'Oh-My-Paseo-r*-web.zip' -p SHA256SUMS
+      - name: Verify Windows and Android signatures and all three clients
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          fi
+          python3 scripts/oh-my-paseo/release.py verify --folder "$RUNNER_TEMP/clients" --tag "$TAG" --sha256 "$CHECKSUM"
+      - name: Publish only on explicit request
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets > "$RUNNER_TEMP/current.json"
+          diff <(jq -S 'del(.assets[].downloadCount)' "$RUNNER_TEMP/draft.json") <(jq -S 'del(.assets[].downloadCount)' "$RUNNER_TEMP/current.json")
+          gh release edit "$TAG" --draft=false --latest --verify-tag
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG"

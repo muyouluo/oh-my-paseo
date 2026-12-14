@@ -42,6 +42,7 @@ export interface ProviderSelectorProvider {
   modelSelection: ProviderModelSelection;
   /** User-picked model IDs, in display order. Absent means the user picked none. */
   shownModels?: readonly string[];
+  shortcuts?: { favorites: readonly string[]; recent: readonly string[] };
 }
 
 export interface ProviderSelectionState {

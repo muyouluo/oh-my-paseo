@@ -5,13 +5,15 @@ const { parse } = require("yaml");
 // Local portable Windows package. Inherit all native-module pruning and ASAR rules.
 const original = parse(readFileSync(path.join(__dirname, "electron-builder.yml"), "utf8"));
 const productName = "Oh My Paseo";
-const edition = process.env.OH_MY_PASEO_EDITION ?? "oh-my-paseo-r4";
+const { revision } = require("../app/oh-my-paseo.json");
+const edition = process.env.OH_MY_PASEO_EDITION ?? "oh-my-paseo-r" + revision;
 if (!/^oh-my-paseo(?:-[a-z0-9]+)*$/i.test(edition)) throw new Error("Invalid Oh My Paseo edition");
 module.exports = {
   ...original,
   appId: "io.github.muyouluo.ohmypaseo",
   productName,
   executableName: productName,
+  buildVersion: require("../app/package.json").version + "." + revision,
   extraMetadata: { productName, description: "Oh My Paseo desktop app" },
   electronDist: "../../node_modules/electron/dist",
   directories: { ...original.directories, output: `../../artifacts/${edition}/windows` },
@@ -24,7 +26,10 @@ module.exports = {
     ...original.win,
     extraResources: [
       ...original.win.extraResources,
+      { from: "assets/oh-my-paseo.ico", to: "icon.ico" },
+      { from: "../app/assets/images/oh-my-paseo/splash.png", to: "icon.png" },
       { from: "bin/paseo.cmd", to: "bin/ompaseo.cmd" },
+      { from: "../../scripts/oh-my-paseo/windows/update-key.json", to: "update-key.json" },
     ],
     artifactName: "Oh-My-Paseo-${version}-${arch}.${ext}",
     icon: "assets/oh-my-paseo.ico",

@@ -111,7 +111,7 @@ import {
   type CommandCenterWorkspaceAgent,
   type CommandCenterWorkspaceResult,
 } from "./results";
-import { buildCommandCenterSections } from "./sections";
+import { buildCommandCenterSections, isAgentQuery } from "./sections";
 import type { CommandCenterSublist } from "./contributions";
 import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID, resolveCommandCenterSublist } from "./sublist";
 import {
@@ -169,7 +169,7 @@ function groupWorkspaceAgents(
     if (!agent.workspaceId || !title) continue;
     const key = `${agent.serverId}:${agent.workspaceId}`;
     const list = byWorkspace.get(key) ?? [];
-    list.push({ id: agent.id, title, provider: agent.provider });
+    list.push({ id: agent.id, title, provider: agent.provider, activityAt: agent.lastActivityAt });
     byWorkspace.set(key, list);
   }
   return byWorkspace;
@@ -516,7 +516,7 @@ function useCommandCenterState(
   });
   const archived = useCommandCenterArchive({
     query,
-    searching: open && listsWorkspaces,
+    searching: open && listsWorkspaces && !isAgentQuery(tab, query),
     listing: open && isArchivedSublist,
     showBackground,
   });
@@ -835,8 +835,12 @@ export const CommandCenterResultRow = memo(function ResultRow({
  * Text with the query's terms marked. Marks use the same matcher options the rows were ranked
  * with, so a mark always points at something that made the row match.
  */
-function QueryHighlightedText({ text, ...props }: Omit<HighlightedTextProps, "ranges">) {
-  const ranges = useQueryHighlightRanges(text);
+function QueryHighlightedText({
+  text,
+  agentQuery,
+  ...props
+}: Omit<HighlightedTextProps, "ranges"> & { agentQuery?: boolean }) {
+  const ranges = useQueryHighlightRanges(text, agentQuery);
   return <HighlightedText text={text} ranges={ranges} {...props} />;
 }
 
@@ -846,10 +850,12 @@ function QueryHighlightedText({ text, ...props }: Omit<HighlightedTextProps, "ra
  * time out of what the query matches. It keeps itself current while the command center is open.
  */
 function SubtitleWithTimestamp({
+  agentQuery,
   subtitle,
   activityAt,
   testID,
 }: {
+  agentQuery?: boolean;
   subtitle: string;
   activityAt: Date | null;
   testID: string;
@@ -859,6 +865,7 @@ function SubtitleWithTimestamp({
     <View style={styles.subtitleLine}>
       <QueryHighlightedText
         text={subtitle}
+        agentQuery={agentQuery}
         style={[styles.subtitle, styles.subtitleText]}
         numberOfLines={1}
         testID={testID}
@@ -905,6 +912,12 @@ function MatchedAgentLine({
 }
 
 const providerIconMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+
+function AgentResultIcon({ provider, serverId }: { provider: string; serverId: string }) {
+  const ProviderIcon = useProviderIcon(provider, serverId);
+  const Icon = useMemo(() => withUnistyles(ProviderIcon, providerIconMapping), [ProviderIcon]);
+  return <Icon size={16} />;
+}
 
 function WorkspaceResultIcon({
   result,
@@ -973,20 +986,27 @@ function WorkspaceResultContent({
   backdrop: SurfaceBackdrop;
 }) {
   const key = result.id.slice("workspace:".length);
+  let icon: React.ReactNode;
+  if (result.agentProvider) {
+    icon = <AgentResultIcon provider={result.agentProvider} serverId={result.serverId} />;
+  } else if (result.archived) {
+    icon = <DecorativeProjectIcon project={result.project} />;
+  } else {
+    icon = <WorkspaceResultIcon result={result} backdrop={backdrop} />;
+  }
   return (
     <View style={styles.rowContent} testID={`command-center-workspace-${key}`}>
       <View style={[styles.rowMain, styles.rowMainMultiLine]}>
-        <View style={[styles.iconSlot, styles.iconSlotMultiLine]}>
-          {/* An archived workspace runs nothing, so it has no status to show. */}
-          {result.archived ? (
-            <DecorativeProjectIcon project={result.project} />
-          ) : (
-            <WorkspaceResultIcon result={result} backdrop={backdrop} />
-          )}
-        </View>
+        <View style={[styles.iconSlot, styles.iconSlotMultiLine]}>{icon}</View>
         <View style={styles.textContent}>
-          <QueryHighlightedText text={result.title} style={styles.title} numberOfLines={1} />
+          <QueryHighlightedText
+            text={result.title}
+            agentQuery={Boolean(result.agentProvider)}
+            style={styles.title}
+            numberOfLines={1}
+          />
           <SubtitleWithTimestamp
+            agentQuery={Boolean(result.agentProvider)}
             subtitle={result.subtitle}
             activityAt={result.activityAt}
             testID="command-center-workspace-subtitle"

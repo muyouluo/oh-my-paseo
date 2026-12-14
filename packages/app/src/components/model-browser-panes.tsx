@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -9,13 +10,14 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { usePickerProviders } from "@/stores/model-shortcuts-store";
 import { useTranslation } from "react-i18next";
-import { FlatList, ScrollView, Text, View } from "react-native";
+import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
+import { FlatList, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import AlertTriangle from "lucide-react-native/icons/triangle-alert";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Layers from "lucide-react-native/icons/layers";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
@@ -37,7 +39,6 @@ import {
   ModelBrowserLoadingState,
   ModelBrowserRow,
   ModelBrowserSectionHeading,
-  ModelProviderGlyph,
   ModelRow,
   ModelSearchNoMatches,
   ProviderErrorEmptyState,
@@ -49,6 +50,7 @@ import {
   reduceModelPicker,
   MODEL_SEARCH_HEIGHT,
   MODEL_SECTION_HEIGHT,
+  MODEL_TABS_HEIGHT,
   resolveModelPickerHeight,
   resolveModelPickerKey,
   resolveModelPickerLayout,
@@ -57,7 +59,6 @@ import {
   type ModelPickerListItem,
   type ModelPickerPane,
   type ModelPickerProjection,
-  type ModelPickerRailItem,
 } from "@/components/model-browser-panes-view";
 import { groupProfilesByProviderModel } from "@/components/model-browser-view";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,6 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import {
   useInitialFlatListScroll,
   useRevealActiveFlatListRow,
-  useRevealActiveItem,
 } from "@/components/ui/scroll-reveal";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import type { KeyboardInputEvent } from "@/keyboard";
@@ -74,20 +74,17 @@ import { KeyboardToggleClose } from "@/hooks/use-keyboard-toggle";
 import { useCurrentOverlayLayer } from "@/lib/overlay-root";
 import type { ModelFoldKind } from "@/provider-selection/model-curation";
 import type { ProviderSelectorProvider } from "@/provider-selection/provider-selection";
+import { useWorkspaceTabsScroll } from "@/screens/workspace/workspace-tabs-scroll";
 import { useProviderSettingsStore } from "@/stores/provider-settings-store";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
-const TWO_PANE_WIDTH = 448;
+const TABBED_WIDTH = 448;
 const SINGLE_PANE_WIDTH = 310;
-const RAIL_WIDTH = 140;
 const PICKER_KEYS = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter"] as const;
 const NO_OPTIONS: never[] = [];
 
-const ThemedAlertTriangle = withUnistyles(AlertTriangle);
 const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedChevronRight = withUnistyles(ChevronRight);
-const ThemedLayers = withUnistyles(Layers);
-const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedPlus = withUnistyles(Plus);
 
 const foregroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -120,17 +117,13 @@ export interface DesktopModelPickerProps extends ModelPickerActions {
   toggleActionId?: string;
 }
 
-/**
- * The model picker on wide layouts: a rail of Profiles and providers beside the open entry's
- * models, or one list when there is a single provider and no profiles. The popover keeps one size
- * for as long as it is open.
- */
+/** Keep desktop anchor positioning and keyboard control around the shared provider tabs. */
 export function DesktopModelPicker({
   open,
   onOpenChange,
   anchorRef,
   desktopPlacement,
-  providers,
+  providers: catalog,
   selectedProvider,
   selectedModel,
   profiles,
@@ -138,6 +131,7 @@ export function DesktopModelPicker({
   toggleActionId,
   ...actions
 }: DesktopModelPickerProps) {
+  const providers = usePickerProviders(catalog, serverId, open);
   const input = useMemo<ModelPickerInput<AgentProfilePickerRow>>(
     () => ({
       providers,
@@ -169,7 +163,7 @@ export function DesktopModelPicker({
       onOpenChange={onOpenChange}
       anchorRef={anchorRef}
       desktopPlacement={desktopPlacement}
-      desktopMinWidth={layout === "twoPane" ? TWO_PANE_WIDTH : SINGLE_PANE_WIDTH}
+      desktopMinWidth={layout === "tabbed" ? TABBED_WIDTH : SINGLE_PANE_WIDTH}
       desktopLockWidth
       desktopFixedHeight={height}
       desktopChildrenScrollEnabled={false}
@@ -272,33 +266,30 @@ function ModelPickerBody({
     };
   }, [keyboardHandlerRef]);
 
+  let placeholder = t("modelSelector.searchPlaceholder");
+  if (input.profiles?.length) placeholder = t("modelSelector.searchModelsAndProfilesPlaceholder");
+  else if (input.providers.length > 1) placeholder = t("modelSelector.searchAllPlaceholder");
   const header = useMemo<SheetHeader>(
     () => ({
       title: t("modelSelector.models"),
       search: {
         onChange: (query) => dispatch({ kind: "query", query }),
-        placeholder:
-          input.profiles && input.profiles.length > 0
-            ? t("modelSelector.searchModelsAndProfilesPlaceholder")
-            : t("modelSelector.searchPlaceholder"),
+        placeholder,
         autoFocus: true,
         resetKey: searchResetKey,
         inputRef: searchInputRef,
         testID: "model-search-input",
       },
     }),
-    [dispatch, input.profiles, searchResetKey, t],
+    [dispatch, placeholder, searchResetKey, t],
   );
 
   const handleSelectRail = useCallback(
     (railKey: string) => {
-      setState((current) => ({
-        ...reduceModelPicker(current, { kind: "selectRail", railKey }),
-        focus: "list",
-      }));
+      dispatch({ kind: "selectRail", railKey });
       focusSearch();
     },
-    [focusSearch],
+    [dispatch, focusSearch],
   );
   const handleToggleFold = useCallback(
     (item: Extract<ModelPickerListItem, { kind: "fold" }>) => {
@@ -319,9 +310,17 @@ function ModelPickerBody({
   );
 
   const isSearching = projection.pane.kind === "search" || projection.pane.kind === "noMatches";
-  let body: ReactNode;
-  if (isSearching || projection.layout === "singlePane") {
-    body = (
+  return (
+    <View style={styles.root} testID="model-picker">
+      {!isSearching && projection.rail.length > 0 ? (
+        <ProviderTabs
+          sections={projection.rail}
+          selectedKey={projection.railKey}
+          onSelect={handleSelectRail}
+          serverId={serverId}
+          actions={stableActions}
+        />
+      ) : null}
       <ListPane
         projection={projection}
         pickerHeight={pickerHeight}
@@ -332,151 +331,145 @@ function ModelPickerBody({
         onActivate={handleActivate}
         actions={stableActions}
       />
-    );
-  } else {
-    body = (
-      <View style={styles.panes}>
-        <Rail projection={projection} serverId={serverId} onSelectRail={handleSelectRail} />
-        <ListPane
-          projection={projection}
-          pickerHeight={pickerHeight}
-          query={state.query}
-          serverId={serverId}
-          input={input}
-          onToggleFold={handleToggleFold}
-          onActivate={handleActivate}
-          actions={stableActions}
-        />
+      <View style={styles.searchFooter}>
+        <InlineHeaderView header={header} />
       </View>
-    );
-  }
-
-  return (
-    <View style={styles.root} testID="model-picker">
-      <InlineHeaderView header={header} />
-      {body}
     </View>
   );
 }
 
-function Rail({
-  projection,
-  serverId,
-  onSelectRail,
-}: {
-  projection: ModelPickerProjection<AgentProfilePickerRow>;
-  serverId: string | null;
-  onSelectRail: (railKey: string) => void;
-}) {
-  const scrollRef = useRef<ScrollView>(null);
-  const reveal = useRevealActiveItem({
-    activeIndex: projection.rail.findIndex((item) => item.key === projection.railKey),
-    listKey: "rail",
-    scrollRef,
-  });
-  return (
-    <View style={styles.rail} testID="model-picker-rail">
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={styles.railContent}
-        onLayout={reveal.onViewportLayout}
-        onScroll={reveal.onScroll}
-        scrollEventThrottle={16}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View ref={reveal.contentRef} collapsable={false}>
-          {projection.rail.map((item) => (
-            <View key={item.key}>
-              {item.kind === "provider" && item.startsErrorGroup ? (
-                <View style={styles.railDivider} />
-              ) : null}
-              <RailRow
-                item={item}
-                serverId={serverId}
-                selected={item.key === projection.railKey}
-                focused={projection.focus === "rail"}
-                activeItemRef={reveal.activeItemRef}
-                onActiveLayout={reveal.onItemLayout}
-                onSelect={onSelectRail}
-              />
-              {item.kind === "profiles" ? <View style={styles.railDivider} /> : null}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  );
+// Keep the provider switcher visible when browsing a long catalog. The list scrolls independently.
+type ProviderTab =
+  | { kind: "profiles"; key: string }
+  | {
+      kind: "provider";
+      key: string;
+      label: string;
+      providerId: string;
+      status: "ready" | "loading" | "error";
+    };
+
+function tabIcon(status: string): SegmentedControlOption<string>["icon"] {
+  if (status === "error") return (props) => <AlertTriangle {...props} />;
+  if (status === "loading") return (props) => <LoadingSpinner {...props} />;
+  return undefined;
 }
 
-function RailRow({
-  item,
-  serverId,
-  selected,
-  focused,
-  activeItemRef,
-  onActiveLayout,
+export function ProviderTabs({
+  sections,
+  selectedKey,
   onSelect,
+  serverId,
+  actions,
+  compact = false,
 }: {
-  item: ModelPickerRailItem;
+  sections: readonly ProviderTab[];
+  selectedKey?: string;
+  onSelect: (key: string) => void;
   serverId: string | null;
-  selected: boolean;
-  focused: boolean;
-  activeItemRef: RefObject<View | null>;
-  onActiveLayout: () => void;
-  onSelect: (railKey: string) => void;
+  actions: ModelPickerActions;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const handlePress = useCallback(() => onSelect(item.key), [item.key, onSelect]);
-  const providerId = item.kind === "provider" ? item.providerId : null;
-  const leadingSlot = useMemo(
-    () =>
-      providerId === null ? (
-        <ThemedLayers size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
-      ) : (
-        <ModelProviderGlyph provider={providerId} serverId={serverId} size={ICON_SIZE.sm} />
-      ),
-    [providerId, serverId],
+  // Share the tab strip wheel handler. The measurements below reveal the selected pill.
+  const scroll = useWorkspaceTabsScroll(!compact, null);
+  const [viewport, setViewport] = useState(0);
+  const positions = useRef(new Map<string, { x: number; width: number }>());
+  const selected = sections.find((section) => section.key === selectedKey);
+  const reveal = useCallback(
+    (key: string | undefined) => {
+      if (!key || viewport === 0) return;
+      const frame = positions.current.get(key);
+      if (!frame) return;
+      scroll.current?.scrollTo({
+        x: Math.max(0, frame.x + (frame.width - viewport) / 2),
+        animated: false,
+      });
+    },
+    [scroll, viewport],
   );
-  const trailingSlot = useMemo(() => <RailRowStatus item={item} />, [item]);
+  const measureViewport = useCallback(
+    (event: LayoutChangeEvent) => setViewport(event.nativeEvent.layout.width),
+    [],
+  );
+  const measure = useCallback(
+    (key: string, event: LayoutChangeEvent) => {
+      const { x, width } = event.nativeEvent.layout;
+      positions.current.set(key, { x, width });
+      if (key === selected?.key) reveal(key);
+    },
+    [reveal, selected?.key],
+  );
+  const revealCurrent = useCallback(() => reveal(selected?.key), [reveal, selected?.key]);
+  useLayoutEffect(revealCurrent, [revealCurrent]);
+  const select = useCallback(
+    (key: string) => {
+      if (key !== selected?.key) onSelect(key);
+    },
+    [selected?.key, onSelect],
+  );
+  const options = useMemo<SegmentedControlOption<string>[]>(
+    () =>
+      sections.map((section) => {
+        if (section.kind === "profiles")
+          return {
+            value: section.key,
+            label: t("modelSelector.profiles"),
+            testID:
+              compact && section.key === selectedKey
+                ? "model-profiles-section"
+                : "model-picker-rail-profiles",
+          };
+        return {
+          value: section.key,
+          label: section.label,
+          testID:
+            compact && section.key === selectedKey
+              ? `model-provider-section-${section.providerId}`
+              : `model-provider-${section.providerId}`,
+          icon: tabIcon(section.status),
+        };
+      }),
+    [compact, sections, selectedKey, t],
+  );
   return (
-    <ModelBrowserRow
-      label={item.kind === "profiles" ? t("modelSelector.profiles") : item.label}
-      labelMuted={item.kind === "provider" && item.status === "error"}
-      leadingSlot={leadingSlot}
-      trailingSlot={trailingSlot}
-      // The open entry stays highlighted while the list has focus, like a list+detail sidebar.
-      active={selected}
-      tone={focused ? "elevated" : "default"}
-      activeItemRef={activeItemRef}
-      onActiveLayout={onActiveLayout}
-      onPress={handlePress}
-      testID={
-        item.kind === "profiles"
-          ? "model-picker-rail-profiles"
-          : `model-provider-${item.providerId}`
-      }
-    />
+    <View style={[styles.providerTabs, !compact && styles.desktopTabs]}>
+      <ScrollView
+        horizontal
+        ref={scroll}
+        keyboardShouldPersistTaps="handled"
+        onLayout={measureViewport}
+        onContentSizeChange={revealCurrent}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.providersContent}
+        testID="model-provider-tabs"
+      >
+        <SegmentedControl
+          options={options}
+          size="sm"
+          touchLine={compact}
+          variant="pills"
+          value={selected?.key ?? null}
+          onOptionLayout={measure}
+          onValueChange={select}
+        />
+      </ScrollView>
+      {selected?.kind === "profiles" && actions.onEditProfiles ? (
+        <EditProfilesButton onPress={actions.onEditProfiles} />
+      ) : null}
+      {selected?.kind === "provider" && serverId ? (
+        <CustomizeProviderButton
+          serverId={serverId}
+          providerId={selected.providerId}
+          providerLabel={selected.label}
+        />
+      ) : null}
+    </View>
   );
 }
 
 const INLINE_HEADER_HEIGHT = MODEL_SEARCH_HEIGHT;
 const PANE_HEADER_HEIGHT = MODEL_SECTION_HEIGHT;
-
-function RailRowStatus({ item }: { item: ModelPickerRailItem }) {
-  if (item.kind === "provider" && item.status === "loading") {
-    return (
-      <View style={styles.railSpinner}>
-        <ThemedLoadingSpinner size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
-      </View>
-    );
-  }
-  if (item.kind === "provider" && item.status === "error") {
-    return <ThemedAlertTriangle size={ICON_SIZE.xs} uniProps={foregroundMutedMapping} />;
-  }
-  return null;
-}
 
 type ListEntry =
   | {
@@ -616,11 +609,15 @@ function ListPane({
   );
   const inSearch = pane.kind === "search";
   const { selectedProvider, selectedModel } = input;
-  const hasPaneHeader = paneShowsHeader(pane);
+  const hasPaneHeader = projection.rail.length === 0 && paneShowsHeader(pane);
+  const tabsHeight = projection.rail.length > 0 && paneShowsHeader(pane) ? MODEL_TABS_HEIGHT : 0;
   const visibleCount = Math.max(
     1,
     Math.floor(
-      (pickerHeight - INLINE_HEADER_HEIGHT - (hasPaneHeader ? PANE_HEADER_HEIGHT : 0)) /
+      (pickerHeight -
+        INLINE_HEADER_HEIGHT -
+        tabsHeight -
+        (hasPaneHeader ? PANE_HEADER_HEIGHT : 0)) /
         MODEL_PICKER_ROW_HEIGHT,
     ),
   );
@@ -684,7 +681,9 @@ function ListPane({
 
   return (
     <View style={styles.listPane} testID="model-picker-list">
-      <ListPaneHeader pane={pane} serverId={serverId} onEditProfiles={actions.onEditProfiles} />
+      {hasPaneHeader ? (
+        <ListPaneHeader pane={pane} serverId={serverId} onEditProfiles={actions.onEditProfiles} />
+      ) : null}
       {entries.length > 0 ? (
         <PaneFlatList
           key={paneListKey}
@@ -951,6 +950,7 @@ export function ModelPickerItemRow({
     return (
       <ModelRow
         row={item.row}
+        allowFavorite
         serverId={serverId}
         isSelected={selected}
         isActive={active}
@@ -1014,30 +1014,17 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
   },
-  panes: {
-    flex: 1,
-    minHeight: 0,
-    flexDirection: "row",
-  },
-  rail: {
-    width: RAIL_WIDTH,
+  providerTabs: {
+    minHeight: MODEL_TABS_HEIGHT,
     flexShrink: 0,
-    borderRightWidth: 1,
-    borderRightColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceSidebar,
+    paddingHorizontal: theme.spacing[1],
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
   },
-  railContent: {
-    paddingVertical: theme.spacing[1],
-  },
-  railDivider: {
-    height: 1,
-    marginVertical: theme.spacing[1],
-    marginHorizontal: theme.spacing[3],
-    backgroundColor: theme.colors.border,
-  },
-  railSpinner: {
-    transform: [{ scale: 0.7 }],
-  },
+  providersContent: { alignItems: "center", minHeight: 44 },
+  desktopTabs: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  searchFooter: { borderTopWidth: 1, borderTopColor: theme.colors.border },
   listPane: {
     flex: 1,
     minWidth: 0,

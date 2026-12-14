@@ -1,0 +1,138 @@
+"""Prepare a local three-client release or verify the downloaded GitHub draft."""
+
+import argparse
+import hashlib
+import json
+import mmap
+import os
+from pathlib import Path
+import re
+import subprocess
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[2]
+# Public certificate fingerprint of the installed R9 Android app. No private key in CI.
+CERTIFICATE = "04b961c6056ae89409d34d336d2205381e04847e4f70d5e182191c8f5b9380b5"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_zip(path, stamp, windows):
+    prefix = "win-unpacked/" if windows else ""
+    renderer = prefix + "resources/app-dist/" if windows else ""
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        require(len(set(names)) == len(names), f"Duplicate entries in {path.name}")
+        for name in names:
+            require(not re.search(r"(^/|\\|:|(^|/)\.\.(/|$))", name), f"Invalid path {name}")
+        require(archive.testzip() is None, f"Corrupt ZIP {path.name}")
+        manifests = [renderer + "oh-my-paseo.json"]
+        if windows:
+            manifests.append(prefix + "oh-my-paseo.json")
+            if b"UseThisVersion.ps1" in archive.read(prefix + "UseThisVersion.cmd"):
+                require(archive.getinfo(prefix + "UseThisVersion.ps1").file_size > 0, "Missing shortcut helper")
+            for file in ("Preview.cmd", "UseThisVersion.cmd", "Oh My Paseo.exe", "resources/app.asar"):
+                require(archive.getinfo(prefix + file).file_size > 0, f"Missing or empty {file}")
+        for file in manifests:
+            require(json.loads(archive.read(file)) == stamp, f"Mismatched build in {file}")
+        require(b"<title>Oh My Paseo</title>" in archive.read(renderer + "index.html"),
+                f"Wrong renderer in {path.name}")
+        require(json.loads(archive.read(renderer + "manifest.json"))["name"] == stamp["product"],
+                f"Wrong web manifest in {path.name}")
+
+
+def output(*args):
+    result = subprocess.run(args, capture_output=True, check=True, encoding="utf-8", errors="replace")
+    return result.stdout
+
+
+def verify_apk(path, revision, tools, java):
+    aapt = tools / ("aapt2.exe" if os.name == "nt" else "aapt2")
+    info = output(aapt, "dump", "badging", path)
+    expected = f"package: name='io.github.muyouluo.ohmypaseo' versionCode='{1000000 + revision}'"
+    require(info.startswith(expected), "Wrong Android application ID or versionCode")
+    if revision >= 11:
+        require("android.permission.REQUEST_INSTALL_PACKAGES" in info, "Missing Android installer permission")
+    require("native-code: 'arm64-v8a' 'x86_64'" in info, "Unexpected Android ABIs")
+    certificates = output(java, "-jar", tools / "lib/apksigner.jar", "verify", "--print-certs", path)
+    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)", certificates, re.M)
+    require(signers == [CERTIFICATE], "Android signing certificate changed")
+
+
+def verify_setup(setup, archive, revision):
+    # Match the exact embedded resource against the already validated portable app.
+    with archive.open("rb") as stream, setup.open("rb") as exe, mmap.mmap(exe.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        offset = data.find(stream.read(4096))
+        require(offset >= 0, "Windows ZIP missing from installer")
+        stream.seek(0)
+        while block := stream.read(1024 * 1024):
+            require(data[offset:offset+len(block)] == block, "Windows setup and portable ZIP differ")
+            offset += len(block)
+    output("node", ROOT / "scripts/oh-my-paseo/windows/verify.mjs", setup, str(revision))
+
+
+def validate_release(folder, stamp, tools, java):
+    revision = stamp["revision"]
+    prefix = f"Oh-My-Paseo-r{revision}-"
+    files = [folder / (prefix + suffix) for suffix in ("windows-x64.zip", "android.apk", "web.zip")]
+    if revision >= 11:
+        files.extend(folder / (prefix + suffix) for suffix in ("setup.exe", "setup.exe.sig"))
+    for file in files:
+        require(file.is_file() and not file.is_symlink(), f"Missing asset {file.name}")
+    verify_zip(files[0], stamp, True)
+    if revision >= 11:
+        with ZipFile(files[0]) as zipfile:
+            public = ROOT / "scripts/oh-my-paseo/windows/update-key.json"
+            require(json.loads(zipfile.read("win-unpacked/resources/update-key.json")) == json.loads(public.read_bytes()),
+                    "Bundled update public key differs from release key")
+    verify_apk(files[1], revision, tools, java)
+    verify_zip(files[2], stamp, False)
+    if revision >= 11:
+        verify_setup(files[3], files[0], revision)
+    return "".join(f"{digest(file)}  {file.name}\n" for file in files).encode("ascii")
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("mode", choices=("prepare", "verify"))
+    args.add_argument("--folder", type=Path)
+    args.add_argument("--tag")
+    args.add_argument("--sha256", help="SHA-256 of the original SHA256SUMS file")
+    args.add_argument("--sdk", type=Path)
+    args.add_argument("--java", type=Path)
+    opts = args.parse_args()
+    stamp = json.loads((ROOT / "packages/app/oh-my-paseo.json").read_bytes())
+    revision = stamp["revision"]
+    require(stamp["product"] == "Oh My Paseo" and type(revision) is int and 0 < revision <= 2098999999,
+            "Invalid revision manifest")
+    tag = f"oh-my-paseo-r{revision}"
+    if opts.mode == "verify":
+        require(opts.tag == tag, "Tag does not match source revision")
+        require(opts.sha256 and re.fullmatch("[0-9a-f]{64}", opts.sha256), "Expected SHA-256 required")
+    base = Path(ROOT.anchor) / "Ubu26"
+    sdk = opts.sdk or (base / "sdk" if (base / "sdk").exists()
+                       else Path(os.environ["ANDROID_HOME"]))
+    local_java = base / "jdk-21.0.13.1+2/bin/java.exe"
+    java = opts.java or (local_java if local_java.is_file() else "java")
+    folder = opts.folder or ROOT / "artifacts" / tag
+    sums = folder / "SHA256SUMS"
+    expected = validate_release(folder, stamp, sdk / "build-tools/36.0.0", java)
+    if opts.mode == "prepare":
+        sums.write_bytes(expected)
+    else:
+        require(sums.read_bytes() == expected and digest(sums) == opts.sha256, "Checksum mismatch")
+    print(tag)
+    print(expected.decode("ascii"), end="")
+    print("SHA256SUMS", digest(sums))
+
+
+if __name__ == "__main__":
+    main()

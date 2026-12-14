@@ -26,6 +26,7 @@ const gitFiles = (...args) =>
 
 // Include the working tree, so local GUI edits can be compiled before committing them.
 const files = new Set([
+  "packages/app/oh-my-paseo.json",
   ...gitFiles("--cached"),
   ...gitFiles(
     "--others",
@@ -51,6 +52,8 @@ const inputs = Array.from(files)
 // previous stage for JS edits preserves native build caches without retaining removed inputs.
 const key = createHash("sha256").update(source);
 for (const file of inputs) {
+  // build.ps1 refreshes the native project for a new revision without reinstalling npm packages.
+  if (file === "packages/app/oh-my-paseo.json") continue;
   if (!/\.(md|mdx|test\.tsx?|spec\.tsx?)$/.test(file)) key.update("\0" + file);
   if (
     /(^|\/)(package(-lock)?\.json|app\.config\.js|native-release-version\.js)$|^patches\/|^packages\/app\/(plugins|modules|assets)\/|^scripts\/postinstall-patches\.mjs$/.test(

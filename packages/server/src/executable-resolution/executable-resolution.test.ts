@@ -4,9 +4,9 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -52,11 +52,11 @@ function expectWindowsPathsEqual(actual: string | null, expected: string): void 
   expect(actual?.toLowerCase()).toBe(expected.toLowerCase());
 }
 
-afterEach(() => {
+afterEach(async () => {
   process.env.PATH = originalEnv.PATH;
   process.env.PATHEXT = originalEnv.PATHEXT;
   for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 6 });
   }
 });
 
@@ -196,6 +196,41 @@ describe("findExecutable", () => {
     prependPath(dir);
 
     await expect(findExecutable("paseo-definitely-missing-command")).resolves.toBeNull();
+  });
+
+  test("Windows resolves per-user launchers after PATH and honors explicit paths", async () => {
+    const local = makeTempDir();
+    const roaming = makeTempDir();
+    const agy = path.join(local, "agy", "bin", "agy.exe");
+    const redirected = path.join(
+      local,
+      "Packages",
+      "OpenAI.Codex_2p2nqsd0c76g0",
+      "LocalCache",
+      "Local",
+      "agy",
+      "bin",
+      "agy.exe",
+    );
+    const dsh = path.join(roaming, "npm", "dsh.cmd");
+    const installed = new Set([redirected, dsh]);
+    const find = (name: string, candidates: string[] = []) =>
+      windowsExecutableResolution.find(name, {
+        enumeratePathCandidates: async () => candidates,
+        localAppData: local,
+        appData: roaming,
+        exists: (file) => installed.has(file),
+        probeExecutable: async (file) => file !== "broken",
+        probeTimeoutMs: 100,
+      });
+    expect(await find("agy", ["broken"])).toBe(redirected);
+    expect(await find("dsh")).toBe(dsh);
+    expect(await find(path.join(local, "missing", "agy"))).toBeNull();
+    expect(await find("antigravity")).toBeNull();
+    installed.add(agy);
+    expect(await find("AGY.EXE")).toBe(agy);
+    installed.add("custom");
+    expect(await find("agy", ["custom"])).toBe("custom");
   });
 
   test("Windows resolution skips literal path candidates that do not exist", async () => {

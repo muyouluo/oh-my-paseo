@@ -20,9 +20,8 @@ import {
 } from "@/provider-selection/provider-selection";
 
 /**
- * The desktop model picker: a rail of Profiles and providers beside the open entry's list, or a
- * single list when there is only one provider to show. A query replaces both panes with ranked
- * results from every provider, folded models included.
+ * Horizontal provider tabs above one list. A query ranks results across providers,
+ * including folded models.
  *
  * Everything the picker shows and every key it handles is derived here, so the view only renders
  * the projection and sends the user's actions back through `reduceModelPicker`.
@@ -35,12 +34,12 @@ export const MODEL_PICKER_PROFILES_RAIL_KEY = "profiles";
 export const POINTER_MODEL_ROW_HEIGHT = 30;
 export const MODEL_SEARCH_HEIGHT = 44;
 export const MODEL_SECTION_HEIGHT = 32;
+export const MODEL_TABS_HEIGHT = 48;
 const PICKER_CHROME = MODEL_SEARCH_HEIGHT + MODEL_SECTION_HEIGHT + 8;
 const PICKER_MIN_HEIGHT = PICKER_CHROME + 3 * POINTER_MODEL_ROW_HEIGHT;
 const PICKER_MAX_HEIGHT = PICKER_CHROME + 7 * POINTER_MODEL_ROW_HEIGHT;
 
-export type ModelPickerLayout = "twoPane" | "singlePane";
-export type ModelPickerFocus = "rail" | "list";
+export type ModelPickerLayout = "tabbed" | "singlePane";
 
 export interface ModelPickerInput<TProfile extends NavigableProfileRow = NavigableProfileRow> {
   providers: readonly ProviderSelectorProvider[];
@@ -55,7 +54,6 @@ export interface ModelPickerState {
   query: string;
   /** The open rail entry: `MODEL_PICKER_PROFILES_RAIL_KEY` or a provider id. */
   railKey: string;
-  focus: ModelPickerFocus;
   /** The row the user moved to. `null` falls back to the selected model or the first row. */
   activeKey: string | null;
   /** Folds the user opened or closed, by provider. Others follow the partition's default. */
@@ -140,9 +138,7 @@ export interface ModelPickerProjection<TProfile extends NavigableProfileRow = Na
   layout: ModelPickerLayout;
   rail: ModelPickerRailItem[];
   railKey: string;
-  focus: ModelPickerFocus;
   pane: ModelPickerPane<TProfile>;
-  /** The highlighted list row; `null` while the rail has focus. */
   activeKey: string | null;
 }
 
@@ -157,10 +153,10 @@ export function modelPickerFoldKey(providerId: string): string {
   return `fold:${providerId}`;
 }
 
-/** Two panes only when there are several providers to switch between; a single provider keeps a
+/** Tabs only when there are several providers to switch between; a single provider keeps a
  * compact single-pane list (with any matching profiles in a section above its models). */
 export function resolveModelPickerLayout(input: ModelPickerInput): ModelPickerLayout {
-  return input.providers.length > 1 ? "twoPane" : "singlePane";
+  return input.providers.length > 1 ? "tabbed" : "singlePane";
 }
 
 /**
@@ -168,16 +164,16 @@ export function resolveModelPickerLayout(input: ModelPickerInput): ModelPickerLa
  * searching never moves it. A single pane sizes to all its rows, profiles and folded ones included.
  */
 export function resolveModelPickerHeight(input: ModelPickerInput): number {
-  if (resolveModelPickerLayout(input) === "twoPane") {
-    const catalogRows = Math.max(
-      input.profiles?.length ?? 0,
-      input.providers.length + Number(input.profiles !== null),
-      ...input.providers.map(countAllRows),
-    );
-    return clamp(
-      PICKER_CHROME + catalogRows * POINTER_MODEL_ROW_HEIGHT,
-      PICKER_MIN_HEIGHT,
-      PICKER_MAX_HEIGHT,
+  if (resolveModelPickerLayout(input) === "tabbed") {
+    const catalogRows = Math.max(input.profiles?.length ?? 0, ...input.providers.map(countAllRows));
+    return (
+      MODEL_TABS_HEIGHT -
+      MODEL_SECTION_HEIGHT +
+      clamp(
+        PICKER_CHROME + catalogRows * POINTER_MODEL_ROW_HEIGHT,
+        PICKER_MIN_HEIGHT,
+        PICKER_MAX_HEIGHT,
+      )
     );
   }
   const provider = input.providers[0];
@@ -202,7 +198,6 @@ export function createModelPickerState(input: ModelPickerInput): ModelPickerStat
   return {
     query: "",
     railKey: resolveInitialRailKey(input),
-    focus: "list",
     activeKey: null,
     foldOverrides: {},
   };
@@ -218,7 +213,7 @@ export function reduceModelPicker(
     case "selectRail":
       return { ...state, railKey: action.railKey, activeKey: null };
     case "activate":
-      return { ...state, activeKey: action.key, focus: "list" };
+      return { ...state, activeKey: action.key };
     case "toggleFold":
       return {
         ...state,
@@ -232,21 +227,18 @@ export function projectModelPicker<TProfile extends NavigableProfileRow>(
   state: ModelPickerState,
 ): ModelPickerProjection<TProfile> {
   const layout = resolveModelPickerLayout(input);
-  const rail = layout === "twoPane" ? buildRail(input) : [];
+  const rail = layout === "tabbed" ? buildRail(input) : [];
   const railKey = resolveRailKey(input, state, layout, rail);
   const normalizedQuery = normalizeQuery(state.query);
   const pane = normalizedQuery
     ? buildSearchPane(input, normalizedQuery, state.query.trim())
     : buildBrowsePane(input, state, layout, railKey);
-  const focus: ModelPickerFocus =
-    layout === "twoPane" && !normalizedQuery && state.focus === "rail" ? "rail" : "list";
   return {
     layout,
     rail,
     railKey,
-    focus,
     pane,
-    activeKey: focus === "list" ? resolveActiveKey(input, state, pane) : null,
+    activeKey: resolveActiveKey(input, state, pane),
   };
 }
 
@@ -276,19 +268,19 @@ export function resolveModelPickerKey<TProfile extends NavigableProfileRow>(
 
   if (event.key === "Enter") {
     if (options.focusedControlOwnsEnter) return null;
-    if (projection.focus === "rail") return enterList(projection, state);
     return activateItem(projection, state);
   }
 
-  const browsingTwoPanes = projection.layout === "twoPane" && state.query.trim().length === 0;
-  if (!browsingTwoPanes) return null;
-  if (event.key === "ArrowRight" && projection.focus === "rail") {
-    return enterList(projection, state);
-  }
-  if (event.key === "ArrowLeft" && projection.focus === "list") {
-    return { kind: "state", state: { ...state, focus: "rail", activeKey: null } };
-  }
-  return null;
+  if (projection.layout !== "tabbed" || state.query.length > 0) return null;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return null;
+  const railKey = stepKey(
+    projection.rail.map((item) => item.key),
+    projection.railKey,
+    event.key === "ArrowRight" ? "ArrowDown" : "ArrowUp",
+  );
+  return railKey
+    ? { kind: "state", state: reduceModelPicker(state, { kind: "selectRail", railKey }) }
+    : null;
 }
 
 function moveActive(
@@ -296,16 +288,6 @@ function moveActive(
   state: ModelPickerState,
   key: "ArrowDown" | "ArrowUp",
 ): ModelPickerKeyResult {
-  if (projection.focus === "rail") {
-    const nextKey = stepKey(
-      projection.rail.map((item) => item.key),
-      projection.railKey,
-      key,
-    );
-    return nextKey
-      ? { kind: "state", state: reduceModelPicker(state, { kind: "selectRail", railKey: nextKey }) }
-      : null;
-  }
   const nextKey = stepKey(
     projection.pane.items.map((item) => item.key),
     projection.activeKey,
@@ -314,14 +296,6 @@ function moveActive(
   return nextKey
     ? { kind: "state", state: reduceModelPicker(state, { kind: "activate", key: nextKey }) }
     : null;
-}
-
-function enterList(
-  projection: ModelPickerProjection,
-  state: ModelPickerState,
-): ModelPickerKeyResult {
-  if (projection.pane.items.length === 0) return null;
-  return { kind: "state", state: { ...state, focus: "list", activeKey: null } };
 }
 
 function activateItem(
@@ -378,7 +352,7 @@ function resolveActiveKey(
 function resolveInitialRailKey(input: ModelPickerInput): string {
   const selected = input.providers.find((provider) => provider.id === input.selectedProvider);
   if (selected) return selected.id;
-  if (resolveModelPickerLayout(input) === "twoPane" && (input.profiles?.length ?? 0) > 0) {
+  if (resolveModelPickerLayout(input) === "tabbed" && (input.profiles?.length ?? 0) > 0) {
     return MODEL_PICKER_PROFILES_RAIL_KEY;
   }
   const ready = input.providers.find((provider) => provider.modelSelection.kind === "models");
@@ -470,7 +444,7 @@ function buildBrowsePane<TProfile extends NavigableProfileRow>(
       items: singlePaneProfiles,
     };
   }
-  const partition = partitionFor(input, provider);
+  const partition = prioritizeModels(partitionFor(input, provider), provider.shortcuts);
   const providerModels = buildProviderItems<TProfile>(provider.id, partition, state);
   if (layout === "singlePane" && input.profiles !== null) {
     if (singlePaneProfiles.length > 0) {
@@ -505,6 +479,37 @@ function buildBrowsePane<TProfile extends NavigableProfileRow>(
     profiles: [],
     models: providerModels,
     items: providerModels,
+  };
+}
+
+// Browse shortcuts do not change cross-provider search ranking or unhide a curated list.
+function prioritizeModels(
+  partition: ProviderModelPartition,
+  shortcuts: ProviderSelectorProvider["shortcuts"],
+): ProviderModelPartition {
+  if (!shortcuts) return partition;
+  const favorites = new Set(shortcuts.favorites);
+  const priority = new Set([...favorites, ...shortcuts.recent]);
+  function order(rows: ProviderSelectionModelRow[]) {
+    const byId = new Map(rows.map((row) => [row.modelId, row]));
+    return [
+      ...Array.from(priority).flatMap((id) => byId.get(id) ?? []),
+      ...rows.filter((row) => !priority.has(row.modelId)),
+    ];
+  }
+  // Favorite legacy models can be reached without expanding "Older".
+  const promote = partition.foldKind === "older";
+  const primary = promote
+    ? [...partition.primary, ...partition.folded.filter((row) => favorites.has(row.modelId))]
+    : partition.primary;
+  const folded = promote
+    ? partition.folded.filter((row) => !favorites.has(row.modelId))
+    : partition.folded;
+  return {
+    ...partition,
+    primary: order(primary),
+    folded: order(folded),
+    foldKind: folded.length ? partition.foldKind : null,
   };
 }
 

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { app, BrowserWindow, Notification, ipcMain, nativeImage } from "electron";
+import { isOhMyPaseoDesktop } from "../distribution.js";
 import { getDesktopSettingsStore } from "../settings/desktop-settings-electron.js";
 
 interface NotificationInput {
@@ -31,6 +32,7 @@ function toRecord(value: unknown): Record<string, unknown> | undefined {
 
 function getNotificationIcon(): Electron.NativeImage | null {
   const candidates = [
+    ...(isOhMyPaseoDesktop ? [path.join(process.resourcesPath, "icon.png")] : []),
     path.resolve(__dirname, "../assets/icon.png"),
     path.resolve(__dirname, "../assets/64x64.png"),
     path.resolve(__dirname, "../assets/128x128.png"),

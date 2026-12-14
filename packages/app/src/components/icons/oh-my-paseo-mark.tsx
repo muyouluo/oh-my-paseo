@@ -1,21 +1,14 @@
-import { Text, View } from "react-native";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import Svg, { Path } from "react-native-svg";
-import type { Theme } from "@/styles/theme";
-import mark from "../../../assets/images/oh-my-paseo/mark.json";
+import { Image, Text, View } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
 
-const Eclipse = withUnistyles(function Eclipse({ size, fill }: { size: number; fill: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
-      <Path d={mark.path} fill={fill} fillRule="evenodd" />
-    </Svg>
-  );
-});
-const ink = (theme: Theme) => ({ fill: theme.colors.foreground });
-
-// A single eclipse. Keep the cutout transparent for every surface and display scale.
 export function OhMyPaseoMark({ size = 20 }: { size?: number }) {
-  return <Eclipse size={size} uniProps={ink} />;
+  return (
+    <Image
+      accessible={false}
+      source={require("../../../assets/images/oh-my-paseo/favicon.png")}
+      style={styles.icon(size)}
+    />
+  );
 }
 
 export function OhMyPaseoWordmark() {
@@ -30,6 +23,7 @@ export function OhMyPaseoWordmark() {
 }
 
 const styles = StyleSheet.create((theme) => ({
+  icon: (size: number) => ({ width: size, height: size }),
   wordmark: {
     flexDirection: "row",
     alignItems: "center",

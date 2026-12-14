@@ -38,6 +38,8 @@ import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
+import Star from "lucide-react-native/icons/star";
+import { modelScope, useModelShortcuts } from "@/stores/model-shortcuts-store";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
@@ -123,6 +125,11 @@ const ThemedChevronRight = withUnistyles(ChevronRight);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedPencil = withUnistyles(Pencil);
 const ThemedPlus = withUnistyles(Plus);
+const ThemedStar = withUnistyles(Star);
+const starredMapping = (theme: Theme) => ({
+  color: theme.colors.accentBright,
+  fill: theme.colors.accentBright,
+});
 const ThemedSearch = withUnistyles(Search);
 
 function ProviderSettingsAction({
@@ -859,8 +866,43 @@ function ModelRowProfileAction({
   );
 }
 
+function FavoriteModelButton({
+  row,
+  serverId,
+  hovered,
+}: {
+  row: ProviderSelectionModelRow;
+  serverId: string | null;
+  hovered: boolean;
+}) {
+  const { t } = useTranslation();
+  const scope = modelScope(serverId, row.provider);
+  const favorite = useModelShortcuts(
+    (state) => state.shortcuts[scope]?.favorites.includes(row.modelId) ?? false,
+  );
+  const toggle = useCallback(() => {
+    useModelShortcuts.getState().record(serverId, row.provider, row.modelId, "favorite");
+  }, [serverId, row.provider, row.modelId]);
+  return (
+    <ModelRowProfileAction
+      hovered={hovered || favorite}
+      onPress={toggle}
+      label={t(favorite ? "workbench.unstarModel" : "workbench.starModel", {
+        name: row.modelLabel,
+      })}
+      testID={`model-favorite-${row.provider}-${row.modelId}`}
+    >
+      <ThemedStar
+        size={ICON_SIZE.xs}
+        uniProps={favorite ? starredMapping : foregroundMutedMapping}
+      />
+    </ModelRowProfileAction>
+  );
+}
+
 export function ModelRow({
   row,
+  allowFavorite = false,
   serverId,
   isSelected,
   isActive = false,
@@ -878,6 +920,7 @@ export function ModelRow({
   row: ProviderSelectionModelRow;
   serverId: string | null;
   isSelected: boolean;
+  allowFavorite?: boolean;
   isActive?: boolean;
   showProviderLabel?: boolean;
   /** A short note beside the label, such as the fold a search result comes from. */
@@ -898,6 +941,7 @@ export function ModelRow({
     [row.provider, serverId],
   );
 
+  const showFavorite = allowFavorite && row.modelId.length > 0;
   const description = showProviderLabel ? row.providerLabel : modelDetail(row);
   const primary = profiledRows[profiledRows.length - 1];
 
@@ -1057,25 +1101,52 @@ export function ModelRow({
                 <ThemedCheck size={ICON_SIZE.sm} uniProps={selectedMapping} />
               </View>
             ) : null}
+            {showFavorite ? <View style={styles.rowIconButton} /> : null}
             {profileAction ? <View style={styles.rowIconButton} /> : null}
           </View>
         </View>
       </ModelBrowserPressable>
-      {/* The row renders a <button> on web, so its profile action sits beside it,
-          over the slot reserved above, rather than inside it. */}
-      {profileAction ? (
-        <View
-          style={[
-            styles.modelRowProfileActionSlot,
-            isCompact
-              ? styles.modelRowProfileActionSlotCompact
-              : styles.modelRowProfileActionSlotWide,
-          ]}
-          pointerEvents="box-none"
-        >
-          {profileAction}
-        </View>
+      <ModelRowActions
+        row={row}
+        serverId={serverId}
+        showFavorite={showFavorite}
+        hovered={isHovered || isActive}
+        profileAction={profileAction}
+        isCompact={isCompact}
+      />
+    </View>
+  );
+}
+
+// Web buttons must be siblings. The main row reserves space for these controls.
+function ModelRowActions({
+  row,
+  serverId,
+  showFavorite,
+  hovered,
+  profileAction,
+  isCompact,
+}: {
+  row: ProviderSelectionModelRow;
+  serverId: string | null;
+  showFavorite: boolean;
+  hovered: boolean;
+  profileAction: React.ReactNode;
+  isCompact: boolean;
+}) {
+  if (!profileAction && !showFavorite) return null;
+  return (
+    <View
+      style={[
+        styles.modelRowProfileActionSlot,
+        isCompact ? styles.modelRowProfileActionSlotCompact : styles.modelRowProfileActionSlotWide,
+      ]}
+      pointerEvents="box-none"
+    >
+      {showFavorite ? (
+        <FavoriteModelButton row={row} serverId={serverId} hovered={hovered} />
       ) : null}
+      {profileAction}
     </View>
   );
 }
@@ -2108,6 +2179,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   modelRowProfileActionSlot: {
     position: "absolute",
+    flexDirection: "row",
+    gap: theme.spacing[1],
+    alignItems: "center",
     top: 0,
     bottom: 0,
     justifyContent: "center",

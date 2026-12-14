@@ -989,6 +989,11 @@ export interface PluginTimelineStreamItem {
   data: JsonValue;
 }
 
+export interface TurnFileChange {
+  id: string;
+  detail: Extract<ToolCallDetail, { type: "edit" | "write" }>;
+}
+
 /**
  * The row a folded turn leaves between its host and its reply, standing in for the work it
  * hides. Turn collapse produces it from the loaded rows; it is never stored.
@@ -1006,6 +1011,9 @@ export interface TurnSummaryItem {
   hostId: string;
   expanded: boolean;
   tools: OverviewSummary;
+  changes?: readonly TurnFileChange[];
+  operationCount?: number;
+  failedCount?: number;
 }
 
 export interface TodoEntry {

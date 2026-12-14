@@ -1,14 +1,23 @@
 # Oh My Paseo
 
-**Your agents. Your workflow. Your way.**
+**一个纯粹、优雅、易用的多 Agent 工作台。**
 
 在电脑上启动编程任务，出门后从手机查看进度、处理授权、继续对话。Oh My Paseo 基于 [Paseo 0.21.1](https://github.com/getpaseo/paseo/tree/cfdc734f2bf8a4468138ed1ac9d90510ab872b80) 独立维护，保留原有的主机连接、工作区、插件和通信协议。
+
+一个助手就能开始工作，多个助手可以随时切换。专用工具和工作流交给插件扩展。详见[产品原则](docs/product.md)。
+
+## 启动与升级
+
+首次安装 Windows 日常版，先等任务结束并退出旧窗口，再运行 `Oh-My-Paseo-r11-setup.exe`。以后在「设置 → 关于」点「更新并重启」。遇到任务运行中，可选「任务结束后更新」。测试用便携包里的 `Preview.cmd`，它有独立的后台和数据目录。
+
+手机首次安装 APK 后扫码配对，后续更新在应用内下载，由安卓确认覆盖安装。本机静态网页用 `Open-OhMyPaseo-Web.cmd`，需先构建 Web。三端共用 R 编号，设置 → 关于显示每台在线主机的后台版本。详见[启动与更新](scripts/oh-my-paseo/README.md#启动与更新)。
 
 ## 日常使用
 
 - 在首页搜索项目、分支或工作区，按最近活动、进行中和待处理筛选。
 - 在侧栏按项目或状态组织工作区。多个工作区可以同时展开，单独记忆折叠状态。
 - 在同一工作区切换对话、拆分窗格、折叠执行步骤或进入专注模式。
+- 点模型名，在顶部横向切换服务商，底部跨服务商搜索。电脑上可用左右键切换、上下键选择，按回车确认。
 - 手机可用相机或相册识别配对码。已发送的消息由连接的后台保存，未发送的草稿留在当前设备。
 
 ## 本地构建
@@ -17,10 +26,10 @@
 
 ```powershell
 npm.cmd ci --include=dev
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\oh-my-paseo\build.ps1 -Target Windows -SkipZip
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\oh-my-paseo\build.ps1 -Target Windows -Edition oh-my-paseo-dev -SkipZip
 ```
 
-成品位于 `artifacts/oh-my-paseo-r4/windows/win-unpacked/Oh My Paseo.exe`。直接启动会沿用所选的 Paseo 后台。测试时使用同目录的 `Preview.cmd`，并只打开临时项目。安装和升级前先读[构建与验收](scripts/oh-my-paseo/README.md)。
+测试时打开 `artifacts/oh-my-paseo-dev/Preview.cmd`，并使用临时项目。不同目录的预览有各自的界面数据、后台和端口。直接打开 `Oh My Paseo.exe` 会沿用日常后台。安装和升级前先读[构建与验收](scripts/oh-my-paseo/README.md)。
 
 ## 项目入口
 

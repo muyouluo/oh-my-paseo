@@ -243,7 +243,6 @@ function buildSectionBody<TProfile extends NavigableProfileRow>(
     {
       query: "",
       railKey: provider.id,
-      focus: "list",
       activeKey: null,
       foldOverrides: state.foldOverrides,
     },
@@ -279,7 +278,6 @@ function toPickerState(state: MobileModelPageState): ModelPickerState {
   return {
     query: state.query,
     railKey: state.expandedKey ?? "",
-    focus: "list",
     activeKey: null,
     foldOverrides: state.foldOverrides,
   };

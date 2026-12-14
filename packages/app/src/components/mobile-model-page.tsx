@@ -8,15 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  FlatList,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-  type LayoutChangeEvent,
-} from "react-native";
-import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
+import { FlatList, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import AlertTriangle from "lucide-react-native/icons/triangle-alert";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
@@ -37,6 +29,7 @@ import {
   CustomizeProviderButton,
   EditProfilesButton,
   ModelPickerItemRow,
+  ProviderTabs,
   type ModelPickerActions,
 } from "@/components/model-browser-panes";
 import type { ModelPickerListItem } from "@/components/model-browser-panes-view";
@@ -51,7 +44,6 @@ import {
   type MobileModelPageAction,
   type MobileModelPageInput,
   type MobileModelPageProjection,
-  type MobileModelSection,
   type MobileProviderSection,
 } from "@/components/mobile-model-page-view";
 import { SettingsCard } from "@/components/settings";
@@ -288,6 +280,10 @@ export function MobileModelPageView({
       ),
     [renderItem],
   );
+  const selectProvider = useCallback(
+    (key: string) => dispatch({ kind: "toggleSection", key }),
+    [dispatch],
+  );
   const catalogHeader = useMemo(() => {
     if (projection.kind !== "browse") return undefined;
     if (projection.showSectionHeaders) {
@@ -296,7 +292,9 @@ export function MobileModelPageView({
           sections={projection.sections}
           serverId={serverId}
           actions={actions}
-          dispatch={dispatch}
+          selectedKey={projection.sections.find((section) => section.expanded)?.key}
+          onSelect={selectProvider}
+          compact
         />
       );
     }
@@ -304,7 +302,7 @@ export function MobileModelPageView({
     return first?.kind === "provider" ? (
       <ProviderSectionHeader section={first} serverId={serverId} />
     ) : undefined;
-  }, [actions, dispatch, projection, serverId]);
+  }, [actions, selectProvider, projection, serverId]);
 
   if (projection.kind === "noProviders") {
     return (
@@ -435,112 +433,6 @@ export function CollapsibleProfilesCard({
         </IndependentScrollBoundary>
       ) : null}
     </SettingsCard>
-  );
-}
-
-// Keep the provider switcher visible when browsing a long catalog. The models
-// are the sheet's only vertical scroll owner, so switching never shifts the tabs.
-function ProviderTabs({
-  sections,
-  serverId,
-  actions,
-  dispatch,
-}: {
-  sections: MobileModelSection[];
-  serverId: string | null;
-  actions: ModelPickerActions;
-  dispatch: (action: MobileModelPageAction) => void;
-}) {
-  const { t } = useTranslation();
-  const scroll = useRef<ScrollView>(null);
-  const [viewport, setViewport] = useState(0);
-  const positions = useRef(new Map<string, { x: number; width: number }>());
-  const selected = sections.find((section) => section.expanded);
-  const reveal = useCallback(
-    (key: string | undefined) => {
-      if (!key || viewport === 0) return;
-      const frame = positions.current.get(key);
-      if (!frame) return;
-      scroll.current?.scrollTo({
-        x: Math.max(0, frame.x + (frame.width - viewport) / 2),
-        animated: false,
-      });
-    },
-    [viewport],
-  );
-  const measureViewport = useCallback(
-    (event: LayoutChangeEvent) => setViewport(event.nativeEvent.layout.width),
-    [],
-  );
-  const measure = useCallback(
-    (key: string, event: LayoutChangeEvent) => {
-      const { x, width } = event.nativeEvent.layout;
-      positions.current.set(key, { x, width });
-      if (key === selected?.key) reveal(key);
-    },
-    [reveal, selected?.key],
-  );
-  const revealCurrent = useCallback(() => reveal(selected?.key), [reveal, selected?.key]);
-  useLayoutEffect(revealCurrent, [revealCurrent]);
-  const select = useCallback(
-    (key: string) => {
-      if (key !== selected?.key) dispatch({ kind: "toggleSection", key });
-    },
-    [selected?.key, dispatch],
-  );
-  const options = useMemo<SegmentedControlOption<string>[]>(
-    () =>
-      sections.map((section) => {
-        if (section.kind === "profiles")
-          return {
-            value: section.key,
-            label: t("modelSelector.profiles"),
-            testID: section.expanded ? "model-profiles-section" : "model-picker-rail-profiles",
-          };
-        return {
-          value: section.key,
-          label: section.label,
-          testID: section.expanded
-            ? `model-provider-section-${section.providerId}`
-            : `model-provider-${section.providerId}`,
-          icon: section.status === "error" ? (props) => <AlertTriangle {...props} /> : undefined,
-        };
-      }),
-    [sections, t],
-  );
-  return (
-    <View style={styles.providerTabs}>
-      <ScrollView
-        horizontal
-        ref={scroll}
-        keyboardShouldPersistTaps="handled"
-        onLayout={measureViewport}
-        onContentSizeChange={revealCurrent}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.providersContent}
-        testID="model-provider-tabs"
-      >
-        <SegmentedControl
-          options={options}
-          size="sm"
-          touchLine
-          variant="pills"
-          value={selected?.key ?? null}
-          onOptionLayout={measure}
-          onValueChange={select}
-        />
-      </ScrollView>
-      {selected?.kind === "profiles" && actions.onEditProfiles ? (
-        <EditProfilesButton onPress={actions.onEditProfiles} />
-      ) : null}
-      {selected?.kind === "provider" && serverId ? (
-        <CustomizeProviderButton
-          serverId={serverId}
-          providerId={selected.providerId}
-          providerLabel={selected.label}
-        />
-      ) : null}
-    </View>
   );
 }
 
@@ -890,14 +782,6 @@ const styles = StyleSheet.create((theme) => ({
   fillState: {
     minHeight: MOBILE_EXPANDED_PROVIDER_HEIGHT,
   },
-  providerTabs: {
-    minHeight: 48,
-    paddingHorizontal: theme.spacing[1],
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1],
-  },
-  providersContent: { alignItems: "center", minHeight: 44 },
   sectionHeader: {
     height: SECTION_HEADER_HEIGHT,
     position: "relative",

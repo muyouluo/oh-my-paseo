@@ -3,6 +3,25 @@ protectConsoleStreams();
 
 process.emitWarning = (() => {}) as typeof process.emitWarning;
 
+import path from "node:path";
+import { app } from "electron";
+import { isOhMyPaseoDesktop, OH_MY_PASEO_PRODUCT } from "./distribution.js";
+import { ensurePreviewConfig, preparePreview } from "./preview.js";
+
+const previewId =
+  isOhMyPaseoDesktop && process.platform === "win32"
+    ? preparePreview(process.env, process.execPath)
+    : null;
+
+const forcedUserDataDir = process.env.PASEO_ELECTRON_USER_DATA_DIR?.trim();
+if (forcedUserDataDir) {
+  app.setPath("userData", forcedUserDataDir);
+  if (previewId) {
+    app.setPath("sessionData", forcedUserDataDir);
+    app.setAppLogsPath(path.join(forcedUserDataDir, "logs"));
+  }
+}
+
 import log from "electron-log/main";
 log.transports.console.level = "info";
 log.initialize({ spyRendererConsole: true });
@@ -10,14 +29,12 @@ log.initialize({ spyRendererConsole: true });
 import { inheritLoginShellEnv } from "./login-shell-env.js";
 
 import { createBrowserProfileCatalog } from "./features/browser-profile-catalog.js";
-import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { pathToFileURL } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import {
-  app,
   autoUpdater as electronAutoUpdater,
   BrowserWindow,
   ClipboardItem,
@@ -32,7 +49,6 @@ import {
   shell,
   webContents,
 } from "electron";
-import { isOhMyPaseoDesktop, OH_MY_PASEO_PRODUCT } from "./distribution.js";
 import { registerDaemonManager } from "./daemon/daemon-manager.js";
 import { createDesktopAttachmentManager } from "./features/attachments.js";
 import { parsePassthroughCliArgsFromArgv, runPassthroughCli } from "./daemon/cli/passthrough.js";
@@ -159,7 +175,8 @@ let bootstrapIsComplete = false;
 
 app.setName(APP_NAME);
 if (isOhMyPaseoDesktop && process.platform === "win32") {
-  app.setAppUserModelId("io.github.muyouluo.ohmypaseo");
+  const appId = "io.github.muyouluo.ohmypaseo";
+  app.setAppUserModelId(previewId ? `${appId}.preview.${previewId}` : appId);
 }
 log.info("[desktop] app startup", {
   version: app.getVersion(),
@@ -345,9 +362,7 @@ function installBrowserWindowOpenHandler(input: {
 // In dev mode, detect git worktrees and isolate each instance so multiple
 // Electron windows can run side-by-side (separate userData = separate lock).
 let devWorktreeName: string | null = null;
-const forcedUserDataDir = process.env.PASEO_ELECTRON_USER_DATA_DIR?.trim();
 if (forcedUserDataDir) {
-  app.setPath("userData", forcedUserDataDir);
   log.info("[dev-user-data] forced userData dir:", forcedUserDataDir);
 } else if (isOhMyPaseoDesktop) {
   app.setPath("userData", path.join(app.getPath("appData"), OH_MY_PASEO_PRODUCT));
@@ -912,6 +927,14 @@ async function createWindow(
       webviewTag: true,
     },
   });
+  if (previewId) {
+    const suffix = ` · Preview ${previewId.slice(0, 6)}`;
+    mainWindow.setTitle(title + suffix);
+    mainWindow.on("page-title-updated", (event, pageTitle) => {
+      event.preventDefault();
+      mainWindow.setTitle((pageTitle || title) + suffix);
+    });
+  }
   applyDesktopWindowChromeMode({ win: mainWindow, mode: DESKTOP_WINDOW_CHROME_MODE });
 
   const webContentsId = mainWindow.webContents.id;
@@ -1156,6 +1179,17 @@ function setupSingleInstanceLock(): boolean {
       isDefaultApp: false,
     });
     log.info("[open-project] second-instance openProjectPath:", openProjectPath);
+    if (previewId && !openProjectPath) {
+      void bootstrapComplete
+        .then(() => {
+          const win = BrowserWindow.getAllWindows()[0];
+          if (win?.isMinimized()) win.restore();
+          win?.show();
+          return win?.focus();
+        })
+        .catch((error) => log.error("[window] failed to focus preview", error));
+      return;
+    }
     // Relaunching the app (CLI `paseo [path]`, double-click, etc.) opens a new
     // window rather than focusing the existing one. Wait for bootstrap (not just
     // app.whenReady) so the protocol + IPC handlers exist before the window loads.
@@ -1191,6 +1225,7 @@ async function bootstrap(): Promise<void> {
   if (!setupSingleInstanceLock()) {
     return;
   }
+  if (previewId) ensurePreviewConfig(process.env.PASEO_HOME!);
 
   await app.whenReady();
   installAppSessionPermissions(session.defaultSession, {
@@ -1309,7 +1344,9 @@ async function bootstrap(): Promise<void> {
 }
 
 void runDesktopStartup({
-  hasPendingGuiLaunchRequest: Boolean(pendingOpenProjectPath || pendingInternalNavigation),
+  hasPendingGuiLaunchRequest: Boolean(
+    previewId || pendingOpenProjectPath || pendingInternalNavigation,
+  ),
   runCliPassthroughIfRequested,
   inheritLoginShellEnv,
   bootstrapGui: bootstrap,

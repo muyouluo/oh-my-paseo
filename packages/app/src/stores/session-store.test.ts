@@ -922,6 +922,20 @@ describe("setAgentOverlay", () => {
 });
 
 describe("updateSessionServerInfo", () => {
+  it("refreshes the build even when the upstream version is unchanged and clears it for old daemons", () => {
+    const store = useSessionStore.getState();
+    initializeTestSession();
+    const base = { serverId: "srv-1", hostname: "local", version: "0.21.1" };
+    const revision = () =>
+      useSessionStore.getState().sessions["test-server"]?.serverInfo?.ohMyPaseoRevision;
+    for (const ohMyPaseoRevision of [10, 11]) {
+      store.updateSessionServerInfo("test-server", { ...base, ohMyPaseoRevision });
+      expect(revision()).toBe(ohMyPaseoRevision);
+    }
+    store.updateSessionServerInfo("test-server", base);
+    expect(revision()).toBeUndefined();
+  });
+
   it("preserves and updates password status, auth mode, and permissions", () => {
     const store = useSessionStore.getState();
     initializeTestSession();

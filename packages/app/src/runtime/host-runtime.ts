@@ -2584,6 +2584,7 @@ export class HostRuntimeStore {
 
   async upsertConnectionFromListen(input: {
     listenAddress: string;
+    replaceConnectionId?: string;
     serverId: string;
     hostname: string | null;
   }): Promise<HostProfile> {
@@ -2595,6 +2596,21 @@ export class HostRuntimeStore {
     }
     if (!serverId) {
       throw new Error("Desktop daemon did not return a server id.");
+    }
+    if (input.replaceConnectionId) {
+      const host = this.hosts.find((candidate) => candidate.serverId === serverId);
+      if (host?.connections.length !== 1 || host.connections[0]?.id !== input.replaceConnectionId) {
+        throw new Error("The saved desktop connection changed during startup.");
+      }
+      const updated = {
+        ...host,
+        connections: [connection],
+        preferredConnectionId: connection.id,
+        updatedAt: new Date().toISOString(),
+      };
+      this.setHostsAndSync(this.hosts.map((entry) => (entry === host ? updated : entry)));
+      await this.persistHosts();
+      return updated;
     }
     return this.upsertHostConnection({
       serverId,

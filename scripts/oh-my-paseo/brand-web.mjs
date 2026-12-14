@@ -20,7 +20,7 @@ if (!html.includes(`<title>${name}</title>`) || !html.includes("apple-mobile-web
 
 function icon(file, size, maskable = false) {
   return sharp(join(assets, maskable ? "foreground.png" : "icon.png"))
-    .flatten({ background: "#202024" })
+    .flatten({ background: "#09070F" })
     .resize(size, size)
     .png()
     .toFile(join(output, file));
@@ -54,4 +54,9 @@ await writeFile(
   html
     .replace(/#181b1a/gi, color)
     .replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*"/, `$1${name}"`),
+);
+// The local web server discovers complete exports by this last file.
+await writeFile(
+  join(output, "oh-my-paseo.json"),
+  await readFile(join(root, "packages/app/oh-my-paseo.json")),
 );

@@ -1,6 +1,11 @@
 import type { CommandCenterContribution, CommandCenterSublist } from "./contributions";
 import {
   buildContributionSections,
+  compareByRecency,
+  compareCommandCenterScores,
+  joinSubtitleParts,
+  scoreSearchFields,
+  type CommandCenterScore,
   LEADING_SECTION_BAND,
   PINNED_SECTION_BAND,
   type CommandCenterFileResult,
@@ -132,6 +137,48 @@ function archivedListSection(input: CommandCenterSectionsInput): CommandCenterRe
   };
 }
 
+/** Only the root All tab treats @ as a shortcut. File and workspace searches keep it literal. */
+export function isAgentQuery(tab: CommandCenterTab, query: string): boolean {
+  return tab === "all" && query.trimStart().startsWith("@");
+}
+
+export function agentResults(
+  workspaces: readonly CommandCenterWorkspaceResult[],
+  query: string,
+  showBackground: boolean,
+): CommandCenterWorkspaceResult[] {
+  const term = query.trimStart().slice(1).trim();
+  const matches: { row: CommandCenterWorkspaceResult; score: CommandCenterScore | null }[] = [];
+  for (const workspace of workspaces) {
+    if (workspace.archived || (workspace.background && !showBackground)) continue;
+    for (const agent of workspace.agents) {
+      const subtitle = joinSubtitleParts([agent.provider, workspace.title, workspace.subtitle]);
+      const score = term
+        ? scoreSearchFields(term, { visible: [agent.title, subtitle], hidden: [] })
+        : null;
+      if (term && !score) continue;
+      matches.push({
+        score,
+        row: {
+          ...workspace,
+          id: `${workspace.id}:agent:${agent.id}`,
+          title: agent.title,
+          subtitle,
+          agentProvider: agent.provider,
+          activityAt: agent.activityAt ?? null,
+          run: () => workspace.openAgent(agent.id),
+        },
+      });
+    }
+  }
+  matches.sort(
+    (a, b) =>
+      (a.score && b.score ? compareCommandCenterScores(a.score, b.score) : 0) ||
+      compareByRecency(a.row, b.row),
+  );
+  return matches.map(({ row }) => row);
+}
+
 /**
  * The sections the current Command Center view shows. When a sub-list is active it owns the
  * whole list; otherwise All mixes top-level results and leads with recent workspaces until
@@ -162,6 +209,16 @@ export function buildCommandCenterSections(
       includeQueryOnly: true,
       hideSectionTitle: true,
     });
+  }
+  if (isAgentQuery(input.tab, input.query)) {
+    return [
+      {
+        id: "agents",
+        band: LEADING_SECTION_BAND,
+        rank: 0,
+        results: agentResults(input.workspaces, input.query, input.showBackground),
+      },
+    ];
   }
   switch (input.tab) {
     case "all": {

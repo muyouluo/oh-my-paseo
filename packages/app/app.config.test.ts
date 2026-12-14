@@ -1,3 +1,4 @@
+import { revision as forkRevision } from "./oh-my-paseo.json";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
@@ -69,7 +70,11 @@ describe("Android app config", () => {
       );
       const ohMyPaseo = variant === "oh-my-paseo";
       const config = JSON.parse(output);
+      expect(
+        config.android.permissions.includes("android.permission.REQUEST_INSTALL_PACKAGES"),
+      ).toBe(ohMyPaseo);
       if (ohMyPaseo) {
+        expect(config.android.versionCode).toBe(1_000_000 + forkRevision);
         expect(config.owner).toBeUndefined();
         expect(config.slug).toBe("oh-my-paseo");
         expect(config.ios.bundleIdentifier).toBe(packageId);

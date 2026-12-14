@@ -140,6 +140,71 @@ describe("buildProviderSwitchHandoff", () => {
     expect(handoff.attachment!.text).not.toContain("Step 1\n");
   });
 
+  it("keeps the request and the latest result when a single turn exceeds the row limit", () => {
+    const rows = [
+      row(1, { type: "user_message", text: "Outdated", messageId: "m1" }),
+      row(2, { type: "user_message", text: "Preview only", messageId: "m2" }),
+      ...Array.from({ length: 90 }, (_, index) =>
+        row(index + 3, { type: "assistant_message", text: `Result ${index}` }),
+      ),
+    ];
+    const handoff = buildProviderSwitchHandoff({
+      rows,
+      hasOlder: false,
+      fromProvider: "claude",
+      toProvider: "codex",
+    });
+    const text = handoff.attachment?.text;
+    expect(text).toContain("[User] Preview only");
+    expect(text).not.toContain("Outdated");
+    expect(text).not.toContain("[Assistant] Result 10\n");
+    expect(text).toContain("[Assistant] Result 89");
+    expect(handoff.summary.includedItems).toBe(80);
+    expect(handoff.summary.omittedReasons).toEqual(["tail_window_limit"]);
+  });
+
+  it("keeps both ends of a long request and a short final result", () => {
+    const handoff = buildProviderSwitchHandoff({
+      rows: [
+        row(1, {
+          type: "user_message",
+          text: "Review " + "x".repeat(800) + " do not edit",
+          messageId: "m1",
+        }),
+        row(2, { type: "assistant_message", text: "Found 2 issues" }),
+      ],
+      hasOlder: false,
+      fromProvider: "claude",
+      toProvider: "codex",
+      budgetChars: 410,
+    });
+    const text = handoff.attachment?.text;
+    expect(text).toContain("[User] Review");
+    expect(text).toContain("do not edit");
+    expect(text).toContain("[Assistant] Found 2 issues");
+    expect(text?.length).toBeLessThanOrEqual(410);
+    expect(handoff.summary.includedItems).toBe(2);
+    expect(handoff.summary.omittedReasons).toEqual(["char_budget"]);
+  });
+
+  it("leaves room for the latest request when a long reply would fill the character budget", () => {
+    const handoff = buildProviderSwitchHandoff({
+      rows: [
+        row(1, { type: "user_message", text: "Use a copy", messageId: "m1" }),
+        row(2, { type: "assistant_message", text: "Start" + "x".repeat(1200) + "Done" }),
+      ],
+      hasOlder: false,
+      fromProvider: "claude",
+      toProvider: "codex",
+      budgetChars: 420,
+    });
+    expect(handoff.attachment?.text).toContain("[User] Use a copy");
+    expect(handoff.attachment?.text).toContain("Done");
+    expect(handoff.attachment?.text.length).toBeLessThanOrEqual(420);
+    expect(handoff.summary.includedItems).toBe(2);
+    expect(handoff.summary.omittedReasons).toEqual(["char_budget"]);
+  });
+
   it("prepends handoff attachment and renders providerPromptText including attachments", () => {
     const attachment = {
       type: "text" as const,

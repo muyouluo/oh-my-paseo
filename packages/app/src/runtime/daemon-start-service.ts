@@ -3,6 +3,7 @@ import {
   startDesktopDaemon,
   type DesktopDaemonStatus,
 } from "@/desktop/daemon/desktop-daemon";
+import { isLoopbackEndpoint } from "@/hosts/connection-display";
 import { connectionFromListen } from "@/types/host-connection";
 import type { HostRuntimeStore } from "@/runtime/host-runtime";
 
@@ -29,14 +30,37 @@ export async function upsertDesktopDaemonConnection(
   if (!serverId) {
     return { ok: false, error: "Desktop daemon did not return a server id." };
   }
-  if (store.getHosts().some((host) => host.serverId === serverId)) {
+  const host = store.getHosts().find((candidate) => candidate.serverId === serverId);
+  const listenAddress = daemon.listen?.trim() ?? "";
+  const connection = connectionFromListen(listenAddress);
+  if (host) {
+    // A managed daemon may have a new OS-assigned port after a restart.
+    // Leave explicitly configured routes and externally started daemons alone.
+    const previous = host.connections[0];
+    if (
+      daemon.ownedByDesktop &&
+      daemon.desktopManaged &&
+      host.connections.length === 1 &&
+      previous?.type === "directTcp" &&
+      !previous.useTls &&
+      isLoopbackEndpoint(previous.endpoint) &&
+      connection?.type === "directTcp" &&
+      isLoopbackEndpoint(connection.endpoint) &&
+      previous.id !== connection.id
+    ) {
+      await store.upsertConnectionFromListen({
+        listenAddress,
+        serverId,
+        hostname: daemon.hostname,
+        replaceConnectionId: previous.id,
+      });
+    }
     return { ok: true };
   }
-  const listenAddress = daemon.listen?.trim() ?? "";
   if (!listenAddress) {
     return { ok: false, error: "Desktop daemon did not return a listen address." };
   }
-  if (!connectionFromListen(listenAddress)) {
+  if (!connection) {
     return {
       ok: false,
       error: `Desktop daemon returned an unsupported listen address: ${listenAddress}`,

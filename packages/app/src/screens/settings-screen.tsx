@@ -1,3 +1,6 @@
+import { compareHostRevision, currentRevision, releasesPage } from "@/desktop/updates/oh-my-paseo";
+import { openExternalUrl } from "@/utils/open-external-url";
+import { forkPlatform, forkPresentation, useForkUpdates } from "@/desktop/updates/fork-install";
 import { useSettingsContentPresented } from "@/navigation/settings-presentation";
 import { registerRouteLeaveGuard } from "@/navigation/route-leave-guard";
 import { AppearanceText as Text } from "@/appearance/text";
@@ -72,7 +75,8 @@ import {
   type AppSettings,
   type Settings as EffectiveSettings,
 } from "@/hooks/use-settings";
-import { useHosts } from "@/runtime/host-runtime";
+import { useHostRuntimeIsConnected, useHosts } from "@/runtime/host-runtime";
+import { useSessionStore } from "@/stores/session-store";
 import {
   orderHostsLocalFirst,
   resolveActiveHostServerId,
@@ -602,10 +606,14 @@ function AboutSection({ appVersionText, isDesktopApp, diagnostics }: AboutSectio
           <SettingsRow
             leading={isOhMyPaseoBuild ? mark : undefined}
             label={isOhMyPaseoBuild ? "Oh My Paseo" : t("settings.about.appVersion")}
-            hint={isOhMyPaseoBuild ? t("workbench.localBuild") : t("settings.about.thisDevice")}
+            hint={t("settings.about.thisDevice")}
           >
-            <Text style={styles.aboutValue}>{appVersionText}</Text>
+            <Text style={styles.aboutValue}>
+              {isOhMyPaseoBuild ? `R${currentRevision} · ${appVersionText}` : appVersionText}
+            </Text>
           </SettingsRow>
+          {isOhMyPaseoBuild ? <HostBuildRows /> : null}
+          {isOhMyPaseoBuild && (isWeb || Platform.OS === "android") ? <ForkUpdateRow /> : null}
           <WhatsNewRow />
           {isDesktopApp && !isOhMyPaseoBuild ? <DesktopAppUpdateRow /> : null}
         </SettingsCard>
@@ -615,6 +623,90 @@ function AboutSection({ appVersionText, isDesktopApp, diagnostics }: AboutSectio
         <CommunityLinks />
       </View>
     </>
+  );
+}
+
+function HostBuildRows() {
+  const hosts = useHosts();
+  const localServerId = useLocalDaemonServerId();
+  const sorted = useSortedHosts(hosts, localServerId);
+  return (
+    <>
+      {sorted.map((host) => (
+        <HostBuildRow key={host.serverId} host={host} />
+      ))}
+    </>
+  );
+}
+
+function HostBuildRow({ host }: { host: HostProfile }) {
+  const { t } = useTranslation();
+  const connected = useHostRuntimeIsConnected(host.serverId);
+  const info = useSessionStore((state) => state.sessions[host.serverId]?.serverInfo);
+  if (!connected || !info) return null;
+  const status = compareHostRevision(info.ohMyPaseoRevision);
+  let hint: string | undefined;
+  if (status === "older") hint = t("workbench.olderHost");
+  if (status === "newer") hint = t("workbench.olderClient");
+  if (status === "unknown") hint = t("workbench.noHostRevision");
+  const version = formatVersionWithPrefix(info.version);
+  return (
+    <View style={settingsStyles.rowBorder}>
+      <SettingsRow label={t("workbench.hostVersion", { name: host.label })} hint={hint}>
+        <Text style={styles.aboutValue} testID={`fork-host-${host.serverId}`}>
+          {status === "unknown" ? version : `R${info.ohMyPaseoRevision} · ${version}`}
+        </Text>
+      </SettingsRow>
+    </View>
+  );
+}
+
+function ForkUpdateRow() {
+  const { t } = useTranslation();
+  const state = useForkUpdates();
+  const { phase, check } = state;
+  const view = forkPresentation(t, state);
+  const manual = useCallback(() => {
+    void check();
+  }, [check]);
+  const openReleases = useCallback(() => {
+    void openExternalUrl(releasesPage);
+  }, []);
+  const fallback = (phase === "unavailable" || phase === "failed") && forkPlatform() !== "web";
+  return (
+    <View style={settingsStyles.rowBorder}>
+      <SettingsRow label={view.title} hint={view.hint}>
+        <View style={styles.aboutUpdateActions}>
+          {fallback ? (
+            <Button variant="ghost" onPress={openReleases}>
+              GitHub
+            </Button>
+          ) : null}
+          {/* Keep a check in progress from releasing on a newly offered install action. */}
+          {view.available ? (
+            <Button
+              variant="default"
+              disabled={view.disabled}
+              onPress={view.onPress}
+              key="fork-apply"
+              testID="fork-apply"
+            >
+              {view.action}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              onPress={manual}
+              disabled={view.disabled || state.update?.kind === "preview"}
+              key="fork-check"
+              testID="fork-check"
+            >
+              {phase === "checking" ? view.action : t("settings.about.updates.check")}
+            </Button>
+          )}
+        </View>
+      </SettingsRow>
+    </View>
   );
 }
 

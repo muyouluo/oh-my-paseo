@@ -405,6 +405,7 @@ export interface AgentFileExplorerState {
 }
 
 export interface DaemonServerInfo {
+  ohMyPaseoRevision?: number;
   serverId: string;
   hostname: string | null;
   version: string | null;
@@ -423,6 +424,9 @@ export function toDaemonServerInfo(serverInfo: ServerInfoStatusPayload): DaemonS
     serverId: serverInfo.serverId,
     hostname: serverInfo.hostname ?? null,
     version: serverInfo.version ?? null,
+    ...(serverInfo.ohMyPaseoRevision !== undefined
+      ? { ohMyPaseoRevision: serverInfo.ohMyPaseoRevision }
+      : {}),
     ...(serverInfo.machineKind !== undefined ? { machineKind: serverInfo.machineKind } : {}),
     ...(serverInfo.desktopManaged !== undefined
       ? { desktopManaged: serverInfo.desktopManaged }
@@ -1027,6 +1031,7 @@ function isSessionServerInfoUnchanged(input: {
   currentServerInfo: SessionState["serverInfo"] | undefined;
   nextHostname: string | null;
   nextVersion: string | null;
+  nextRevision: number | undefined;
   nextMachineKind: string | null;
   nextDesktopManaged: boolean | undefined;
   nextPasswordConfigured: boolean | undefined;
@@ -1048,6 +1053,7 @@ function isSessionServerInfoUnchanged(input: {
     currentServerInfo.serverId === input.nextServerId &&
     prevHostname === input.nextHostname &&
     prevVersion === input.nextVersion &&
+    currentServerInfo.ohMyPaseoRevision === input.nextRevision &&
     prevMachineKind === input.nextMachineKind &&
     currentServerInfo.desktopManaged === input.nextDesktopManaged &&
     areServerInfoAuthFieldsEqual(currentServerInfo, input) &&
@@ -1202,6 +1208,7 @@ export const useSessionStore = create<SessionStore>()(
               currentServerInfo: session.serverInfo,
               nextHostname,
               nextVersion,
+              nextRevision: info.ohMyPaseoRevision,
               nextMachineKind,
               nextDesktopManaged,
               nextPasswordConfigured,
@@ -1226,6 +1233,9 @@ export const useSessionStore = create<SessionStore>()(
                   serverId: info.serverId,
                   hostname: nextHostname,
                   version: nextVersion,
+                  ...(info.ohMyPaseoRevision !== undefined
+                    ? { ohMyPaseoRevision: info.ohMyPaseoRevision }
+                    : {}),
                   ...(nextMachineKind !== null ? { machineKind: nextMachineKind } : {}),
                   ...(nextDesktopManaged !== undefined
                     ? { desktopManaged: nextDesktopManaged }

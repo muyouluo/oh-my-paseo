@@ -108,6 +108,11 @@ const variants = {
 
 const variant = variants[appVariant] ?? variants.production;
 const nativeReleaseVersion = getNativeReleaseVersion(pkg.version);
+// A fork release can ship without changing the upstream client/daemon protocol version.
+const revision = require("./oh-my-paseo.json").revision;
+if (isOhMyPaseo && (!Number.isSafeInteger(revision) || revision < 1 || revision > 2_098_999_999)) {
+  throw new Error("Invalid Oh My Paseo build number");
+}
 
 export default {
   expo: {
@@ -134,7 +139,7 @@ export default {
     },
     android: {
       adaptiveIcon: {
-        backgroundColor: isOhMyPaseo ? "#202024" : "#000000",
+        backgroundColor: isOhMyPaseo ? "#09070F" : "#000000",
         foregroundImage: isOhMyPaseo
           ? "./assets/images/oh-my-paseo/foreground.png"
           : "./assets/images/android-icon-foreground.png",
@@ -147,9 +152,11 @@ export default {
       softwareKeyboardLayoutMode: "resize",
       // Allow HTTP connections for local network hosts (required for release builds)
       usesCleartextTraffic: true,
-      permissions: buildProfile.androidPermissions,
+      permissions: isOhMyPaseo
+        ? [...buildProfile.androidPermissions, "android.permission.REQUEST_INSTALL_PACKAGES"]
+        : buildProfile.androidPermissions,
       package: variant.packageId,
-      versionCode: nativeReleaseVersion.androidVersionCode,
+      versionCode: isOhMyPaseo ? 1_000_000 + revision : nativeReleaseVersion.androidVersionCode,
       ...(variant.googleServicesFile ? { googleServicesFile: variant.googleServicesFile } : {}),
     },
     web: {

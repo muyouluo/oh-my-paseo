@@ -1,5 +1,15 @@
 # Product
 
+## Oh My Paseo 的产品原则
+
+我们要做一个纯粹、优雅、易用的多 Agent 工作台。只用一个助手时，打开对话就能开始。多个助手同时工作时，用户能看清谁在做什么、哪一项需要自己处理，切换后能接着上次的进度继续。
+
+- 先改善交代任务、查看进度、补充要求和验收结果这几步。每次新增功能都应说清它帮用户省下了哪一步。
+- 让对话和结果占据主要空间。常用操作就近可用，执行细节按需展开。优先复用已有交互，能自动处理的事情少让用户配置。
+- 核心体验在零插件时也应完整。特定工具、团队流程和个人偏好优先由插件提供。插件复用已有菜单和面板，停用后收回入口。
+
+下面保留 Paseo 的原始设计原则。
+
 Paseo is an environment for running, monitoring, and interacting with coding agents across desktop, mobile, web, and the command line.
 
 **Paseo has a lean, opinionated core built to be extended.** It should be easy to start using and leave room for people to build far beyond the default experience.

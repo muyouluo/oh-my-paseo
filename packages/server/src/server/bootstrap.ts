@@ -178,7 +178,7 @@ import { createRelayRuntime, type RelayRuntime } from "./relay-runtime.js";
 import { admitSecuredRelaySocket } from "./websocket/secure-relay-ingress.js";
 import type { PushNotifications, PushNotificationSender } from "./push/index.js";
 import { getOrCreateServerId } from "./server-id.js";
-import { resolveDaemonVersion } from "./daemon-version.js";
+import { readForkRevision, resolveDaemonVersion } from "./daemon-version.js";
 import type { AgentClient, AgentProvider } from "./agent/agent-sdk-types.js";
 import type {
   AgentProfile,
@@ -676,6 +676,7 @@ async function assemblePaseoDaemon({
   const bootstrapStart = performance.now();
   const elapsed = () => `${(performance.now() - bootstrapStart).toFixed(0)}ms`;
   const daemonVersion = config.daemonVersion ?? resolveDaemonVersion(import.meta.url);
+  const ohMyPaseoRevision = await readForkRevision();
   const initialMutableConfig = createInitialMutableDaemonConfig(config);
   const speechService =
     dependencies.speechService ??
@@ -932,6 +933,7 @@ async function assemblePaseoDaemon({
       serverId,
       hostname: getHostName(),
       version: daemonVersion,
+      ohMyPaseoRevision,
       ...(machineKind ? { machineKind } : {}),
       listen: formatListenTarget(boundListenTarget ?? listenTarget),
       passwordConfigured: passwordStatus.configured,
@@ -2068,6 +2070,7 @@ async function assemblePaseoDaemon({
               daemonConfigStore,
               mcpBaseUrl,
               {
+                ohMyPaseoRevision,
                 getAllowedOrigins: () => allowedOrigins,
                 getHostnames: () => configuredHostnames,
                 daemonStatusRpc: dependencies.serverFeatureOverrides?.daemonStatusRpc,

@@ -1,6 +1,9 @@
 import Gift from "lucide-react-native/icons/gift";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { isOhMyPaseoBuild } from "@/constants/build-profile";
+import { invokeDesktopCommand } from "@/desktop/electron/invoke";
+import { forkPlatform, forkPresentation, useForkUpdates } from "./fork-install";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import {
@@ -53,6 +56,51 @@ function materializeActions(
 }
 
 export function UpdateCalloutSource() {
+  return isOhMyPaseoBuild ? <ForkCallout /> : <UpstreamCallout />;
+}
+
+function ForkCallout() {
+  const callouts = useSidebarCallouts();
+  const { t } = useTranslation();
+  const state = useForkUpdates();
+  const { phase, update, apply, check } = state;
+  useEffect(() => {
+    if (forkPlatform() === "windows")
+      void invokeDesktopCommand("oh_my_paseo_ready").catch(() => undefined);
+    if (Platform.OS !== "web" && Platform.OS !== "android") return;
+    const first = setTimeout(() => void check(true), 12000);
+    const timer = setInterval(() => void check(true), CHECK_INTERVAL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [check]);
+  useEffect(() => {
+    if (phase !== "queued") return;
+    const timer = setTimeout(() => void apply(), 20000);
+    return () => clearTimeout(timer);
+  }, [phase, apply]);
+  useEffect(() => {
+    const view = forkPresentation(t, state);
+    if (!view.available || !update) return;
+    const version = "revision" in update ? String(update.revision) : "legacy";
+    return callouts.show({
+      id: "fork-update",
+      priority: 150,
+      dismissalKey: "omp-" + version + "-" + phase,
+      title: view.title,
+      description: view.hint,
+      variant: phase === "failed" ? "error" : "default",
+      actions: [
+        { label: view.action, onPress: view.onPress, variant: "primary", disabled: view.disabled },
+      ],
+      testID: "fork-update-callout",
+    });
+  }, [callouts, phase, state, t, update]);
+  return null;
+}
+
+function UpstreamCallout() {
   const { t } = useTranslation();
   const callouts = useSidebarCallouts();
   const { theme } = useUnistyles();

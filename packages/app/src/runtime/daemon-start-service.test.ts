@@ -409,6 +409,35 @@ describe("upsertDesktopDaemonConnection", () => {
     ]);
   });
 
+  it("refreshes a single managed loopback address after a port change", async () => {
+    const host = makeRelayOnlyHost("srv_desktop");
+    const local = {
+      id: "direct:localhost:50001",
+      type: "directTcp",
+      endpoint: "localhost:50001",
+    } as const;
+    host.connections = [local];
+    host.preferredConnectionId = local.id;
+    const fake = createFakeStore([host]);
+    const status = makeStatus({ listen: "127.0.0.1:50002" });
+    await upsertDesktopDaemonConnection(fake.store, { ...status, ownedByDesktop: false });
+    await upsertDesktopDaemonConnection(fake.store, { ...status, listen: "127.0.0.1:50001" });
+    await upsertDesktopDaemonConnection(fake.store, { ...status, listen: "example.org:50002" });
+    expect(fake.upserts).toEqual([]);
+    await upsertDesktopDaemonConnection(fake.store, status);
+    expect(fake.upserts).toEqual([
+      {
+        listenAddress: "127.0.0.1:50002",
+        serverId: "srv_desktop",
+        hostname: "desktop",
+        replaceConnectionId: local.id,
+      },
+    ]);
+    host.connections.push(...makeRelayOnlyHost(host.serverId).connections);
+    await upsertDesktopDaemonConnection(fake.store, status);
+    expect(fake.upserts).toHaveLength(1);
+  });
+
   it("does not add localhost when desktop bootstrap finds its server id already registered", async () => {
     const fake = createFakeStore([makeRelayOnlyHost("srv_desktop")]);
 

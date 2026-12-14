@@ -1666,6 +1666,7 @@ export const TodoListCard = memo(function TodoListCard({
 
 interface ExpandableBadgeProps {
   label: string;
+  trailing?: ReactNode;
   secondaryLabel?: string;
   icon?: ComponentType<{ size?: number; color?: string }>;
   isExpanded: boolean;
@@ -1837,6 +1838,7 @@ function useDetailWheelPropagationBlocker(input: {
 
 export const ExpandableBadge = memo(function ExpandableBadge({
   label,
+  trailing,
   style,
   secondaryLabel,
   icon,
@@ -1994,6 +1996,7 @@ export const ExpandableBadge = memo(function ExpandableBadge({
             isLoading={isLoading}
           />
         </Pressable>
+        {trailing}
         {onOpenFile && isHovered ? (
           <Pressable
             onPress={handleOpenFilePress}
@@ -2024,6 +2027,7 @@ export const ExpandableBadge = memo(function ExpandableBadge({
 function areExpandableBadgePropsEqual(previous: ExpandableBadgeProps, next: ExpandableBadgeProps) {
   if (previous.label !== next.label) return false;
   if (previous.secondaryLabel !== next.secondaryLabel) return false;
+  if (previous.trailing !== next.trailing) return false;
   if (previous.icon !== next.icon) return false;
   if (previous.isExpanded !== next.isExpanded) return false;
   if (previous.style !== next.style) return false;

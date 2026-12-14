@@ -4737,6 +4737,19 @@ describe("HostRuntimeStore", () => {
       });
 
       expect(store.getHosts().find((h) => h.serverId === "srv_desktop")?.label).toBe("mac-dev");
+
+      const refreshed = await store.upsertConnectionFromListen({
+        listenAddress: "127.0.0.1:51777",
+        serverId: "srv_desktop",
+        hostname: advertisedHostname,
+        replaceConnectionId: "direct:localhost:6767",
+      });
+      expect(refreshed.label).toBe("mac-dev");
+      expect(refreshed.preferredConnectionId).toBe("direct:localhost:51777");
+      expect(refreshed.connections.map((connection) => connection.id)).toEqual([
+        "direct:localhost:51777",
+      ]);
+      expect(store.getHosts()).toEqual([refreshed]);
     } finally {
       store.syncHosts([]);
     }

@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DaemonVersionResolutionError, resolveDaemonVersion } from "./daemon-version.js";
+import {
+  DaemonVersionResolutionError,
+  readForkRevision,
+  resolveDaemonVersion,
+} from "./daemon-version.js";
+import { ServerInfoStatusPayloadSchema } from "@getpaseo/protocol/messages";
 
 const createdDirs: string[] = [];
 
@@ -17,6 +22,19 @@ afterEach(() => {
   for (const dir of createdDirs.splice(0, createdDirs.length)) {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe("daemon build metadata", () => {
+  it("loads the local revision and keeps it separate from the base version on the wire", async () => {
+    const ohMyPaseoRevision = await readForkRevision();
+    expect(ohMyPaseoRevision).toBeGreaterThan(0);
+    const base = { status: "server_info", serverId: "test", version: "0.21.1" };
+    expect(ServerInfoStatusPayloadSchema.parse(base).ohMyPaseoRevision).toBeUndefined();
+    expect(ServerInfoStatusPayloadSchema.parse({ ...base, ohMyPaseoRevision })).toMatchObject({
+      ...base,
+      ohMyPaseoRevision,
+    });
+  });
 });
 
 describe("resolveDaemonVersion", () => {

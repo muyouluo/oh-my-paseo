@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 700 700" fill="none">
+  <title>Oh My Paseo</title>
+  <defs>
+    <radialGradient id="surface" cx="42%" cy="43%" r="60%">
+      <stop offset="0" stop-color="#291131"/>
+      <stop offset="0.38" stop-color="#190D25"/>
+      <stop offset="0.76" stop-color="#0C0915"/>
+      <stop offset="1" stop-color="#09070F"/>
+    </radialGradient>
+    <linearGradient id="edge" x1=".15" x2=".69" y2="1">
+      <stop offset="0" stop-color="#673260"/>
+      <stop offset="0.27" stop-color="#281631"/>
+      <stop offset="0.74" stop-color="#110D20"/>
+      <stop offset="1" stop-color="#302947"/>
+    </linearGradient>
+    <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="175" y1="132" x2="496" y2="516">
+      <stop offset="0" stop-color="#FF79DB"/>
+      <stop offset="0.29" stop-color="#EA72F7"/>
+      <stop offset="0.61" stop-color="#AF81FF"/>
+      <stop offset="1" stop-color="#76BDFF"/>
+    </linearGradient>
+    <linearGradient id="dot" x1=".25" y1="0" x2=".7" y2="1">
+      <stop offset="0" stop-color="#A2E1FF"/>
+      <stop offset="1" stop-color="#65B2FF"/>
+    </linearGradient>
+  </defs>
+  <path id="tile" d="M 350,5 C 492,5 563,5 612,38 C 634,53 650,71 663,93 C 695,146 695,213 695,350 C 695,492 695,563 662,612 C 647,634 629,650 607,663 C 554,695 487,695 350,695 C 208,695 137,695 88,662 C 66,647 50,629 37,607 C 5,554 5,487 5,350 C 5,208 5,137 38,88 C 53,66 71,50 93,37 C 146,5 213,5 350,5 Z" fill="url(#surface)" stroke="url(#edge)" stroke-width="3"/>
+  <g id="butterfly" transform="translate(350 350) scale(1.036) translate(-350 -350)" stroke-linecap="round" stroke-linejoin="round" stroke-width="57">
+    <path stroke="url(#silk)" d="M 233,432 C 295,491 370,383 260,341 C 144,297 65,456 152,549 C 210,612 292,595 363,511 C 411,454 458,383 507,317 C 590,204 647,283 555,402"/>
+    <path stroke="url(#silk)" d="M 389,480 C 476,372 456,249 355,161 C 256,75 148,97 148,223 C 148,301 188,389 233,432"/>
+    <circle cx="494" cy="530" r="43" fill="url(#dot)"/>
+  </g>
+</svg>
