@@ -95,6 +95,8 @@ export interface ArchiveResult {
 
 export interface ArchiveByScopeRequest {
   scope: ArchiveScope;
+  preserveDirectory?: boolean;
+  checkImpact?: () => Promise<void>;
   force?: boolean;
   requestId: string;
   // Aborting cancels the archive at its next checkpoint. Removing the worktree directory is the
@@ -201,6 +203,10 @@ async function archiveByScopeWithPriority(
     const target = await resolveArchiveTarget(dependencies, request.scope);
     const targetWorkspaceIds = target.workspaceIds;
 
+    if (request.checkImpact) {
+      await request.checkImpact();
+      checkpoint();
+    }
     await stopWorkspaceSetups(dependencies, target.setupWorkspaceIds, request.requestId);
     checkpoint();
 
@@ -224,7 +230,7 @@ async function archiveByScopeWithPriority(
       );
       checkpoint();
 
-      if (target.backing?.mainRepoRoot) {
+      if (!request.preserveDirectory && target.backing?.mainRepoRoot) {
         try {
           await dependencies.workspaceGitService.getSnapshot(target.backing.mainRepoRoot, {
             force: true,
@@ -238,7 +244,7 @@ async function archiveByScopeWithPriority(
         }
       }
 
-      if (target.backing !== null) {
+      if (!request.preserveDirectory && target.backing !== null) {
         const removal = await maybeRemoveDirectory(
           dependencies,
           { requestId: request.requestId, force: request.force ?? false, checkpoint },

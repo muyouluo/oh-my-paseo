@@ -265,6 +265,7 @@ import {
   archiveWorkspaceContents,
   unarchiveWorkspaceAgents,
 } from "./workspace-archive-service.js";
+import { cleanArchivedWorktree, inspectWorkspaceArchive } from "./workspace-archive-safety.js";
 import { deleteWorkspaceRecords, rejectedDeletion } from "./workspace-records.js";
 import { listArchivedWorkspaces } from "./workspace-archive-list.js";
 import { renameCurrentBranch as renameCurrentBranchDefault } from "../utils/checkout-git.js";
@@ -3912,6 +3913,12 @@ export class Session {
     switch (msg.type) {
       case "workspace.recovery.inspect.request":
         return this.handleWorkspaceRecoveryInspectRequest(msg);
+      case "workspace.archive.apply.request":
+        return this.handleArchiveWorkspaceRequest(msg);
+      case "workspace.archive.inspect.request":
+        return this.handleInspectArchive(msg);
+      case "workspace.worktree.clean.request":
+        return this.handleCleanArchivedWorktree(msg);
       case "workspace.records.delete.request":
         return this.handleRecordsDelete(msg);
       case "workspace.archive.list.request":
@@ -4881,6 +4888,60 @@ export class Session {
       });
       emitResponse(false, null, getErrorMessageOr(error, "Failed to pin workspace"));
     }
+  }
+
+  private async handleInspectArchive(
+    msg: Extract<SessionInboundMessage, { type: "workspace.archive.inspect.request" }>,
+  ): Promise<void> {
+    const impact = await this.inspectArchiveImpact(msg.workspaceId).catch((err: unknown) => {
+      this.sessionLogger.warn(
+        { err, workspaceId: msg.workspaceId },
+        "Failed to inspect workspace archive",
+      );
+      return null;
+    });
+    this.emit({
+      type: "workspace.archive.inspect.response",
+      payload: { requestId: msg.requestId, impact },
+    });
+  }
+
+  private async inspectArchiveImpact(workspaceId: string) {
+    const workspace = await this.workspaceRegistry.get(workspaceId);
+    if (!workspace || workspace.archivedAt) return null;
+    return inspectWorkspaceArchive(
+      { manager: this.agentManager, storage: this.agentStorage, terminals: this.terminalManager },
+      workspaceId,
+    );
+  }
+
+  private async handleCleanArchivedWorktree(
+    request: Extract<SessionInboundMessage, { type: "workspace.worktree.clean.request" }>,
+  ): Promise<void> {
+    const { workspaceId, archivedAt, requestId } = request;
+    const removed = await this.withWorkspaceCheckout(workspaceId, async (checkoutPath) => {
+      const workspace = await this.workspaceRegistry.get(workspaceId);
+      if (!workspace || workspace.archivedAt !== archivedAt) return false;
+      const impact = await inspectWorkspaceArchive(
+        { manager: this.agentManager, storage: this.agentStorage, terminals: this.terminalManager },
+        workspaceId,
+      );
+      if (impact.chats || impact.terminals) return false;
+      const result = await cleanArchivedWorktree({
+        workspace,
+        archivedAt,
+        checkoutPath,
+        active: await this.listActiveWorkspaceRefs(),
+        paseoHome: this.paseoHome,
+        worktreesBaseRoot: this.worktreesRoot,
+      });
+      if (result && workspace.mainRepoRoot) this.workspaceGitService.invalidateWorktrees();
+      return result;
+    }).catch((err: unknown) => {
+      this.sessionLogger.warn({ err, workspaceId }, "Could not remove archived worktree");
+      return false;
+    });
+    this.emit({ type: "workspace.worktree.clean.response", payload: { requestId, removed } });
   }
 
   private async handleRecordsDelete(
@@ -9109,8 +9170,17 @@ export class Session {
   }
 
   private async handleArchiveWorkspaceRequest(
-    request: Extract<SessionInboundMessage, { type: "archive_workspace_request" }>,
+    request: Extract<
+      SessionInboundMessage,
+      { type: "archive_workspace_request" | "workspace.archive.apply.request" }
+    >,
   ): Promise<void> {
+    const checked = request.type === "workspace.archive.apply.request";
+    const impactRevision = checked ? request.impactRevision : undefined;
+    const force = checked ? false : request.force;
+    const responseType = checked
+      ? "workspace.archive.apply.response"
+      : "archive_workspace_response";
     try {
       // Claim the archive queue before any await, so an undo sent right behind this request
       // queues after it and cancels it instead of running first.
@@ -9152,18 +9222,29 @@ export class Session {
             },
             {
               scope: { kind: "workspace", workspaceId: existing.workspaceId },
-              force: request.force,
+              // Older clients and the CLI still use the legacy, explicit worktree teardown flow.
+              preserveDirectory: checked,
+              force,
+              checkImpact:
+                impactRevision === undefined
+                  ? undefined
+                  : async () => {
+                      const current = await this.inspectArchiveImpact(request.workspaceId);
+                      if (!current || current.revision !== impactRevision)
+                        throw new Error("workspace_archive_changed");
+                    },
               requestId: request.requestId,
               signal,
             },
           );
         },
-        request.force,
+        force,
+        impactRevision,
       );
 
       if (outcome.kind === "canceled") {
         this.emit({
-          type: "archive_workspace_response",
+          type: responseType,
           payload: {
             requestId: request.requestId,
             workspaceId: request.workspaceId,
@@ -9178,7 +9259,7 @@ export class Session {
       const archivedWorkspace = await this.workspaceRegistry.get(request.workspaceId);
       const archivedAt = archivedWorkspace?.archivedAt ?? new Date().toISOString();
       this.emit({
-        type: "archive_workspace_response",
+        type: responseType,
         payload: {
           requestId: request.requestId,
           workspaceId: request.workspaceId,
@@ -9195,7 +9276,7 @@ export class Session {
         "Failed to archive workspace",
       );
       this.emit({
-        type: "archive_workspace_response",
+        type: responseType,
         payload: {
           requestId: request.requestId,
           workspaceId: request.workspaceId,

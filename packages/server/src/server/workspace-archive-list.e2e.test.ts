@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { DaemonClient } from "./test-utils/daemon-client.js";
 import { getFullAccessConfig } from "./daemon-e2e/agent-configs.js";
 import { createDaemonTestContext, type DaemonTestContext } from "./test-utils/index.js";
 
@@ -67,6 +68,67 @@ async function listedNames(options: { limit?: number; query?: string } = {}) {
   const { workspaces } = await ctx.client.listArchivedWorkspaces({ limit: 20, ...options });
   return workspaces.map((workspace) => workspace.name);
 }
+
+test("checked archive sees another client opening a terminal and isolates a sibling workspace", async () => {
+  const { id, directory } = await createWorkspace("Main");
+  const second = await ctx.client.createWorkspace({
+    source: { kind: "directory", path: directory },
+    title: "Sibling",
+  });
+  const sibling = second.workspace!.id;
+  const other = new DaemonClient({ url: `ws://127.0.0.1:${ctx.daemon.port}/ws` });
+  await other.connect();
+  try {
+    expect(other.getLastServerInfoMessage()?.features?.workspaceArchiveSafety).toBe(true);
+    const inspect = async (workspaceId: string) =>
+      (await ctx.client.inspectWorkspaceArchive(workspaceId)).impact!;
+    const before = await inspect(id);
+    const open = (workspaceId: string) =>
+      other.createTerminal(directory, "Archive test", undefined, {
+        workspaceId,
+        command: process.execPath,
+        args: ["-e", "setTimeout(()=>{},30000)"],
+      });
+    expect((await open(sibling)).terminal?.id).toBeTruthy();
+    expect(await inspect(id)).toEqual(before);
+    expect((await open(id)).terminal?.id).toBeTruthy();
+    const stale = await ctx.client.archiveWorkspace(id, undefined, {
+      impactRevision: before.revision,
+    });
+    expect(stale.error).toBe("workspace_archive_changed");
+    const current = await inspect(id);
+    expect(current.terminals).toBe(1);
+    const archived = await ctx.client.archiveWorkspace(id, undefined, {
+      impactRevision: current.revision,
+    });
+    expect(archived.error).toBeNull();
+    expect((await inspect(sibling)).terminals).toBe(1);
+    expect(
+      (await other.listArchivedWorkspaces({ limit: 10 })).workspaces.map((w) => w.workspaceId),
+    ).toEqual([id]);
+  } finally {
+    await other.close();
+  }
+}, 30000);
+
+test("checked archive refuses changed consent, preserves files and declines cleanup of ordinary folders", async () => {
+  const { id, directory } = await createWorkspace("Safe archive");
+  const { impact } = await ctx.client.inspectWorkspaceArchive(id);
+  expect(impact).toMatchObject({ chats: 0, running: 0, pending: 0, terminals: 0 });
+  const stale = await ctx.client.archiveWorkspace(id, undefined, { impactRevision: "stale" });
+  expect(stale.error).toBe("workspace_archive_changed");
+  expect(await listedNames()).toEqual([]);
+  const archived = await ctx.client.archiveWorkspace(id, undefined, {
+    impactRevision: impact!.revision,
+  });
+  expect(archived.error).toBeNull();
+  expect(archived.removedDirectory).toBe(false);
+  expect((await ctx.client.cleanArchivedWorktree(id, archived.archivedAt!)).removed).toBe(false);
+  expect(existsSync(directory)).toBe(true);
+  expect(await listedNames()).toEqual(["Safe archive"]);
+  await ctx.client.undoWorkspaceArchive(id);
+  expect(await listedNames()).toEqual([]);
+});
 
 test("lists archived workspaces, latest archive first, with the time each was archived", async () => {
   const older = await createWorkspace("Billing cleanup");

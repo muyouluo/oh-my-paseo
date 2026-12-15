@@ -3,6 +3,17 @@ import { pluginSettings } from "./plugin-settings";
 
 export const ko: TranslationResources = {
   archiveBin: {
+    archiveWorkspace: "작업 공간 보관",
+    impact:
+      "작업 공간 {{workspaces}}개의 대화 {{chats}}개를 보관할까요? 실행 중인 대화 {{running}}개와 승인 대기 중인 대화 {{pending}}개를 중지하고 터미널 {{terminals}}개를 닫습니다. 파일과 기록은 유지됩니다.",
+    archiveUpgrade: "파일을 유지하며 보관하려면 호스트를 업데이트하세요.",
+    archiveChanged: "상태가 변경되었습니다. 다시 확인하세요.",
+    clean: "작업 트리 제거",
+    cleanPrompt:
+      "이 Git 작업 트리 폴더를 제거할까요? 브랜치와 보관 기록은 유지됩니다. 되돌릴 수 없습니다.\n\n{{path}}",
+    cleaned: "작업 트리를 제거했습니다. 보관 기록은 유지됩니다.",
+    cleanBlocked:
+      "작업 트리를 제거할 수 없습니다. 사용 중이거나 커밋되지 않은 파일, 추적되지 않는 파일 또는 무시된 파일이 있는지 확인하세요.",
     title: "보관함",
     deleteChat: "대화 삭제",
     deleteWorkspace: "작업 공간 삭제",

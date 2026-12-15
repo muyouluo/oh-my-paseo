@@ -55,16 +55,12 @@ function createFakeToast(): { toast: ToastApi; errors: string[] } {
   };
 }
 
+const idleImpact = { chats: 1, running: 0, pending: 0, terminals: 0, revision: "v1" };
 function createFakeClient(): BulkArchiveClient {
   return {
     archiveWorkspace: async () => ({ error: null }),
     undoWorkspaceArchive: async () => {},
-    getCheckoutStatus: async () =>
-      ({
-        isGit: true,
-        isDirty: false,
-        aheadOfOrigin: 0,
-      }) as Awaited<ReturnType<BulkArchiveClient["getCheckoutStatus"]>>,
+    inspectWorkspaceArchive: async () => ({ impact: idleImpact }),
   };
 }
 
@@ -77,9 +73,10 @@ describe("archiveSelectedWorkspaces", () => {
     const deps: BulkArchiveWorkspacesDeps = {
       getClient: () => client,
       supportsUndo: () => true,
-      readWorktreeRisk: async () => ({ isDirty: false, aheadOfOrigin: 0 }),
+      readImpact: async (_, entry) => ({ ...idleImpact, revision: entry.workspaceId }),
       confirmRiskyBulkArchive,
       archiveWithUndo: async (input) => {
+        expect(input.entries.map((e) => e.workspace.impactRevision)).toEqual(["w1", "w2"]);
         order.push(
           `archive:${input.entries.map((entry) => entry.workspace.workspaceId).join(",")}`,
         );
@@ -106,7 +103,7 @@ describe("archiveSelectedWorkspaces", () => {
     expect(confirmRiskyBulkArchive).not.toHaveBeenCalled();
   });
 
-  it("keeps select mode open when the user cancels a risky worktree confirmation", async () => {
+  it("keeps select mode open when the user cancels a confirmation for a live terminal in a local checkout", async () => {
     const client = createFakeClient();
     const { toast, errors } = createFakeToast();
     const onArchiveStarted = vi.fn();
@@ -126,7 +123,8 @@ describe("archiveSelectedWorkspaces", () => {
       deps: {
         getClient: () => client,
         supportsUndo: () => true,
-        readWorktreeRisk: async () => ({ isDirty: true, aheadOfOrigin: 1 }),
+        readImpact: async (_, entry) =>
+          entry.workspaceId === "w1" ? idleImpact : { ...idleImpact, terminals: 1 },
         confirmRiskyBulkArchive,
         archiveWithUndo,
         archiveWithoutUndo: async () => "archived",
@@ -138,17 +136,10 @@ describe("archiveSelectedWorkspaces", () => {
 
     expect(ok).toBe(false);
     expect(errors).toEqual([]);
-    expect(confirmRiskyBulkArchive).toHaveBeenCalledWith({
-      totalCount: 2,
-      riskyWorkspaces: [
-        {
-          workspaceName: "feat-wip",
-          diffStat: null,
-          isDirty: true,
-          aheadOfOrigin: 1,
-        },
-      ],
-    });
+    expect(confirmRiskyBulkArchive).toHaveBeenCalledWith([
+      { name: "feat-wip", impact: idleImpact },
+      { name: "main", impact: { ...idleImpact, terminals: 1 } },
+    ]);
     expect(onArchiveStarted).not.toHaveBeenCalled();
     expect(archiveWithUndo).not.toHaveBeenCalled();
   });
@@ -164,7 +155,7 @@ describe("archiveSelectedWorkspaces", () => {
       deps: {
         getClient: () => null,
         supportsUndo: () => true,
-        readWorktreeRisk: vi.fn(),
+        readImpact: async () => idleImpact,
         confirmRiskyBulkArchive: vi.fn(),
         archiveWithUndo: vi.fn(),
         archiveWithoutUndo: vi.fn(),
@@ -190,7 +181,7 @@ describe("archiveSelectedWorkspaces", () => {
       deps: {
         getClient: () => client,
         supportsUndo: () => true,
-        readWorktreeRisk: vi.fn(),
+        readImpact: async () => idleImpact,
         confirmRiskyBulkArchive: vi.fn(),
         archiveWithUndo: async () => ({
           failures: [
@@ -222,7 +213,7 @@ describe("archiveSelectedWorkspaces", () => {
       deps: {
         getClient: () => client,
         supportsUndo: () => true,
-        readWorktreeRisk: vi.fn(),
+        readImpact: async () => idleImpact,
         confirmRiskyBulkArchive: vi.fn(),
         archiveWithUndo: async () => ({
           failures: [
@@ -258,7 +249,7 @@ describe("archiveSelectedWorkspaces", () => {
       deps: {
         getClient: () => client,
         supportsUndo: () => true,
-        readWorktreeRisk: vi.fn(),
+        readImpact: async () => idleImpact,
         confirmRiskyBulkArchive: vi.fn(),
         archiveWithUndo: async () => ({
           failures: [

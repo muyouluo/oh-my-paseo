@@ -15,7 +15,7 @@ import {
 } from "@/components/sidebar/workspace-meta-row/workspace-meta-facts";
 import { aggregateSidebarStateBuckets } from "@/utils/sidebar-agent-state";
 import { shortenPath } from "@/utils/shorten-path";
-import type { WorkspaceAgentActivity } from "@/utils/workspace-agent-activity";
+import type { WorkspaceAgentActivity, ConversationSummary } from "@/utils/workspace-agent-activity";
 import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 
 const EMPTY_PROJECTS: SidebarProjectEntry[] = [];
@@ -46,6 +46,7 @@ export interface SidebarStatusWorkspacePlacement extends SidebarWorkspacePlaceme
 }
 
 export interface SidebarWorkspaceEntry extends SidebarStatusWorkspacePlacement {
+  conversations?: ConversationSummary;
   // The times the Created and Last prompt sorts order by. Null from a host that predates them.
   createdAt: Date | null;
   lastUserMessageAt: Date | null;
@@ -162,6 +163,7 @@ export function createSidebarWorkspaceEntry(input: {
     pinnedAt: input.workspace.pinnedAt,
     labels: input.workspace.labels ?? EMPTY_WORKSPACE_LABELS,
     currentBranch: normalizeCurrentBranch(input.workspace.gitRuntime?.currentBranch),
+    conversations: input.workspaceAgentActivity?.get(input.workspace.id)?.summary,
     statusBucket: effectiveStatus.status,
     statusEnteredAt: effectiveStatus.enteredAt,
     waitingOn: input.workspace.waitingOn ?? 0,

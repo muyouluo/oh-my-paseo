@@ -4,6 +4,14 @@ import { memo, useMemo, useCallback, useState, type ReactNode } from "react";
 import { Text, View, type PointerEvent } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { STATUS_BUCKET_ORDER } from "@/utils/sidebar-agent-state";
+import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
+import type { ConversationSummary } from "@/utils/workspace-agent-activity";
+import { DensityIcon } from "@/components/ui/density-icon";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import CircleX from "lucide-react-native/icons/circle-x";
+import Clock3 from "lucide-react-native/icons/clock-3";
+import Radio from "lucide-react-native/icons/radio";
 import Check from "lucide-react-native/icons/check";
 import { WorkspaceGlyph } from "@/workbench-icons/identity";
 import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-mark";
@@ -178,6 +186,7 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "projectViewKey"
   | "name"
   | "currentBranch"
+  | "conversations"
   | "statusBucket"
   | "workspaceKind"
   | "labels"
@@ -185,6 +194,46 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "heartbeatCount"
   | "prHint"
 >;
+
+const signals = {
+  needs_input: { icon: CircleAlert, color: "statusDotWarning" },
+  failed: { icon: CircleX, color: "statusDotDanger" },
+  running: { icon: Radio, color: "statusDotRunning" },
+  waiting: { icon: Clock3, color: "foregroundMuted" },
+  attention: { icon: Check, color: "statusDotSuccess" },
+} as const;
+
+function ConversationCounts({
+  summary,
+  editing,
+  loading,
+  archived,
+}: {
+  summary?: ConversationSummary;
+  editing: boolean;
+  loading: boolean;
+  archived: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!summary || editing || loading || archived) return null;
+  const buckets = STATUS_BUCKET_ORDER.filter((bucket) => bucket !== "done").filter(
+    (bucket) => summary.counts[bucket] > 0,
+  );
+  if (!buckets.length || (buckets.length === 1 && summary.counts[buckets[0]] === 1)) return null;
+  const label = buckets
+    .map((bucket) => getStatusBucketLabel(bucket, t) + " " + summary.counts[bucket])
+    .join(", ");
+  return (
+    <View testID="conversation-counts" accessible accessibilityLabel={label} style={styles.signals}>
+      {buckets.map((bucket) => (
+        <View key={bucket} style={styles.signal}>
+          <DensityIcon {...signals[bucket]} size="xs" />
+          <Text style={styles.signalValue}>{summary.counts[bucket]}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export function rowAccessibility(selectionMode: boolean, selected: boolean) {
   return selectionMode ? { checked: selected } : { selected };
@@ -304,6 +353,12 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
                 {workspaceLabel}
               </Text>
             )}
+            <ConversationCounts
+              summary={workspace.conversations}
+              editing={!!titleEditor}
+              loading={isLoading}
+              archived={isArchived}
+            />
             <WorkspaceTitleTrailing
               workspaceKey={workspace.workspaceKey}
               waitingOn={workspace.waitingOn}
@@ -710,6 +765,19 @@ const styles = StyleSheet.create((theme) => ({
   workspaceContentColumn: {
     flex: 1,
     minWidth: 0,
+  },
+  signals: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    height: TITLE_LINE_HEIGHT,
+    flexShrink: 0,
+  },
+  signal: { flexDirection: "row", alignItems: "center", gap: theme.spacing[0.5] },
+  signalValue: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    fontVariant: ["tabular-nums"],
   },
   workspaceTitleRow: {
     flexDirection: "row",

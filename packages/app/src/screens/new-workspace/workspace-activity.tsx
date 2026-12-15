@@ -26,14 +26,12 @@ import { StarterPrompts } from "@/composer/draft/prompt-suggestions";
 import type { AgentInputDraft } from "@/composer/draft/input-draft";
 import { useDirectoryDemand } from "@/hooks/use-directory-demand";
 import { useSidebarWorkspaceEntries } from "@/hooks/use-sidebar-workspace-entries";
-import {
-  buildSidebarWorkspacePlacementModel,
-  type SidebarWorkspaceEntry,
-} from "@/hooks/sidebar-workspaces-view-model";
+import { buildSidebarWorkspacePlacementModel } from "@/hooks/sidebar-workspaces-view-model";
 import { useCompactTimeAgo } from "@/hooks/use-time-ago";
 import type { HostProjectListItem } from "@/projects/host-project-model";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
-import { activityTime, matchActivity, workspaceActivity } from "./activity";
+import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { type ActivityRowData, activityTime, matchActivity, workspaceActivity } from "./activity";
 
 const states = {
   running: { label: "sidebar.statusBucket.working", icon: Radio, color: "statusDotRunning" },
@@ -65,12 +63,30 @@ function distinctBranch(branch: string | null | undefined, title: string) {
   return branch && branch !== title && branch !== "main" && branch !== "master" ? branch : null;
 }
 
+function openActivity(row: ActivityRowData) {
+  const { serverId, workspaceId, reviewChat } = row;
+  if (!reviewChat) return navigateToWorkspace({ serverId, workspaceId });
+  const agentId = reviewChat.agentId;
+  useWorkspaceLayoutStore.getState().unhideAgent(row.workspaceKey, agentId);
+  return navigateToWorkspace({ serverId, workspaceId, target: { kind: "agent", agentId } });
+}
+function activityLabels(row: ActivityRowData, fallback: string) {
+  const workspaceTitle = row.name || row.projectName;
+  const title = row.reviewChat ? row.reviewChat.title?.trim() || fallback : workspaceTitle;
+  const subtitle = row.reviewChat ? workspaceTitle : row.projectName;
+  const branch = row.reviewChat ? null : distinctBranch(row.currentBranch, title);
+  const testID = row.reviewChat
+    ? `workbench-review-${row.reviewChat.agentId}`
+    : `workbench-resume-${row.workspaceId}`;
+  return { title, subtitle, branch, testID };
+}
+
 const ActivityRow = memo(function ActivityRow({
   row,
   compact,
   focused = false,
 }: {
-  row: SidebarWorkspaceEntry;
+  row: ActivityRowData;
   focused?: boolean;
   compact: boolean;
 }) {
@@ -78,14 +94,13 @@ const ActivityRow = memo(function ActivityRow({
   const [hover, setHover] = useState(false);
   const showHover = useCallback(() => setHover(true), []);
   const clearHover = useCallback(() => setHover(false), []);
-  const open = useCallback(
-    () => navigateToWorkspace({ serverId: row.serverId, workspaceId: row.workspaceId }),
-    [row.serverId, row.workspaceId],
-  );
+  const open = useCallback(() => openActivity(row), [row]);
   const status = states[row.statusBucket];
-  const time = useCompactTimeAgo(activityTime(row));
-  const title = row.name || row.projectName;
-  const branch = distinctBranch(row.currentBranch, title);
+  const time = useCompactTimeAgo(row.reviewChat?.at ?? activityTime(row));
+  const { title, subtitle, branch, testID } = activityLabels(
+    row,
+    t("workspace.tabs.fallback.agent"),
+  );
   return (
     <View
       onPointerEnter={showHover}
@@ -93,13 +108,11 @@ const ActivityRow = memo(function ActivityRow({
       style={[styles.rowSurface, hover && styles.hover, focused && styles.keyboardActive]}
     >
       <PressHighlight
-        testID={`workbench-resume-${row.workspaceId}`}
+        testID={testID}
         style={[styles.row, compact && styles.compactRow]}
         highlightStyle={styles.hover}
         accessibilityRole="button"
-        accessibilityLabel={[title, row.projectName, t(status.label), time]
-          .filter(Boolean)
-          .join(", ")}
+        accessibilityLabel={[title, subtitle, t(status.label), time].filter(Boolean).join(", ")}
         onPress={open}
       >
         <View style={styles.statusIcon}>
@@ -114,9 +127,9 @@ const ActivityRow = memo(function ActivityRow({
             {title}
           </Text>
           <View style={[styles.subtitle, !compact && styles.desktopSubtitle]}>
-            {row.projectName !== title ? (
+            {subtitle !== title ? (
               <Text numberOfLines={1} style={styles.project}>
-                {row.projectName}
+                {subtitle}
               </Text>
             ) : null}
             {branch ? (
@@ -144,12 +157,14 @@ const ActivityRow = memo(function ActivityRow({
   );
 });
 
-function rowKey(row: SidebarWorkspaceEntry) {
-  return row.workspaceKey;
+function rowKey(row: ActivityRowData) {
+  return row.reviewChat
+    ? JSON.stringify([row.workspaceKey, row.reviewChat.agentId])
+    : row.workspaceKey;
 }
 
 interface ActivityListProps {
-  rows: SidebarWorkspaceEntry[];
+  rows: ActivityRowData[];
   limit: number;
 }
 
@@ -162,7 +177,7 @@ function DesktopActivityRows({
   query,
 }: ActivityListProps & { activeIndex: number | null; query: string | null }) {
   const { t } = useTranslation();
-  const ref = useRef<ListRef<SidebarWorkspaceEntry>>(null);
+  const ref = useRef<ListRef<ActivityRowData>>(null);
   const reveal = useRevealActiveFlatListRow({
     listRef: ref,
     itemCount: rows.length,
@@ -172,7 +187,7 @@ function DesktopActivityRows({
   });
   const viewport = useMemo(() => ({ height: limit * 48 }), [limit]);
   const renderRow = useCallback(
-    ({ item, index }: ListRenderItemInfo<SidebarWorkspaceEntry>) => (
+    ({ item, index }: ListRenderItemInfo<ActivityRowData>) => (
       <ActivityRow row={item} compact={false} focused={activeIndex === index} />
     ),
     [activeIndex],
@@ -215,7 +230,7 @@ function PhoneActivityRows({ rows, limit }: ActivityListProps) {
   return (
     <>
       {rows.slice(0, count).map((row) => (
-        <ActivityRow key={row.workspaceKey} row={row} compact />
+        <ActivityRow key={rowKey(row)} row={row} compact />
       ))}
       {remaining > 0 ? (
         <PressHighlight
@@ -276,7 +291,7 @@ function ActivityFilter({
 }
 
 function useActivitySearch(
-  rows: SidebarWorkspaceEntry[],
+  rows: ActivityRowData[],
   query: string | null,
   setQuery: (text: string | null) => void,
 ) {
@@ -306,7 +321,7 @@ function useActivitySearch(
   );
   const jump = useCallback(() => {
     const row = activeIndex === null ? null : rows[activeIndex];
-    if (row) navigateToWorkspace({ serverId: row.serverId, workspaceId: row.workspaceId });
+    if (row) openActivity(row);
   }, [rows, activeIndex]);
   const toggle = useCallback(() => update(query === null ? "" : null), [query, update]);
   return { update, toggle, jump, handleKey, activeIndex };
@@ -328,7 +343,7 @@ export function WorkspaceActivity({ serverId, projects, limit, compact, draft }:
   const activity = useMemo(() => workspaceActivity(entries.values()), [entries]);
   const filter = activity[tab].length > 0 ? tab : "recent";
   const rows = useMemo(
-    () => (query === null ? activity[filter] : matchActivity(activity.recent, query)),
+    () => (query === null ? activity[filter] : matchActivity(activity[filter], query)),
     [activity, filter, query],
   );
   const search = useActivitySearch(rows, query, setQuery);
@@ -391,7 +406,7 @@ export function WorkspaceActivity({ serverId, projects, limit, compact, draft }:
         <DesktopActivityRows
           key={query === null ? filter : "matches"}
           rows={rows}
-          limit={Math.min(limit, activity.recent.length)}
+          limit={Math.min(limit, Math.max(activity.recent.length, activity.review.length))}
           query={query}
           activeIndex={search.activeIndex}
         />

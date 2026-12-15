@@ -3,6 +3,15 @@ import { pluginSettings } from "./plugin-settings";
 
 export const zhCN: TranslationResources = {
   archiveBin: {
+    archiveWorkspace: "归档工作区",
+    impact:
+      "将归档 {{workspaces}} 个工作区中的 {{chats}} 个会话，其中 {{running}} 个正在运行，{{pending}} 个等待确认。归档会停止这些会话，关闭 {{terminals}} 个终端。文件和历史记录会保留。",
+    archiveUpgrade: "请更新主机后再归档，以确保保留工作区文件。",
+    archiveChanged: "工作区状态已变化，请重新确认归档。",
+    clean: "清理工作树",
+    cleanPrompt: "移除以下 Git 工作树目录？分支和归档记录会保留。此操作无法撤销。\n\n{{path}}",
+    cleaned: "已移除工作树，归档记录已保留。",
+    cleanBlocked: "未清理工作树。请检查目录是否仍被使用，或包含未提交、未跟踪或被忽略的文件。",
     title: "归档箱",
     deleteChat: "删除会话",
     deleteWorkspace: "删除工作区",

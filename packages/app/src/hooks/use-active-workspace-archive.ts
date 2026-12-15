@@ -45,11 +45,8 @@ export function useActiveWorkspaceArchive(): ActiveWorkspaceArchive {
   // `id` is the descriptor id, not the route id; see use-global-workspace-pin-action.ts.
   const fields = useWorkspaceFields(serverId, routeWorkspaceId, (workspace) => ({
     id: workspace.id,
-    workspaceKind: workspace.workspaceKind,
-    workspaceDirectory: workspace.workspaceDirectory,
     name: workspace.name,
     archivingAt: workspace.archivingAt,
-    diffStat: workspace.diffStat,
   }));
 
   // The archive starts after the host answers and you confirm, by which time the header that began
@@ -65,10 +62,7 @@ export function useActiveWorkspaceArchive(): ActiveWorkspaceArchive {
   const archiveController = useWorkspaceArchive({
     serverId: serverId ?? "",
     workspaceId: fields?.id ?? "",
-    workspaceKind: fields?.workspaceKind ?? "directory",
-    workspaceDirectory: fields?.workspaceDirectory ?? "",
     name: fields?.name ?? "",
-    diffStat: fields?.diffStat,
     onArchiveStarted: redirectAfterArchive,
   });
 

@@ -3,6 +3,17 @@ import { pluginSettings } from "./plugin-settings";
 
 export const fr: TranslationResources = {
   archiveBin: {
+    archiveWorkspace: "Archiver l’espace de travail",
+    impact:
+      "Archiver {{chats}} conversations dans {{workspaces}} espaces ? Les conversations en cours ({{running}}) et en attente ({{pending}}) seront arrêtées. {{terminals}} terminaux seront fermés. Les fichiers et l’historique seront conservés.",
+    archiveUpgrade: "Mettez à jour l’hôte pour archiver sans supprimer les fichiers.",
+    archiveChanged: "L’activité a changé. Confirmez à nouveau.",
+    clean: "Supprimer l’arbre de travail",
+    cleanPrompt:
+      "Supprimer ce dossier de travail Git ? La branche et l’archive seront conservées. Cette action est irréversible.\n\n{{path}}",
+    cleaned: "Arbre supprimé. Archive conservée.",
+    cleanBlocked:
+      "Suppression impossible. Vérifiez si l’arbre est utilisé ou contient des fichiers non validés, non suivis ou ignorés.",
     title: "Archives",
     deleteChat: "Supprimer la conversation",
     deleteWorkspace: "Supprimer l’espace de travail",

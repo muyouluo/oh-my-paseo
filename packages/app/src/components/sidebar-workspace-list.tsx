@@ -1194,10 +1194,7 @@ function WorkspaceRowWithMenu({
   const archiveController = useWorkspaceArchive({
     serverId: workspace.serverId,
     workspaceId: workspace.workspaceId,
-    workspaceKind: workspace.workspaceKind,
-    workspaceDirectory: workspace.workspaceDirectory,
     name: workspace.name,
-    diffStat: workspace.diffStat,
     onArchiveStarted: redirectAfterArchive,
     onSetHiding: setIsHidingWorkspace,
   });

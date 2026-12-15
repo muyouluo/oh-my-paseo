@@ -1,10 +1,10 @@
 import type { ToastApi } from "@/components/toast-host";
-import type { CheckoutStatusClient } from "@/git/checkout-status-cache";
 import {
-  confirmRiskyBulkWorktreeArchive,
-  readWorktreeArchiveRisk,
-  type WorktreeArchiveConfirmationInput,
-} from "@/git/worktree-archive-warning";
+  confirmArchiveImpact,
+  readArchiveImpact,
+  interruptsWork,
+  type ArchiveInspector,
+} from "@/workspace/archive-impact";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { i18n } from "@/i18n/i18next";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
@@ -23,13 +23,13 @@ import {
   type WorkspaceArchiveTarget,
 } from "@/workspace/workspace-archive";
 
-export interface BulkArchiveClient extends UndoableWorkspaceArchiveClient, CheckoutStatusClient {}
+export interface BulkArchiveClient extends UndoableWorkspaceArchiveClient, ArchiveInspector {}
 
 export interface BulkArchiveWorkspacesDeps {
   getClient: (serverId: string) => BulkArchiveClient | null;
   supportsUndo: (serverId: string) => boolean;
-  readWorktreeRisk: typeof readWorktreeArchiveRisk;
-  confirmRiskyBulkArchive: typeof confirmRiskyBulkWorktreeArchive;
+  readImpact: typeof readArchiveImpact;
+  confirmRiskyBulkArchive: typeof confirmArchiveImpact;
   archiveWithUndo: typeof archiveWorkspacesWithUndo;
   archiveWithoutUndo: typeof archiveWorkspaceOptimistically;
   hasActiveUndo: () => boolean;
@@ -50,8 +50,8 @@ export function createDefaultBulkArchiveDeps(
   return {
     getClient: (serverId) => getHostRuntimeStore().getClient(serverId),
     supportsUndo: supportsWorkspaceArchiveUndo,
-    readWorktreeRisk: readWorktreeArchiveRisk,
-    confirmRiskyBulkArchive: confirmRiskyBulkWorktreeArchive,
+    readImpact: readArchiveImpact,
+    confirmRiskyBulkArchive: confirmArchiveImpact,
     archiveWithUndo: archiveWorkspacesWithUndo,
     archiveWithoutUndo: archiveWorkspaceOptimistically,
     hasActiveUndo: hasUndoableWorkspaceArchive,
@@ -99,40 +99,25 @@ export async function archiveSelectedWorkspaces(input: {
     resolved.push({ entry, client });
   }
 
-  const riskyWorkspaces: WorktreeArchiveConfirmationInput[] = [];
-  const dirtyWorktrees = new Set<SidebarWorkspaceEntry>();
-  const worktrees = resolved.filter((item) => item.entry.workspaceKind === "worktree");
-  if (worktrees.length > 0) {
-    try {
-      const risks = await Promise.all(
-        worktrees.map(async ({ entry, client }) => {
-          const risk = await deps.readWorktreeRisk(client, entry.workspaceDirectory);
-          if (risk.isDirty) dirtyWorktrees.add(entry);
-          return {
-            workspaceName: entry.name,
-            diffStat: entry.diffStat,
-            isDirty: risk.isDirty,
-            aheadOfOrigin: risk.aheadOfOrigin,
-          } satisfies WorktreeArchiveConfirmationInput;
-        }),
-      );
-      riskyWorkspaces.push(...risks);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : i18n.t("sidebar.workspace.toasts.archiveFailed"),
-      );
+  const revisions = new Map<SidebarWorkspaceEntry, string>();
+  try {
+    const impacts = await Promise.all(
+      resolved.map(async ({ entry, client }) => {
+        const impact = await deps.readImpact(client, entry);
+        revisions.set(entry, impact.revision);
+        return { name: entry.name, impact };
+      }),
+    );
+    if (
+      impacts.some(({ impact }) => interruptsWork(impact)) &&
+      !(await deps.confirmRiskyBulkArchive(impacts))
+    )
       return false;
-    }
-  }
-
-  if (riskyWorkspaces.length > 0) {
-    const confirmed = await deps.confirmRiskyBulkArchive({
-      totalCount: resolved.length,
-      riskyWorkspaces,
-    });
-    if (!confirmed) {
-      return false;
-    }
+  } catch (error) {
+    toast.error(
+      error instanceof Error ? error.message : i18n.t("sidebar.workspace.toasts.archiveFailed"),
+    );
+    return false;
   }
 
   // Redirect before optimistic removal hides the active workspace from the session store.
@@ -160,11 +145,14 @@ export async function archiveSelectedWorkspaces(input: {
       ? (async () => {
           const result = await deps.archiveWithUndo({
             entries: undoable.map(({ entry, client }) => {
-              const workspace = { serverId: entry.serverId, workspaceId: entry.workspaceId };
+              const workspace = {
+                serverId: entry.serverId,
+                workspaceId: entry.workspaceId,
+                impactRevision: revisions.get(entry),
+              };
               return {
                 client,
                 workspace,
-                force: dirtyWorktrees.has(entry) || undefined,
                 onArchiveCommitted: () => deps.purgeWorkspaceState(workspace),
               };
             }),
@@ -176,12 +164,15 @@ export async function archiveSelectedWorkspaces(input: {
       : Promise.resolve(),
     // COMPAT(workspaceArchiveUndo): hosts before v0.15.3 cannot undo; remove after 2027-05-06.
     ...legacy.map(async ({ entry, client }) => {
-      const workspace = { serverId: entry.serverId, workspaceId: entry.workspaceId };
+      const workspace = {
+        serverId: entry.serverId,
+        workspaceId: entry.workspaceId,
+        impactRevision: revisions.get(entry),
+      };
       try {
         await deps.archiveWithoutUndo({
           client,
           workspace,
-          force: dirtyWorktrees.has(entry) || undefined,
         });
         deps.purgeWorkspaceState(workspace);
       } catch (error) {

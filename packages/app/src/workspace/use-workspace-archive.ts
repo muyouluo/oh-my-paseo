@@ -2,13 +2,7 @@ import { useCallback, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useToast } from "@/contexts/toast-context";
-import {
-  confirmRiskyWorktreeArchive,
-  DEFAULT_WORKTREE_ARCHIVE_WARNING_LABELS,
-  readWorktreeArchiveRisk,
-  type WorktreeArchiveWarningLabels,
-} from "@/git/worktree-archive-warning";
-import type { WorkspaceDescriptor } from "@/stores/session-store";
+import { confirmArchiveImpact, readArchiveImpact, interruptsWork } from "./archive-impact";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { archiveWorkspaceWithUndo, supportsWorkspaceArchiveUndo } from "@/workspace/archive-undo";
@@ -32,12 +26,7 @@ function purgeArchivedWorkspaceState(input: { serverId: string; workspaceId: str
 export interface ArchiveWorkspaceInput {
   serverId: string;
   workspaceId: string;
-  workspaceKind: WorkspaceDescriptor["workspaceKind"];
-  workspaceDirectory: string;
   name: string;
-  /** Labels the warning's line counts. Whether to warn comes from the host's git state. */
-  diffStat?: { additions: number; deletions: number } | null;
-  warningLabels?: WorktreeArchiveWarningLabels;
   /** Runs once the archive starts, with the workspace being archived. */
   onArchiveStarted: (workspace: WorkspaceArchiveTarget) => void;
   onSetHiding?: (hiding: boolean) => void;
@@ -52,17 +41,7 @@ export interface WorkspaceArchiveController {
 }
 
 export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArchiveController {
-  const {
-    serverId,
-    workspaceId,
-    workspaceKind,
-    workspaceDirectory,
-    name,
-    diffStat,
-    warningLabels = DEFAULT_WORKTREE_ARCHIVE_WARNING_LABELS,
-    onArchiveStarted,
-    onSetHiding,
-  } = input;
+  const { serverId, workspaceId, name, onArchiveStarted, onSetHiding } = input;
   const { t } = useTranslation();
   const toast = useToast();
   // The archive starts after the host answers and you confirm. By then you may have opened another
@@ -71,13 +50,13 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
   onArchiveStartedRef.current = onArchiveStarted;
 
   const archiveWorkspaceRecord = useCallback(
-    async (options?: { force: boolean }) => {
+    async (options?: { force: boolean; impactRevision?: string }) => {
       const client = getHostRuntimeStore().getClient(serverId);
       if (!client) {
         toast.error(t("sidebar.workspace.toasts.hostDisconnected"));
         return;
       }
-      const workspace = { serverId, workspaceId };
+      const workspace = { serverId, workspaceId, impactRevision: options?.impactRevision };
       onSetHiding?.(true);
       try {
         onArchiveStartedRef.current(workspace);
@@ -105,33 +84,28 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
     [onSetHiding, serverId, t, toast, workspaceId],
   );
 
-  // Ask the host what the archive would lose. The sidebar may not have loaded Git status.
-  const confirmWorktreeArchive = useCallback(
-    async (context: WorkspaceArchiveConfirmContext): Promise<{ force: boolean } | null> => {
+  const confirmArchive = useCallback(
+    async (context: WorkspaceArchiveConfirmContext) => {
       const client = getHostRuntimeStore().getClient(serverId);
       if (!client) {
         toast.error(t("sidebar.workspace.toasts.hostDisconnected"));
         return null;
       }
-      const risk = await readWorktreeArchiveRisk(client, workspaceDirectory).catch(
-        (error: unknown) => {
-          toast.error(
-            error instanceof Error ? error.message : t("sidebar.workspace.toasts.archiveFailed"),
-          );
-          return null;
-        },
-      );
-      if (!risk) {
+      try {
+        const impact = await readArchiveImpact(client, { serverId, workspaceId });
+        if (interruptsWork(impact)) {
+          context.onAwaitingConfirmation();
+          if (!(await confirmArchiveImpact([{ name, impact }]))) return null;
+        }
+        return { force: false, impactRevision: impact.revision };
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : t("sidebar.workspace.toasts.archiveFailed"),
+        );
         return null;
       }
-      const confirmed = await confirmRiskyWorktreeArchive(
-        { workspaceName: name, diffStat, ...risk },
-        warningLabels,
-        { onPromptOpen: context.onAwaitingConfirmation },
-      );
-      return confirmed ? { force: risk.isDirty === true } : null;
     },
-    [diffStat, name, serverId, t, toast, warningLabels, workspaceDirectory],
+    [serverId, workspaceId, name, t, toast],
   );
 
   const readIsConfirming = useCallback(
@@ -156,10 +130,10 @@ export function useWorkspaceArchive(input: ArchiveWorkspaceInput): WorkspaceArch
   const archive = useCallback(() => {
     void runWorkspaceArchiveAttempt({
       workspace: { serverId, workspaceId },
-      confirm: workspaceKind === "worktree" ? confirmWorktreeArchive : undefined,
+      confirm: confirmArchive,
       archive: archiveWorkspaceRecord,
     });
-  }, [archiveWorkspaceRecord, confirmWorktreeArchive, serverId, workspaceId, workspaceKind]);
+  }, [archiveWorkspaceRecord, confirmArchive, serverId, workspaceId]);
 
   return {
     archive,

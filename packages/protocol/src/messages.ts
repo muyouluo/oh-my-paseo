@@ -1363,6 +1363,28 @@ export const WorkspaceRecoveryRestoreRequestSchema = z.object({
 });
 
 // A null revision asks for a preview. A mutation must match that exact set of records.
+export const WorkspaceArchiveInspectRequestSchema = z.object({
+  type: z.literal("workspace.archive.inspect.request"),
+  workspaceId: z.string(),
+  requestId: z.string(),
+});
+
+// A separate operation prevents old hosts from silently stripping a safety option
+// and treating a checked archive as permission to tear down the checkout.
+export const WorkspaceArchiveApplyRequestSchema = z.object({
+  type: z.literal("workspace.archive.apply.request"),
+  workspaceId: z.string(),
+  impactRevision: z.string().min(1),
+  requestId: z.string(),
+});
+
+export const WorkspaceWorktreeCleanRequestSchema = z.object({
+  type: z.literal("workspace.worktree.clean.request"),
+  workspaceId: z.string(),
+  archivedAt: z.string(),
+  requestId: z.string(),
+});
+
 export const WorkspaceRecordsDeleteRequestSchema = z.object({
   type: z.literal("workspace.records.delete.request"),
   requestId: z.string(),
@@ -2768,8 +2790,30 @@ export const ArchivedWorkspacePayloadSchema = z.object({
   name: z.string(),
   branch: z.string().nullable(),
   archivedAt: z.string(),
+  managedWorktreePath: z.string().optional(),
   // The agent used last, then the agents whose title matched the query.
   agents: z.array(z.object({ id: z.string(), title: z.string().nullable(), provider: z.string() })),
+});
+
+export const WorkspaceArchiveInspectResponseSchema = z.object({
+  type: z.literal("workspace.archive.inspect.response"),
+  payload: z.object({
+    requestId: z.string(),
+    impact: z
+      .object({
+        chats: z.number().int().nonnegative(),
+        running: z.number().int().nonnegative(),
+        pending: z.number().int().nonnegative(),
+        terminals: z.number().int().nonnegative(),
+        revision: z.string(),
+      })
+      .nullable(),
+  }),
+});
+
+export const WorkspaceWorktreeCleanResponseSchema = z.object({
+  type: z.literal("workspace.worktree.clean.response"),
+  payload: z.object({ requestId: z.string(), removed: z.boolean() }),
 });
 
 export const WorkspaceRecordsDeleteResponseSchema = z.object({
@@ -4028,6 +4072,9 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceLabelDeleteInspectRequestSchema,
   WorkspaceRecoveryInspectRequestSchema,
   WorkspaceRecoveryRestoreRequestSchema,
+  WorkspaceArchiveInspectRequestSchema,
+  WorkspaceArchiveApplyRequestSchema,
+  WorkspaceWorktreeCleanRequestSchema,
   WorkspaceRecordsDeleteRequestSchema,
   WorkspaceArchiveListRequestSchema,
   WorkspaceArchiveUndoRequestSchema,
@@ -4581,6 +4628,7 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(workspaceArchiveList): added in v0.21.0, remove gate after 2027-06-07.
         workspaceArchiveList: z.boolean().optional(),
         workspaceRecordDeletion: z.boolean().optional(),
+        workspaceArchiveSafety: z.boolean().optional(),
         // COMPAT(workspaceFileEditing): added in v0.2.0, remove after 2027-01-18 once daemon floor >= v0.2.0.
         workspaceFileEditing: z.boolean().optional(),
         // COMPAT(fileByteWrites): added in v0.13.0, remove gate after 2027-04-20.
@@ -5654,6 +5702,10 @@ export const ArchiveWorkspaceResponseMessageSchema = z.object({
     // An undo stopped this archive before it finished; `error` carries the reason.
     canceled: z.boolean().optional(),
   }),
+});
+
+export const WorkspaceArchiveApplyResponseSchema = ArchiveWorkspaceResponseMessageSchema.extend({
+  type: z.literal("workspace.archive.apply.response"),
 });
 
 export const FetchAgentResponseMessageSchema = z.object({
@@ -8609,6 +8661,9 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceBaseBranchSetResponseSchema,
   WorkspaceRecoveryInspectResponseSchema,
   WorkspaceRecoveryRestoreResponseSchema,
+  WorkspaceArchiveInspectResponseSchema,
+  WorkspaceArchiveApplyResponseSchema,
+  WorkspaceWorktreeCleanResponseSchema,
   WorkspaceRecordsDeleteResponseSchema,
   WorkspaceArchiveListResponseSchema,
   WorkspaceArchiveUndoResponseSchema,

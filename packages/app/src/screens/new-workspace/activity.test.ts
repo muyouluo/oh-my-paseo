@@ -84,3 +84,21 @@ describe("New workspace activity", () => {
     expect(input[0].workspaceKey).toBe("old");
   });
 });
+
+it("lists each request independently without losing concurrent work", () => {
+  const at = new Date(100);
+  const mixed = source("one", {
+    statusBucket: "needs_input",
+    conversations: {
+      counts: { needs_input: 1, attention: 1, running: 2, failed: 0, waiting: 0, done: 0 },
+      review: [
+        { agentId: "result", title: "Tests", at, status: "attention" },
+        { agentId: "ask", title: "Run", at, status: "needs_input" },
+      ],
+    },
+  });
+  const result = workspaceActivity([mixed]);
+  expect(result.review.map((row) => row.reviewChat?.agentId)).toEqual(["ask", "result"]);
+  expect(result.active).toEqual([mixed]);
+  expect(result.recent).toEqual([mixed]);
+});

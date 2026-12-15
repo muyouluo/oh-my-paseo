@@ -3803,11 +3803,35 @@ export class DaemonClientCore {
     });
   }
 
+  async inspectWorkspaceArchive(workspaceId: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"workspace.archive.inspect.response">({
+      message: { type: "workspace.archive.inspect.request", workspaceId },
+    });
+  }
+
+  async cleanArchivedWorktree(workspaceId: string, archivedAt: string) {
+    return this.sendNamespacedCorrelatedSessionRequest<"workspace.worktree.clean.response">({
+      message: { type: "workspace.worktree.clean.request", workspaceId, archivedAt },
+      timeout: 0,
+    });
+  }
+
   async archiveWorkspace(
     workspaceId: string,
     requestId?: string,
-    options?: { force?: boolean },
+    options?: { force?: boolean; impactRevision?: string },
   ): Promise<ArchiveWorkspacePayload> {
+    if (options?.impactRevision !== undefined) {
+      return this.sendNamespacedCorrelatedSessionRequest<"workspace.archive.apply.response">({
+        requestId,
+        message: {
+          type: "workspace.archive.apply.request",
+          workspaceId,
+          impactRevision: options.impactRevision,
+        },
+        timeout: 0,
+      });
+    }
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {

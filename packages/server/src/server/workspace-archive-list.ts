@@ -1,3 +1,4 @@
+import { managedArchivePath } from "./workspace-archive-safety.js";
 import { scoreTextFields } from "@getpaseo/protocol/search/text-match";
 import type { ArchivedWorkspacePayload, WorkspaceArchiveListRequest } from "./messages.js";
 import type { AgentStorage, StoredAgentRecord } from "./agent/agent-storage.js";
@@ -72,12 +73,12 @@ function matchArchivedWorkspace(input: {
   return agents.length > 0 ? { agents } : null;
 }
 
-function toPayload(input: {
+async function toPayload(input: {
   workspace: ArchivedRecord;
   projectName: string;
   agents: readonly StoredAgentRecord[];
   matched: readonly StoredAgentRecord[];
-}): ArchivedWorkspacePayload {
+}): Promise<ArchivedWorkspacePayload> {
   const latest = input.agents.slice(0, 1);
   const matched = input.matched.filter((agent) => agent !== latest[0]);
   return {
@@ -87,6 +88,7 @@ function toPayload(input: {
     name: resolveWorkspaceDisplayName(input.workspace),
     branch: input.workspace.branch,
     archivedAt: input.workspace.archivedAt,
+    managedWorktreePath: await managedArchivePath(input.workspace),
     agents: [...latest, ...matched.slice(0, MATCHED_AGENT_LIMIT)].map((agent) => ({
       id: agent.id,
       title: agent.title ?? null,
@@ -138,7 +140,7 @@ export async function listArchivedWorkspaces({
       : { agents: [] };
     if (!match) continue;
     if (workspaces.length === request.limit) return { workspaces, hasMore: true };
-    workspaces.push(toPayload({ workspace, projectName, agents, matched: match.agents }));
+    workspaces.push(await toPayload({ workspace, projectName, agents, matched: match.agents }));
   }
   return { workspaces, hasMore: false };
 }

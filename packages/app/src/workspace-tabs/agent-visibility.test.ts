@@ -749,3 +749,30 @@ describe("workspace agent visibility", () => {
     });
   });
 });
+
+it("skips sorting other workspaces and orders new local conversations", () => {
+  let reads = 0;
+  const make = (id: string, workspaceId: string) => makeAgent({ id, workspaceId, cwd: "/shared" });
+  const first = make("a", "one");
+  const created = first.createdAt;
+  Object.defineProperty(first, "createdAt", {
+    get: () => {
+      reads++;
+      return created;
+    },
+  });
+  const sessionAgents = new Map([
+    ["a", first],
+    ["b", make("b", "two")],
+  ]);
+  const visible = (workspaceId: string) =>
+    deriveWorkspaceAgentVisibility({ workspaceId, sessionAgents });
+  expect([...visible("one").autoOpenAgentIds]).toEqual(["a"]);
+  expect([...visible("two").autoOpenAgentIds]).toEqual(["b"]);
+  expect(reads).toBe(0);
+  const updated = new Map(sessionAgents).set("c", make("c", "one"));
+  expect([
+    ...deriveWorkspaceAgentVisibility({ workspaceId: "one", sessionAgents: updated })
+      .autoOpenAgentIds,
+  ]).toEqual(["a", "c"]);
+});

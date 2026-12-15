@@ -3,6 +3,17 @@ import { pluginSettings } from "./plugin-settings";
 
 export const ja: TranslationResources = {
   archiveBin: {
+    archiveWorkspace: "ワークスペースをアーカイブ",
+    impact:
+      "{{workspaces}} 件のワークスペースの会話 {{chats}} 件をアーカイブしますか？実行中の {{running}} 件と確認待ちの {{pending}} 件を停止し、ターミナル {{terminals}} 件を閉じます。ファイルと履歴は保持されます。",
+    archiveUpgrade: "ファイルを保持してアーカイブするにはホストを更新してください。",
+    archiveChanged: "状態が変わりました。もう一度確認してください。",
+    clean: "作業ツリーを削除",
+    cleanPrompt:
+      "この Git 作業ツリーのディレクトリを削除しますか？ブランチとアーカイブは保持されます。元に戻せません。\n\n{{path}}",
+    cleaned: "作業ツリーを削除し、アーカイブを保持しました。",
+    cleanBlocked:
+      "削除できません。使用中か、未コミット、未追跡、無視されたファイルがないか確認してください。",
     title: "アーカイブ",
     deleteChat: "会話を削除",
     deleteWorkspace: "ワークスペースを削除",

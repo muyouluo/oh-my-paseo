@@ -2,6 +2,17 @@ import { pluginGallery } from "./plugin-gallery";
 
 export const en = {
   archiveBin: {
+    archiveWorkspace: "Archive workspace",
+    impact:
+      "Archive {{chats}} conversations across {{workspaces}} workspaces? Running ({{running}}) and waiting ({{pending}}) conversations will stop. Terminals to close: {{terminals}}. Files and history will be kept.",
+    archiveUpgrade: "Update the host to archive without removing workspace files.",
+    archiveChanged: "Workspace activity changed. Review the archive again.",
+    clean: "Remove worktree",
+    cleanPrompt:
+      "Remove this Git worktree directory? The branch and archive will remain. This cannot be undone.\n\n{{path}}",
+    cleaned: "Worktree removed. Archive kept.",
+    cleanBlocked:
+      "Worktree not removed. Check for active workspaces and uncommitted, untracked or ignored files.",
     title: "Archive",
     deleteChat: "Delete conversation",
     deleteWorkspace: "Delete workspace",

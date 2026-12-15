@@ -6,6 +6,8 @@ import { create } from "zustand";
 import { useShallow } from "zustand/shallow";
 import Archive from "lucide-react-native/icons/archive";
 import ArchiveRestore from "lucide-react-native/icons/archive-restore";
+import FolderMinus from "lucide-react-native/icons/folder-minus";
+import { confirmDialog } from "@/utils/confirm-dialog";
 import Trash from "lucide-react-native/icons/trash";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { DensityIcon } from "@/components/ui/density-icon";
@@ -268,6 +270,39 @@ function RecordRow({ item, host, close }: { item: Entry; host?: string; close: (
       setSaving(false);
     }
   }, [item, serverId, t, toast, close]);
+  const cleanWorktree = useCallback(async () => {
+    if ("id" in item || !item.managedWorktreePath) return;
+    setSaving(true);
+    try {
+      const label = t("archiveBin.clean");
+      if (
+        !(await confirmDialog({
+          title: label,
+          message: t("archiveBin.cleanPrompt", { path: item.managedWorktreePath }),
+          confirmLabel: label,
+          cancelLabel: t("common.actions.cancel"),
+          destructive: true,
+        }))
+      )
+        return;
+      const client = getHostRuntimeStore().getClient(serverId);
+      if (!client) {
+        toast.error(t("sidebar.workspace.toasts.hostDisconnected"));
+        return;
+      }
+      const { removed } = await client.cleanArchivedWorktree(
+        workspaceId,
+        item.archivedAt.toISOString(),
+      );
+      if (removed) toast.show(t("archiveBin.cleaned"));
+      else toast.error(t("archiveBin.cleanBlocked"));
+      refreshArchives(serverId);
+    } catch {
+      toast.error(t("archiveBin.cleanBlocked"));
+    } finally {
+      setSaving(false);
+    }
+  }, [item, serverId, workspaceId, t, toast]);
   const deleteEntry = useCallback(async () => {
     setSaving(true);
     try {
@@ -309,6 +344,19 @@ function RecordRow({ item, host, close }: { item: Entry; host?: string; close: (
       >
         <DensityIcon icon={ArchiveRestore} size="sm" color="foreground" />
       </PressHighlight>
+      {!chat && item.managedWorktreePath ? (
+        <PressHighlight
+          testID={"archive-clean-" + key}
+          onPress={cleanWorktree}
+          disabled={saving}
+          accessibilityLabel={t("archiveBin.clean") + " · " + name}
+          accessibilityRole="button"
+          style={styles.action}
+          highlightStyle={styles.hover}
+        >
+          <DensityIcon icon={FolderMinus} size="sm" color="foreground" />
+        </PressHighlight>
+      ) : null}
       <PressHighlight
         testID={"archive-delete-" + key}
         onPress={deleteEntry}

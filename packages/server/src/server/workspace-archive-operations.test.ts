@@ -108,6 +108,20 @@ describe("WorkspaceArchiveOperations", () => {
     expect(order).toEqual(["archive stopped", "restore"]);
   });
 
+  test("a checked archive cannot join a legacy checkout removal", async () => {
+    const operations = new WorkspaceArchiveOperations();
+    const archive = parkedArchive([]);
+    const first = operations.archive("ws", archive.run);
+    try {
+      await expect(operations.archive("ws", archive.run, false, "revision")).rejects.toThrow(
+        "workspace_archive_changed",
+      );
+    } finally {
+      archive.release();
+      await first;
+    }
+  });
+
   test("a second archive while one runs joins it instead of archiving twice", async () => {
     const operations = new WorkspaceArchiveOperations();
     const archive = parkedArchive(["agent-a"]);

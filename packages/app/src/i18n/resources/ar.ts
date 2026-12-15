@@ -3,6 +3,17 @@ import { pluginSettings } from "./plugin-settings";
 
 export const ar: TranslationResources = {
   archiveBin: {
+    archiveWorkspace: "أرشفة مساحة العمل",
+    impact:
+      "أرشفة {{chats}} محادثة في {{workspaces}} مساحة عمل؟ ستتوقف المحادثات الجارية ({{running}}) والمعلّقة ({{pending}}) وستُغلق {{terminals}} طرفية. ستبقى الملفات والسجل.",
+    archiveUpgrade: "حدّث المضيف للأرشفة مع الاحتفاظ بالملفات.",
+    archiveChanged: "تغيّر النشاط. أكّد الأرشفة مجددًا.",
+    clean: "إزالة شجرة العمل",
+    cleanPrompt:
+      "إزالة مجلد شجرة عمل Git هذا؟ سيبقى الفرع والأرشيف. لا يمكن التراجع عن هذا الإجراء.\n\n{{path}}",
+    cleaned: "أُزيلت شجرة العمل وبقي الأرشيف.",
+    cleanBlocked:
+      "تعذّرت إزالة شجرة العمل. تحقّق من استخدامها أو وجود ملفات غير مثبّتة أو غير متتبّعة أو متجاهلة.",
     title: "الأرشيف",
     deleteChat: "حذف المحادثة",
     deleteWorkspace: "حذف مساحة العمل",
