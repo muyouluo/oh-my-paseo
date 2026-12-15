@@ -55,7 +55,7 @@ export const es: TranslationResources = {
     color: "Color",
     failed: "No se pudo guardar. Inténtalo de nuevo.",
     history: "Conversaciones archivadas",
-    showBrand: "Mostrar marcas de modelos",
+    showBrand: "Mostrar iconos de agentes en las pestañas",
     more: "Más acciones",
     rename: "Renombrar conversación",
   },

@@ -55,7 +55,7 @@ export const ptBR: TranslationResources = {
     color: "Cor",
     failed: "Não foi possível salvar. Tente novamente.",
     history: "Conversas arquivadas",
-    showBrand: "Exibir logos dos modelos",
+    showBrand: "Mostrar ícones dos agentes nas abas",
     more: "Mais ações",
     rename: "Renomear conversa",
   },

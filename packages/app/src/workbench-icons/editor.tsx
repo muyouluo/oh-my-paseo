@@ -22,7 +22,6 @@ import {
   isTheme,
   iconKey,
   optionsFor,
-  workspaceSymbols,
   type IconTheme,
 } from "./catalog";
 
@@ -55,14 +54,21 @@ function EntityEditor(props: Identity) {
     (choice: IconTheme) => {
       const used = new Set<string>();
       const session = useSessionStore.getState().sessions[serverId];
-      if (agentId && session)
+      if (agentId && session) {
         for (const agent of session.agents.values()) {
           if (agent.workspaceId !== workspaceId || agent.archivedAt) continue;
           const icon = storedSymbol(agent.metadata);
           if (icon) used.add(icon);
         }
-      const options = agentId ? optionsFor(choice) : workspaceSymbols;
-      void pick(chooseSymbol(options, used, String(Math.random()), name));
+      } else if (session) {
+        const projectId = session.workspaces.get(workspaceId)?.projectId;
+        for (const workspace of session.workspaces.values()) {
+          if (workspace.projectId !== projectId) continue;
+          const icon = storedSymbol(workspace.metadata, true);
+          if (icon) used.add(icon);
+        }
+      }
+      void pick(chooseSymbol(optionsFor(choice), used, String(Math.random()), name));
     },
     [pick, agentId, workspaceId, serverId, name],
   );
@@ -74,13 +80,7 @@ function EntityEditor(props: Identity) {
       desktopMaxWidth={408}
       testID="entity-icon-editor"
     >
-      <SymbolPicker
-        theme={theme}
-        workspace={!agentId}
-        selected={name}
-        pick={pick}
-        shuffle={shuffle}
-      />
+      <SymbolPicker theme={theme} selected={name} pick={pick} shuffle={shuffle} />
     </AdaptiveModalSheet>
   );
 }

@@ -25,14 +25,12 @@ async function pressProjectRow(rows: Locator) {
 }
 
 async function pressWorkspaceRow(rows: Locator) {
-  const solidScrimStop = rows
-    .nth(0)
-    .getByTestId("sidebar-workspace-trailing-scrim")
-    .locator("stop")
-    .nth(1);
-  const hoverScrimColor = await solidScrimStop.getAttribute("stop-color");
+  const row = rows.first();
+  await expect(row.locator('[data-testid^="sidebar-workspace-archive-button-"]')).toBeVisible();
+  const background = () => row.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const hoverColor = await background();
   await rows.page().mouse.down();
-  await expect.poll(() => solidScrimStop.getAttribute("stop-color")).not.toBe(hoverScrimColor);
+  await expect.poll(background).not.toBe(hoverColor);
 }
 
 async function pressOpensWorkspaceRow(rows: Locator) {
@@ -54,10 +52,10 @@ async function quickDragFirstRowAfterSecond(
   const target = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
 
   await page.mouse.move(source.x, source.y);
-  const trailingScrim = rows.nth(0).getByTestId("sidebar-workspace-trailing-scrim");
+  const archive = rows.first().locator('[data-testid^="sidebar-workspace-archive-button-"]');
   await pressRow(rows);
   await page.mouse.move(source.x, source.y + 7);
-  await expect(trailingScrim).toHaveCount(0);
+  await expect(archive).toHaveCount(0);
   await page.mouse.move(target.x, target.y, { steps: 4 });
   await finishSidebarDrag(page);
 
@@ -108,7 +106,7 @@ test("projects and pinned chats reorder while ordinary workspaces stay newest fi
     const firstProjectTestId = `sidebar-project-row-${projectEquivalenceViewKey(firstProject.projectKey)}`;
     const secondProjectTestId = `sidebar-project-row-${projectEquivalenceViewKey(secondProject.projectKey)}`;
     await quickDragFirstRowAfterSecond(
-      page.locator(`[data-testid="${firstProjectTestId}"], [data-testid="${secondProjectTestId}"]`),
+      page.getByTestId(firstProjectTestId).or(page.getByTestId(secondProjectTestId)),
       pressProjectRow,
     );
     const firstWorkspaceTestId = `sidebar-workspace-row-${getServerId()}:${firstProject.workspaceId}`;

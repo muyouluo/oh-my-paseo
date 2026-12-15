@@ -53,7 +53,7 @@ export const zhCN: TranslationResources = {
     color: "颜色",
     failed: "保存失败，请重试",
     history: "已归档会话",
-    showBrand: "查看模型品牌图标",
+    showBrand: "在页签中显示智能体图标",
     more: "更多操作",
     rename: "重命名会话",
   },

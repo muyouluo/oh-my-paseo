@@ -936,9 +936,7 @@ function StatusWorkspaceRowInnerContent({
           showKebab: showKebabInSlot,
           showArchiveButton,
           showArchivingSpinner,
-          showScrim,
           renderSlot,
-          reserveSlotWidth,
         } = resolveTrailingActionVisibility({
           workspace,
           trailing,
@@ -1032,8 +1030,6 @@ function StatusWorkspaceRowInnerContent({
                     showKebab={showKebabInSlot}
                     showArchiveButton={showArchiveButton}
                     showArchivingSpinner={showArchivingSpinner}
-                    showScrim={showScrim}
-                    reserveSlotWidth={reserveSlotWidth}
                     isPinned={isPinned}
                     onTogglePin={onTogglePin}
                     onCopyPath={onCopyPath}
@@ -1067,8 +1063,6 @@ function StatusWorkspaceActionSlot({
   showKebab,
   showArchiveButton,
   showArchivingSpinner,
-  showScrim,
-  reserveSlotWidth,
   isPinned,
   onTogglePin,
   onCopyPath,
@@ -1090,8 +1084,6 @@ function StatusWorkspaceActionSlot({
   showKebab: boolean;
   showArchiveButton: boolean;
   showArchivingSpinner: boolean;
-  showScrim: boolean;
-  reserveSlotWidth: boolean;
   isPinned?: boolean;
   onTogglePin?: () => void;
   onCopyPath?: () => void;
@@ -1108,7 +1100,7 @@ function StatusWorkspaceActionSlot({
 }) {
   const kebab = useOpenKebabMenuVisibility(showKebab);
   return (
-    <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
+    <SidebarWorkspaceTrailingActionSlot>
       <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
         <SidebarWorkspaceTrailingContent
           workspace={workspace}
@@ -1118,7 +1110,6 @@ function StatusWorkspaceActionSlot({
       </SidebarWorkspaceTrailingActionBase>
       <SidebarWorkspaceTrailingActionOverlay
         visible={kebab.showKebab || showArchiveButton}
-        scrimBackdrop={showScrim ? backdrop : undefined}
         workspaceKey={workspace.workspaceKey}
         onArchiveButtonPress={showArchiveButton ? onArchive : undefined}
         showArchiveIndicator={showArchivingSpinner}

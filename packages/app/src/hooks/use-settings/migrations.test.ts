@@ -38,6 +38,19 @@ function createFailingWriteStorage(failingKey: string): Storage {
 }
 
 describe("migrateAppSettings", () => {
+  it("defaults tabs to agent icons once and respects later switches to custom symbols", async () => {
+    const storage = createInMemoryKeyValueStorage();
+    expect(DEFAULT_CLIENT_SETTINGS.showConversationBrands).toBe(true);
+    const previous = { ...settingsWith("steer"), showConversationBrands: false };
+    expect(await migrateAppSettings(previous, storage)).toBe(previous);
+    const upgraded = await migrateAppSettings(previous, storage, undefined, { ohMyPaseo: true });
+    expect(upgraded.showConversationBrands).toBe(true);
+    expect(JSON.parse(storage.entries.get(APP_SETTINGS_KEY)!).showConversationBrands).toBe(true);
+    expect(await migrateAppSettings(previous, storage, undefined, { ohMyPaseo: true })).toBe(
+      previous,
+    );
+  });
+
   it("hides the old workspace time once in Oh My Paseo and respects later opt-ins", async () => {
     const storage = createInMemoryKeyValueStorage();
     const settings: AppSettings = {

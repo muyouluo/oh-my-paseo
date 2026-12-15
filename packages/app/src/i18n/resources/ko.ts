@@ -55,7 +55,7 @@ export const ko: TranslationResources = {
     color: "색상",
     failed: "저장하지 못했습니다. 다시 시도하세요.",
     history: "보관된 대화",
-    showBrand: "모델 로고 표시",
+    showBrand: "탭에 에이전트 아이콘 표시",
     more: "추가 작업",
     rename: "대화 이름 변경",
   },

@@ -41,52 +41,41 @@ export const themes: IconTheme[] = [
   "pixel",
 ];
 export const symbols = Object.values(collections).flat();
-export const workspaceCollections = {
-  bloom: "flower star sprout leaf".split(" "),
-  forest: "trees mountain feather leaf".split(" "),
-  cosmos: "orbit rocket telescope moon".split(" "),
-  quest: "compass map flag gem".split(" "),
-  ocean: "waves anchor sailboat ship".split(" "),
-  pixel: "gamepad code cpu terminal".split(" "),
-  geometry: "box hexagon layers triangle".split(" "),
-};
-export const workspaceSymbols = [
-  "flower",
-  "star",
-  "sprout",
-  "leaf",
-  "trees",
-  "mountain",
-  "feather",
-  "orbit",
-  "rocket",
-  "telescope",
-  "moon",
-  "compass",
-  "map",
-  "flag",
-  "gem",
-  "waves",
-  "anchor",
-  "sailboat",
-  "ship",
-  "gamepad",
-  "code",
-  "cpu",
-  "terminal",
-  "box",
-  "hexagon",
-  "layers",
-  "triangle",
-  "git-branch",
-  "folder",
-  "flask-conical",
-];
+const symbolNames = new Set(symbols);
+
+// Read the old outline names without rewriting saved workspace metadata. Icons already
+// present in the atlas (rocket, compass, etc.) keep their names.
+const legacyWorkspaceIcons = new Map([
+  ["flower", "blossom"],
+  ["sprout", "seedling"],
+  ["leaf", "maple-leaf"],
+  ["trees", "herb"],
+  ["mountain", "sun-behind-cloud"],
+  ["feather", "bird"],
+  ["orbit", "ringed-planet"],
+  ["moon", "crescent-moon"],
+  ["map", "world-map"],
+  ["flag", "castle"],
+  ["gem", "gem-stone"],
+  ["waves", "water-wave"],
+  ["ship", "sailboat"],
+  ["gamepad", "video-game"],
+  ["code", "motif-12"],
+  ["cpu", "robot"],
+  ["terminal", "motif-19"],
+  ["box", "game-die"],
+  ["hexagon", "motif-17"],
+  ["layers", "motif-7"],
+  ["triangle", "motif-16"],
+  ["git-branch", "motif-14"],
+  ["folder", "scroll"],
+  ["flask-conical", "crystal-ball"],
+]);
+
 export function isTheme(value: unknown): value is IconTheme {
   return typeof value === "string" && themes.some((key) => key === value);
 }
-export function optionsFor(theme: IconTheme, workspace = false) {
-  if (workspace) return theme === "mixed" ? workspaceSymbols : workspaceCollections[theme];
+export function optionsFor(theme: IconTheme) {
   return theme === "mixed" ? symbols : collections[theme];
 }
 export function chooseSymbol(
@@ -104,20 +93,23 @@ export function chooseSymbol(
 export const iconKey = "ohMyPaseoIcon";
 export const assignedKey = "ohMyPaseoInitialIcon";
 export function storedSymbol(metadata: Record<string, unknown> | undefined, workspace = false) {
-  const key = metadata?.[iconKey] ?? metadata?.[assignedKey];
-  return typeof key === "string" && (workspace ? workspaceSymbols : symbols).includes(key)
-    ? key
-    : null;
+  for (const key of [metadata?.[iconKey], metadata?.[assignedKey]]) {
+    if (typeof key !== "string") continue;
+    if (symbolNames.has(key)) return key;
+    if (workspace && legacyWorkspaceIcons.has(key)) return legacyWorkspaceIcons.get(key)!;
+  }
+  return null;
 }
 // Resolve pending siblings as a batch, so concurrent mounts never race for the same slot.
 export function allocateSymbols(
   entries: readonly { id: string; metadata?: Record<string, unknown> }[],
   theme: IconTheme,
+  workspace = false,
 ) {
   const assignments = new Map<string, string>();
   const used = new Set<string>();
   for (const entry of entries) {
-    const icon = storedSymbol(entry.metadata);
+    const icon = storedSymbol(entry.metadata, workspace);
     if (icon) {
       assignments.set(entry.id, icon);
       used.add(icon);

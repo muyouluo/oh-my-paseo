@@ -13,8 +13,8 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Shuffle from "lucide-react-native/icons/shuffle";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { Button } from "@/components/ui/button";
-import { themes, optionsFor, type IconTheme, workspaceSymbols } from "./catalog";
-import { SymbolArt, WorkspaceArt } from "./art";
+import { themes, optionsFor, type IconTheme } from "./catalog";
+import { SymbolArt } from "./art";
 
 function ThemeItem({
   value,
@@ -73,12 +73,10 @@ export function ThemeChooser({
 }
 function Cell({
   name,
-  workspace,
   selected,
   pick,
 }: {
   name: string;
-  workspace: boolean;
   selected: boolean;
   pick: (s: string) => void;
 }) {
@@ -92,47 +90,43 @@ function Cell({
       style={[styles.cell, selected && styles.selected]}
       highlightStyle={styles.hover}
     >
-      {workspace ? <WorkspaceArt name={name} /> : <SymbolArt name={name} size={23} />}
+      <SymbolArt name={name} size={23} />
     </PressHighlight>
   );
 }
 const sample = themes.slice(1).flatMap((theme) => optionsFor(theme).slice(0, 3));
 export function Grid({
   theme,
-  workspace = false,
   selected,
   pick,
 }: {
   theme: IconTheme;
-  workspace?: boolean;
   selected?: string;
   pick: (name: string) => void;
 }) {
-  let keys = theme === "mixed" ? sample : optionsFor(theme);
-  if (workspace) keys = workspaceSymbols;
+  const options = theme === "mixed" ? sample : optionsFor(theme);
+  const keys =
+    theme === "mixed" &&
+    selected &&
+    !sample.includes(selected) &&
+    optionsFor(theme).includes(selected)
+      ? [selected, ...options]
+      : options;
   return (
     <View style={styles.grid}>
       {keys.map((name) => (
-        <Cell
-          key={name}
-          name={name}
-          workspace={workspace}
-          selected={name === selected}
-          pick={pick}
-        />
+        <Cell key={name} name={name} selected={name === selected} pick={pick} />
       ))}
     </View>
   );
 }
 export function SymbolPicker({
   theme,
-  workspace,
   selected,
   pick,
   shuffle,
 }: {
   theme: IconTheme;
-  workspace: boolean;
   selected: string;
   pick: (name: string) => void;
   shuffle: (theme: IconTheme) => void;
@@ -142,8 +136,8 @@ export function SymbolPicker({
   const random = useCallback(() => shuffle(tab), [shuffle, tab]);
   return (
     <View style={styles.stack}>
-      {!workspace ? <ThemeChooser value={tab} onChange={setTab} /> : null}
-      <Grid theme={tab} workspace={workspace} selected={selected} pick={pick} />
+      <ThemeChooser value={tab} onChange={setTab} />
+      <Grid theme={tab} selected={selected} pick={pick} />
       <Button variant="outline" onPress={random} testID="shuffle-icon">
         <DensityIcon icon={Shuffle} size="sm" color="foregroundMuted" />
         {t("workbenchIcons.shuffle")}

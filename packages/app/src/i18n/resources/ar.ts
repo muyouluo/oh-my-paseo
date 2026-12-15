@@ -55,7 +55,7 @@ export const ar: TranslationResources = {
     color: "اللون",
     failed: "تعذر الحفظ. حاول مجددًا.",
     history: "المحادثات المؤرشفة",
-    showBrand: "إظهار شعارات النماذج",
+    showBrand: "إظهار أيقونات الوكلاء في علامات التبويب",
     more: "إجراءات أخرى",
     rename: "إعادة تسمية المحادثة",
   },

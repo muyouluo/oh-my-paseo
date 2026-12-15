@@ -13,6 +13,7 @@ import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { resolveCloseAgentTabPolicy } from "@/subagents/policies";
 import { confirmDialog } from "@/utils/confirm-dialog";
+import { useAppSettings } from "@/hooks/use-settings";
 import { editIcon } from "@/workbench-icons/dialogs";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import type { Identity } from "@/workbench-icons/identity";
@@ -105,10 +106,14 @@ export function useConversationActions(
   );
   const archive = useArchiveChat({ serverId, workspaceId, agentId });
   const remove = useDeleteRecords();
+  const {
+    settings: { showConversationBrands },
+  } = useAppSettings();
   return useMemo<WorkspaceTabMenuEntry[]>(() => {
     if (!agentId || !title) return [];
-    const entries: WorkspaceTabMenuEntry[] = [
-      {
+    const entries: WorkspaceTabMenuEntry[] = [];
+    if (!showConversationBrands)
+      entries.push({
         kind: "item",
         key: "chat-icon",
         icon: "palette",
@@ -118,8 +123,7 @@ export function useConversationActions(
           dismiss?.();
           editIcon({ kind: "symbol", agentId, workspaceId, serverId });
         },
-      },
-    ];
+      });
     if (!child)
       entries.push(
         {
@@ -146,8 +150,19 @@ export function useConversationActions(
           },
         },
       );
-    return [{ kind: "separator", key: "chat-actions" }, ...entries];
-  }, [agentId, title, child, archive, remove, serverId, workspaceId, t, dismiss]);
+    return entries.length ? [{ kind: "separator", key: "chat-actions" }, ...entries] : [];
+  }, [
+    agentId,
+    title,
+    child,
+    archive,
+    remove,
+    serverId,
+    workspaceId,
+    t,
+    dismiss,
+    showConversationBrands,
+  ]);
 }
 const styles = StyleSheet.create((theme) => ({
   undo: { flexDirection: "row", alignItems: "center", gap: theme.spacing[3] },

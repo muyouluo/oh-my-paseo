@@ -54,7 +54,7 @@ export const en = {
     color: "Color",
     failed: "Could not save. Please try again.",
     history: "Archived conversations",
-    showBrand: "Show model brand icons",
+    showBrand: "Show agent icons in tabs",
     more: "More actions",
     rename: "Rename conversation",
   },

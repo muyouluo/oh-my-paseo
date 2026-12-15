@@ -55,7 +55,7 @@ export const fr: TranslationResources = {
     color: "Couleur",
     failed: "Échec de l’enregistrement. Réessayez.",
     history: "Conversations archivées",
-    showBrand: "Afficher les marques des modèles",
+    showBrand: "Afficher les icônes des agents dans les onglets",
     more: "Plus d’actions",
     rename: "Renommer la conversation",
   },

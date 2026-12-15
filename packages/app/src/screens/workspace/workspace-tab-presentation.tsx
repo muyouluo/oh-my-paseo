@@ -151,6 +151,7 @@ export function WorkspaceTabIcon({
 }: WorkspaceTabIconProps): ReactElement {
   const Icon = presentation.icon;
   const iconColor = active ? styles.iconActive.color : styles.iconInactive.color;
+  const glyph = <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />;
   return (
     <StatusIcon
       statusBucket={presentation.statusBucket}
@@ -158,11 +159,7 @@ export function WorkspaceTabIcon({
       statusDotBorderColor={statusDotBorderColor}
       backdrop={backdrop}
     >
-      {presentation.chat ? (
-        <ChatGlyph {...presentation.chat} />
-      ) : (
-        <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />
-      )}
+      {presentation.chat ? <ChatGlyph {...presentation.chat}>{glyph}</ChatGlyph> : glyph}
     </StatusIcon>
   );
 }

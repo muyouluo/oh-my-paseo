@@ -118,16 +118,19 @@ function ArchivedRowTrailing({
   const revealsWithoutHover = useRevealsWithoutHover();
   const kebab = useOpenKebabMenuVisibility((isHovered || revealsWithoutHover) && !unarchiving);
   return (
-    <SidebarWorkspaceTrailingActionSlot reserveWidth>
+    <SidebarWorkspaceTrailingActionSlot>
       {/* A touch screen shows the menu all the time, so the time steps aside for it. */}
       <View style={revealsWithoutHover ? styles.timeBesideMenu : undefined}>
-        <SidebarWorkspaceTrailingActionBase presentation={unarchiving ? "hidden" : "visible"}>
+        <SidebarWorkspaceTrailingActionBase
+          presentation={
+            unarchiving || (kebab.showKebab && !revealsWithoutHover) ? "hidden" : "visible"
+          }
+        >
           <WorkspaceTimestamp enteredAt={workspace.archivedAt} backdrop={backdrop} />
         </SidebarWorkspaceTrailingActionBase>
       </View>
       <SidebarWorkspaceTrailingActionOverlay
         visible={kebab.showKebab}
-        scrimBackdrop={isHovered && !revealsWithoutHover ? backdrop : undefined}
         workspaceKey={workspace.key}
         showArchiveIndicator={unarchiving}
         indicatorLabel={t("sidebar.archived.unarchiving")}
@@ -319,7 +322,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,
-    marginTop: bySizing({ touch: -6, pointer: 0 }),
     marginRight: bySizing({ touch: -14, pointer: -7 }),
   },
   triggerHovered: {

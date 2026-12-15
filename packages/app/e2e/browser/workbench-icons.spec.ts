@@ -14,7 +14,14 @@ import {
   seedMockAgentWorkspace,
   seedRunningMockAgentWorkspace,
 } from "../support/helpers/mock-agent";
+import { closeSidebarDisplayPreferences, openSidebarDisplayPage } from "../support/helpers/sidebar";
 import { getServerId } from "../support/helpers/server-id";
+
+async function toggleAgentIcons(page: Page) {
+  await openSidebarDisplayPage(page, "sidebar-display-show");
+  await page.getByTestId("sidebar-model-brands").click();
+  await closeSidebarDisplayPreferences(page);
+}
 
 function trackQueueErrors(page: Page) {
   const failures: string[] = [];
@@ -53,6 +60,13 @@ test("restores the conversation icon from archived history and supports the bran
       .getByTestId("user-message")
       .filter({ hasText: "Keep this line in the history" });
     await expect(message).toBeVisible();
+    await expect(chat.getByTestId(/^symbol-/)).toHaveCount(0);
+    await expect(chat.locator("svg").first()).toBeVisible();
+    await chat.click({ button: "right" });
+    await expect(page.getByTestId("workspace-chat-archive")).toBeVisible();
+    await expect(page.getByTestId("workspace-chat-icon")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await toggleAgentIcons(page);
     await chat.click({ button: "right" });
     await page.getByTestId("workspace-chat-icon").click();
     await page.getByTestId("icon-choice-rocket").click();
@@ -209,6 +223,9 @@ test("workspace tabs own conversations, icon sync, archive and undo", async ({
     await first.click();
     await expect(first).toHaveAttribute("aria-selected", "true");
     await expect(first).toBeVisible();
+    await expect(row.getByTestId(/^symbol-/)).toBeVisible();
+    await expect(first.getByTestId(/^symbol-/)).toHaveCount(0);
+    await toggleAgentIcons(page);
     await first.click({ button: "right" });
     for (const id of [
       "workspace-tab-context-agent_" + seed.agentId + "-rename",
@@ -238,7 +255,10 @@ test("workspace tabs own conversations, icon sync, archive and undo", async ({
     await row.click({ button: "right" });
     await expect(page.getByTestId("sidebar-workspace-icon").locator("svg")).toBeVisible();
     await page.getByTestId("sidebar-workspace-icon").click();
-    await page.getByTestId("icon-choice-compass").click();
+    await page.getByTestId("icon-theme-picker").click();
+    await page.getByTestId("icon-theme-ocean").click();
+    await page.getByTestId("icon-choice-dolphin").click();
+    await expect(row.getByTestId("symbol-dolphin")).toBeVisible();
     await project.click({ button: "right" });
     await expect(page.getByTestId("sidebar-project-icon").locator("svg")).toBeVisible();
     await page.getByTestId("sidebar-project-icon").click();
@@ -249,6 +269,7 @@ test("workspace tabs own conversations, icon sync, archive and undo", async ({
     await expect(project.getByTestId("symbol-owl")).toBeVisible();
     await page.reload();
     await expect(first.getByTestId("symbol-fox")).toBeVisible({ timeout: 20000 });
+    await expect(row.getByTestId("symbol-dolphin")).toBeVisible();
     await expect(project.getByTestId("symbol-owl")).toBeVisible();
     await first.click();
     await page.mouse.move(600, 350);
@@ -273,6 +294,15 @@ test("workspace tabs own conversations, icon sync, archive and undo", async ({
       await peer.routeWebSocket(/:6767\b/, (socket) => socket.close());
       await gotoWorkspace(peer, seed.workspaceId);
       const clone = peer.getByTestId("workspace-tab-agent_" + seed.agentId);
+      await expect(clone).toBeVisible({ timeout: 15000 });
+      await expect(clone.getByTestId(/^symbol-/)).toHaveCount(0);
+      await expect(
+        peer
+          .getByTestId("sidebar-workspace-row-" + key)
+          .first()
+          .getByTestId("symbol-dolphin"),
+      ).toBeVisible();
+      await toggleAgentIcons(peer);
       await expect(clone.getByTestId("symbol-fox")).toBeVisible({ timeout: 15000 });
       await expect(
         peer

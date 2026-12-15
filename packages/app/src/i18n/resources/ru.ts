@@ -55,7 +55,7 @@ export const ru: TranslationResources = {
     color: "Цвет",
     failed: "Не удалось сохранить. Повторите попытку.",
     history: "Архив чатов",
-    showBrand: "Показывать логотипы моделей",
+    showBrand: "Значки агентов на вкладках",
     more: "Другие действия",
     rename: "Переименовать чат",
   },

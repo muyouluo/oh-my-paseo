@@ -24,6 +24,10 @@ const OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION = "oh-my-paseo-sidebar-project";
 // Apply the quieter default once so explicitly enabling it later survives a restart.
 const OH_MY_PASEO_HIDE_WORKSPACE_TIME = "oh-my-paseo-hide-workspace-time";
 
+// R18 persisted false even for untouched profiles. Change the default once, keeping
+// all saved conversation symbols available when the user switches back.
+const OH_MY_PASEO_AGENT_ICONS = "oh-my-paseo-agent-icons";
+
 /**
  * Brings stored settings up to date, returning what the caller should use. Owns both writes so
  * the marker can only ever be written after the settings it describes: a failed marker write
@@ -58,20 +62,29 @@ export async function migrateAppSettings(
     addedMigration = true;
   }
 
-  if (options.ohMyPaseo && !applied.has(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION)) {
-    if (!migrated.sidebarRowItems.project) {
-      migrated = { ...migrated, sidebarRowItems: { ...migrated.sidebarRowItems, project: true } };
+  if (options.ohMyPaseo) {
+    if (!applied.has(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION)) {
+      if (!migrated.sidebarRowItems.project) {
+        migrated = { ...migrated, sidebarRowItems: { ...migrated.sidebarRowItems, project: true } };
+      }
+      applied.add(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION);
+      addedMigration = true;
     }
-    applied.add(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION);
-    addedMigration = true;
-  }
 
-  if (options.ohMyPaseo && !applied.has(OH_MY_PASEO_HIDE_WORKSPACE_TIME)) {
-    if (migrated.sidebarWorkspaceTrailing === "timestamp") {
-      migrated = { ...migrated, sidebarWorkspaceTrailing: "none" };
+    if (!applied.has(OH_MY_PASEO_HIDE_WORKSPACE_TIME)) {
+      if (migrated.sidebarWorkspaceTrailing === "timestamp") {
+        migrated = { ...migrated, sidebarWorkspaceTrailing: "none" };
+      }
+      applied.add(OH_MY_PASEO_HIDE_WORKSPACE_TIME);
+      addedMigration = true;
     }
-    applied.add(OH_MY_PASEO_HIDE_WORKSPACE_TIME);
-    addedMigration = true;
+
+    if (!applied.has(OH_MY_PASEO_AGENT_ICONS)) {
+      if (!migrated.showConversationBrands)
+        migrated = { ...migrated, showConversationBrands: true };
+      applied.add(OH_MY_PASEO_AGENT_ICONS);
+      addedMigration = true;
+    }
   }
 
   if (!addedMigration) {

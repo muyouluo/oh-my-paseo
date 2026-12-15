@@ -9,6 +9,7 @@ import {
   createWorktreeViaDaemon,
   openProjectViaDaemon,
 } from "../support/helpers/new-workspace";
+import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { getServerId } from "../support/helpers/server-id";
 import { expectWorkspaceAbsentFromSidebar } from "../support/helpers/sidebar";
 import { buildHostAgentDetailRoute } from "@/utils/host-routes";
@@ -148,16 +149,41 @@ test.describe("Workspace archive undo", () => {
     return worktree;
   }
 
-  test("the hover archive button overlays the title instead of narrowing it", async ({ page }) => {
-    const worktree = await seedWorktree(page, "archive-button-overlay");
+  test("hover actions keep a long title clear without a mask or layout shift", async ({ page }) => {
+    const worktree = await seedWorktree(page, "a-long-workspace-title-that-will-be-truncated");
+    await resizeSidebarToMinimum(page);
 
     await page.mouse.move(0, 0);
     await expect(rowArchiveButton(page, worktree.workspaceId)).toHaveCount(0);
     const restingWidth = await workspaceTitleWidth(page, worktree.workspaceId);
 
-    await workspaceRow(page, worktree.workspaceId).hover();
-    await expect(rowArchiveButton(page, worktree.workspaceId)).toBeVisible();
-    await expect(page.getByTestId("sidebar-workspace-trailing-scrim")).toBeVisible();
+    const row = workspaceRow(page, worktree.workspaceId);
+    await row.hover();
+    const archive = rowArchiveButton(page, worktree.workspaceId);
+    await expect(archive).toBeVisible();
+    await expect(row.getByTestId("sidebar-workspace-trailing-scrim")).toHaveCount(0);
+    const projectKey = projectEquivalenceViewKey(worktree.projectKey);
+    const [titleBox, archiveBox, addBox, projectAddBox, chevronBox] = await Promise.all([
+      row.locator('[data-testid^="sidebar-workspace-title-"]').boundingBox(),
+      archive.boundingBox(),
+      page.getByTestId(`sidebar-new-chat-${getServerId()}:${worktree.workspaceId}`).boundingBox(),
+      page.getByTestId(`sidebar-project-add-workspace-${projectKey}`).boundingBox(),
+      page.getByTestId(`sidebar-project-chevron-${projectKey}`).boundingBox(),
+    ]);
+    if (!titleBox || !archiveBox || !addBox || !projectAddBox || !chevronBox) {
+      throw new Error("Missing workspace controls");
+    }
+    expect(archiveBox.x + archiveBox.width / 2).toBeCloseTo(
+      projectAddBox.x + projectAddBox.width / 2,
+      1,
+    );
+    expect(addBox.x + addBox.width / 2).toBeCloseTo(chevronBox.x + chevronBox.width / 2, 1);
+    expect(titleBox.width).toBeGreaterThan(0);
+    expect(titleBox.x + titleBox.width).toBeLessThan(archiveBox.x);
+    expect(archiveBox.x + archiveBox.width).toBeLessThanOrEqual(addBox.x);
+    const center = titleBox.y + titleBox.height / 2;
+    expect(archiveBox.y + archiveBox.height / 2).toBeCloseTo(center, 1);
+    expect(addBox.y + addBox.height / 2).toBeCloseTo(center, 1);
     expect(await workspaceTitleWidth(page, worktree.workspaceId)).toBe(restingWidth);
 
     await expect(rowKebab(page, worktree.workspaceId)).toHaveCount(0);

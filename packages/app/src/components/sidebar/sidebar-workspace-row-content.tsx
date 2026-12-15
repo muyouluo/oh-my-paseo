@@ -20,7 +20,8 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProjectStatusIndicator, CornerStatus } from "@/components/sidebar/project-leading-visual";
 import {
   TRAILING_TEXT_END_MARGIN,
-  TRAILING_TEXT_OVERHANG,
+  SIDEBAR_ROW_TITLE_LINE,
+  WORKSPACE_ACTION_WIDTH,
 } from "@/components/sidebar/sidebar-metrics";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import {
@@ -40,12 +41,10 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { WorkspaceHeartbeatCount } from "@/components/sidebar/workspace-heartbeat-count";
 import { WorkspaceWaitingCount } from "@/components/sidebar/workspace-waiting-count";
-import { SIDEBAR_ROW_TITLE_LINE } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import { WorkspaceChatControls } from "@/components/sidebar/open-workspace-chats";
 import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
-import { SCRIM_WIDTH, TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
 import { SidebarWorkspaceArchiveButton } from "@/components/sidebar/sidebar-workspace-menu";
 import { useWorkspaceLabelDefinitions } from "@/workspace-labels";
 
@@ -170,6 +169,7 @@ export function SidebarWorkspaceRowFrame({
       {chatControls ? (
         <WorkspaceChatControls
           workspace={workspace}
+          alignToTitle={!revealsWithoutHover}
           showAdd={!isEditingTitle && (revealsWithoutHover || isHovered)}
         />
       ) : null}
@@ -509,32 +509,22 @@ export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => ({
     lineHeight: 14,
   },
   hidden: { opacity: 0 },
-  // The time or diff ends on the rail's visible edge, past the slot's; the action overlay keeps the
-  // slot's edge and its scrim reaches the text's.
   trailingText: { marginRight: TRAILING_TEXT_END_MARGIN },
-  // Stays position:relative at zero width so the absolutely-positioned action keeps
-  // anchoring to the same right edge whether or not the slot holds anything.
+  // Keep the title and badges outside the action's hit box even before hover.
   trailingActionSlot: {
     position: "relative",
-    minHeight: 20,
+    minWidth: WORKSPACE_ACTION_WIDTH,
+    minHeight: SIDEBAR_ROW_TITLE_LINE,
     flexShrink: 0,
     alignItems: "flex-end",
-    justifyContent: "flex-start",
-  },
-  trailingActionSlotReserved: {
-    position: "relative",
-    minWidth: 18,
-    minHeight: 20,
-    flexShrink: 0,
-    alignItems: "flex-end",
-    justifyContent: "flex-start",
   },
   trailingActionOverlay: {
     position: "absolute",
     top: 0,
     right: 0,
+    height: SIDEBAR_ROW_TITLE_LINE,
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
   },
 }));
 
@@ -548,16 +538,7 @@ export function SidebarWorkspaceShortcutBadge({ number }: { number: number }) {
 
 export type SidebarWorkspaceTrailingPresentation = "visible" | "hidden" | "absent";
 
-/**
- * What the trailing slot shows for a row. Derived in one place because three row renderers
- * share it: the two project-mode rows and the status-mode row. The rule used to be copied
- * into each of them and immediately drifted — one call site kept hiding the diff after the
- * others stopped.
- *
- * The trailing content survives the archive action on hover and fades under the scrim instead of
- * blinking out. Touch has no hover, so its permanent kebab still hides the content outright
- * rather than scrimming an unhovered row whose background doesn't match the gradient.
- */
+/** The archive action temporarily replaces the time or diff without moving the title. */
 export function resolveTrailingActionVisibility({
   workspace,
   trailing,
@@ -581,68 +562,29 @@ export function resolveTrailingActionVisibility({
   showKebab: boolean;
   showArchiveButton: boolean;
   showArchivingSpinner: boolean;
-  showScrim: boolean;
   renderSlot: boolean;
-  reserveSlotWidth: boolean;
 } {
   const hasTrailing = hasSidebarWorkspaceTrailing({ workspace, trailing });
   const allowRowActions = hasArchiveAction && !isSelectionMode;
-  // Touch permanently replaces the stats with the menu. Only temporary shortcut hints and the
-  // archiving spinner conceal content while retaining its width, so desktop rows do not shift.
   const hasContent = hasTrailing && !(allowRowActions && isTouchPlatform);
-  // The slot only holds width for something that permanently sits in it. Trailing content
-  // does; the kebab only does on touch, where there is no hover for it to appear on and so
-  // no scrim to let it overlay the title. Keeping this invariant across archiving ensures the
-  // title column never changes width.
-  const reserveSlotWidth = hasContent || (allowRowActions && isTouchPlatform);
-
-  if (showArchiveIndicator) {
-    return {
-      trailingPresentation: hasContent ? "hidden" : "absent",
-      showKebab: false,
-      showArchiveButton: false,
-      showArchivingSpinner: true,
-      // On a pointer row without trailing content, scrim the title tail behind the spinner
-      // using the row's current backdrop so the title never reflows.
-      showScrim: !hasContent && !isTouchPlatform,
-      renderSlot: true,
-      reserveSlotWidth,
-    };
-  }
-
-  const showKebab = allowRowActions && isTouchPlatform && !showShortcut;
-  const showArchiveButton = allowRowActions && !isTouchPlatform && isHovered && !showShortcut;
+  const showActions = allowRowActions && !showShortcut && !showArchiveIndicator;
+  const showArchiveButton = showActions && !isTouchPlatform && isHovered;
   let trailingPresentation: SidebarWorkspaceTrailingPresentation = "absent";
-  if (hasContent) trailingPresentation = showShortcut ? "hidden" : "visible";
+  if (hasContent) {
+    trailingPresentation =
+      showShortcut || showArchiveButton || showArchiveIndicator ? "hidden" : "visible";
+  }
   return {
     trailingPresentation,
-    showKebab,
+    showKebab: showActions && isTouchPlatform,
     showArchiveButton,
-    showArchivingSpinner: false,
-    showScrim: showArchiveButton,
-    renderSlot: allowRowActions || hasTrailing,
-    reserveSlotWidth,
+    showArchivingSpinner: showArchiveIndicator,
+    renderSlot: allowRowActions || hasTrailing || showArchiveIndicator,
   };
 }
 
-export function SidebarWorkspaceTrailingActionSlot({
-  reserveWidth,
-  children,
-}: {
-  reserveWidth: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <View
-      style={
-        reserveWidth
-          ? sidebarWorkspaceRowStyles.trailingActionSlotReserved
-          : sidebarWorkspaceRowStyles.trailingActionSlot
-      }
-    >
-      {children}
-    </View>
-  );
+export function SidebarWorkspaceTrailingActionSlot({ children }: { children: ReactNode }) {
+  return <View style={sidebarWorkspaceRowStyles.trailingActionSlot}>{children}</View>;
 }
 
 export function SidebarWorkspaceTrailingActionBase({
@@ -667,7 +609,6 @@ export function SidebarWorkspaceTrailingActionBase({
 
 export function SidebarWorkspaceTrailingActionOverlay({
   visible,
-  scrimBackdrop,
   workspaceKey,
   onArchiveButtonPress,
   showArchiveIndicator = false,
@@ -675,10 +616,7 @@ export function SidebarWorkspaceTrailingActionOverlay({
   children,
 }: {
   visible: boolean;
-  /** Fade the row into the trailing action when something (the diff stat) is still rendered behind it. */
-  scrimBackdrop?: SidebarSurfaceBackdrop;
   workspaceKey: string;
-  /** Overlays the title without changing the row width. */
   onArchiveButtonPress?: () => void;
   /** Replaces hover actions with a neutral spinner in the same trailing slot. */
   showArchiveIndicator?: boolean;
@@ -689,51 +627,32 @@ export function SidebarWorkspaceTrailingActionOverlay({
   const { t } = useTranslation();
   if (showArchiveIndicator) {
     return (
-      <>
-        {scrimBackdrop ? (
-          <TrailingActionScrim
-            backdrop={scrimBackdrop}
-            width={SCRIM_WIDTH}
-            overhang={TRAILING_TEXT_OVERHANG}
-            testID="sidebar-workspace-trailing-scrim"
+      <View
+        style={sidebarWorkspaceRowStyles.trailingActionOverlay}
+        testID="workspace-archive-pending-indicator"
+      >
+        <View style={styles.archivingSpinnerSlot}>
+          <ThemedLoadingSpinner
+            size={14}
+            uniProps={foregroundMutedColorMapping}
+            accessibilityLabel={indicatorLabel ?? t("sidebar.workspace.actions.archiving")}
           />
-        ) : null}
-        <View
-          style={sidebarWorkspaceRowStyles.trailingActionOverlay}
-          testID="workspace-archive-pending-indicator"
-        >
-          <View style={styles.archivingSpinnerSlot}>
-            <ThemedLoadingSpinner
-              size={14}
-              uniProps={foregroundMutedColorMapping}
-              accessibilityLabel={indicatorLabel ?? t("sidebar.workspace.actions.archiving")}
-            />
-          </View>
         </View>
-      </>
+      </View>
     );
   }
   if (!visible || (!children && !onArchiveButtonPress)) return null;
   return (
-    <>
-      {scrimBackdrop ? (
-        <TrailingActionScrim
-          backdrop={scrimBackdrop}
-          width={SCRIM_WIDTH}
-          overhang={TRAILING_TEXT_OVERHANG}
-          testID="sidebar-workspace-trailing-scrim"
+    <View style={sidebarWorkspaceRowStyles.trailingActionOverlay}>
+      {onArchiveButtonPress ? (
+        <SidebarWorkspaceArchiveButton
+          workspaceKey={workspaceKey}
+          onArchive={onArchiveButtonPress}
         />
-      ) : null}
-      <View style={sidebarWorkspaceRowStyles.trailingActionOverlay}>
-        {onArchiveButtonPress ? (
-          <SidebarWorkspaceArchiveButton
-            workspaceKey={workspaceKey}
-            onArchive={onArchiveButtonPress}
-          />
-        ) : null}
-        {children}
-      </View>
-    </>
+      ) : (
+        children
+      )}
+    </View>
   );
 }
 
@@ -757,7 +676,7 @@ const styles = StyleSheet.create((theme) => ({
     opacity: 0.55,
   },
   archivingSpinnerSlot: {
-    width: 18,
+    width: WORKSPACE_ACTION_WIDTH,
     height: TITLE_LINE_HEIGHT,
     alignItems: "center",
     justifyContent: "center",

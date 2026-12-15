@@ -2,6 +2,7 @@ import { chatRowStyles } from "@/components/sidebar/open-workspace-chats";
 import {
   SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_ROW_PADDING,
+  SIDEBAR_PROJECT_ACTION_SIZE,
   SIDEBAR_TRAILING_CONTROL_GAP,
 } from "@/components/sidebar/sidebar-metrics";
 import { SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
@@ -167,7 +168,7 @@ import type { HostBadgeModel } from "@/hosts/appearance";
 import { useHostBadges } from "@/hosts/use-host-badges";
 import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
-import { bySizing, TOUCH_TARGET } from "@/components/ui/control-geometry";
+import { bySizing } from "@/components/ui/control-geometry";
 
 const workspaceKeyExtractor = (workspace: SidebarWorkspacePlacement) => workspace.workspaceKey;
 
@@ -646,9 +647,7 @@ function WorkspaceRowRightGroup({
     showKebab: showKebabInSlot,
     showArchiveButton,
     showArchivingSpinner,
-    showScrim,
     renderSlot,
-    reserveSlotWidth,
   } = resolveTrailingActionVisibility({
     workspace,
     trailing,
@@ -667,7 +666,7 @@ function WorkspaceRowRightGroup({
         <Text style={styles.workspaceCreatingText}>{t("sidebar.workspace.status.creating")}</Text>
       ) : null}
       {renderSlot ? (
-        <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
+        <SidebarWorkspaceTrailingActionSlot>
           <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
             <SidebarWorkspaceTrailingContent
               workspace={workspace}
@@ -677,7 +676,6 @@ function WorkspaceRowRightGroup({
           </SidebarWorkspaceTrailingActionBase>
           <SidebarWorkspaceTrailingActionOverlay
             visible={kebab.showKebab || showArchiveButton}
-            scrimBackdrop={showScrim ? backdrop : undefined}
             workspaceKey={workspace.workspaceKey}
             onArchiveButtonPress={showArchiveButton ? onArchive : undefined}
             showArchiveIndicator={showArchivingSpinner}
@@ -2669,8 +2667,8 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.sm,
   },
   projectIconActionButton: {
-    width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    height: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
+    width: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+    height: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -2682,8 +2680,8 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 0,
   },
   projectTrailingControlSlot: {
-    width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    height: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
+    width: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+    height: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
     marginRight: bySizing({ touch: 8, pointer: 0 }),
     alignItems: "center",
     justifyContent: "center",

@@ -55,7 +55,7 @@ export const ja: TranslationResources = {
     color: "色",
     failed: "保存できませんでした。もう一度お試しください。",
     history: "アーカイブ済みの会話",
-    showBrand: "モデルのロゴを表示",
+    showBrand: "タブにエージェントのアイコンを表示",
     more: "その他の操作",
     rename: "会話名を変更",
   },

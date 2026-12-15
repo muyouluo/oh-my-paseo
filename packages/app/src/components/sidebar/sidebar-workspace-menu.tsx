@@ -53,6 +53,7 @@ import { bySizing } from "@/components/ui/control-geometry";
 import {
   trailingRailMargin,
   KEBAB_BOX,
+  WORKSPACE_ACTION_WIDTH,
   KEBAB_HIT_SLOP,
 } from "@/components/sidebar/sidebar-metrics";
 import {
@@ -94,8 +95,8 @@ const archiveLeadingIcon = <ThemedArchive size={14} uniProps={foregroundMutedCol
 const pinLeadingIcon = <ThemedPin size={14} uniProps={foregroundMutedColorMapping} />;
 const unpinLeadingIcon = <ThemedPinOff size={14} uniProps={foregroundMutedColorMapping} />;
 
-const ARCHIVE_BUTTON_SIZE = 18;
-
+// The new-chat button starts at the archive button's right edge.
+const ARCHIVE_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 0 } as const;
 const triggerIconProps = densityIconProps("sm", foregroundMutedColorMapping);
 const triggerIconHoveredProps = densityIconProps("sm", foregroundColorMapping);
 
@@ -118,8 +119,8 @@ export function SidebarWorkspaceArchiveButton({
   const { t } = useTranslation();
   return (
     <PressHighlight
-      hitSlop={4}
-      style={archiveButtonStyle}
+      hitSlop={ARCHIVE_HIT_SLOP}
+      style={styles.archiveButton}
       onPress={onArchive}
       accessibilityRole={isWeb ? undefined : "button"}
       accessibilityLabel={t("sidebar.workspace.actions.archiveWorkspace")}
@@ -584,12 +585,6 @@ function triggerStyle({ hovered = false }: PressableStateCallbackType & { hovere
   return [styles.trigger, hovered && styles.triggerHovered];
 }
 
-function archiveButtonStyle({
-  hovered = false,
-}: PressableStateCallbackType & { hovered?: boolean }) {
-  return [styles.archiveButton, hovered && styles.triggerHovered];
-}
-
 const styles = StyleSheet.create((theme) => ({
   trigger: {
     width: bySizing(KEBAB_BOX),
@@ -597,8 +592,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,
-    // Center the touch box on the 20px title line it is anchored to.
-    marginTop: bySizing({ touch: -6, pointer: 0 }),
     // The padded hit box grows out from the dots, which sit on the trailing glyph rail.
     marginRight: trailingRailMargin(KEBAB_BOX),
   },
@@ -606,8 +599,8 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.interactionHighlight,
   },
   archiveButton: {
-    width: ARCHIVE_BUTTON_SIZE,
-    height: ARCHIVE_BUTTON_SIZE,
+    width: WORKSPACE_ACTION_WIDTH,
+    height: WORKSPACE_ACTION_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,
