@@ -807,6 +807,28 @@ describe("saveAppSettings", () => {
     });
   });
 
+  it("defaults snow on for old settings and remembers turning it off across themes", async () => {
+    const deps = makeDeps();
+    deps.storage.entries.set(APP_SETTINGS_KEY, JSON.stringify({ theme: "light" }));
+    const queryClient = new QueryClient();
+    expect((await loadAppSettingsFromStorage(deps)).composerSnow).toBe(true);
+    await saveAppSettings({
+      queryClient,
+      updates: {
+        theme: "plugin",
+        pluginThemeId: MOCHA_SNAPSHOT.id,
+        pluginThemeSnapshot: MOCHA_SNAPSHOT,
+        composerSnow: false,
+      },
+      deps,
+    });
+    await saveAppSettings({ queryClient, updates: { theme: "dark" }, deps });
+    expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
+      theme: "dark",
+      composerSnow: false,
+    });
+  });
+
   it("persists a selected plugin theme with its palette", async () => {
     const deps = makeDeps();
     const queryClient = new QueryClient();

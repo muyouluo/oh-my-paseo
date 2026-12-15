@@ -96,6 +96,15 @@ export class AgentDirectoryReplica {
     return true;
   }
 
+  applyRemovals(ids: ReadonlySet<string>): void {
+    for (const id of ids) {
+      this.members.delete(id);
+      this.advance(id);
+    }
+    this.storeProjection.removeManyFromDirectory(ids);
+    this.persist(Array.from(ids, (id) => ({ kind: "agent", type: "delete", id })));
+  }
+
   applyDelta(delta: AgentDirectoryDelta): void {
     const before = this.members.has(delta.kind === "remove" ? delta.agentId : delta.agent.id);
     const result = this.storeProjection.applyDelta(delta);

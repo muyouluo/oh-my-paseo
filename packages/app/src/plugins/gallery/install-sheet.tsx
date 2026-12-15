@@ -28,7 +28,7 @@ const SOURCE_SUBJECT = "source";
 /** What the sheet installs: a directory listing, or a source the user types. */
 export type InstallTarget =
   | { kind: "listing"; listing: PluginListing; detail?: PluginListingDetail }
-  | { kind: "source" };
+  | { kind: "source"; preset?: { source: string; name: string } };
 
 export function useHostLabel(serverId: string): string {
   const hosts = useHosts();
@@ -61,7 +61,8 @@ export function InstallPluginSheet({
   const hostLabel = useHostLabel(serverId);
   const { config } = useDaemonConfig(serverId);
   const pluginsOff = config?.pluginsEnabled !== true;
-  const [source, setSource] = useState("");
+  const preset = target.kind === "source" ? target.preset : undefined;
+  const [source, setSource] = useState(preset?.source ?? "");
   const sourceRun = usePluginOperation(serverId, target.kind === "source" ? SOURCE_SUBJECT : "");
   const sourceRunning = target.kind === "source" && sourceRun?.status === "running";
   const close = useCallback(() => {
@@ -71,7 +72,7 @@ export function InstallPluginSheet({
   const name =
     target.kind === "listing"
       ? listingText(target.listing, i18n.language).name
-      : t("settings.plugins.gallery.install.sourceTitle");
+      : (preset?.name ?? t("settings.plugins.gallery.install.sourceTitle"));
 
   const onInstalled = useCallback(
     (plugin: PluginListItem) => {
@@ -103,11 +104,11 @@ export function InstallPluginSheet({
   const header = useMemo<SheetHeader>(
     () => ({
       title:
-        target.kind === "listing"
+        target.kind === "listing" || preset
           ? t("settings.plugins.gallery.install.title", { name })
           : t("settings.plugins.gallery.install.sourceTitle"),
     }),
-    [name, t, target.kind],
+    [name, t, target.kind, preset],
   );
   // Until the config loads, the sheet cannot say whether installing also turns plugins on.
   const canInstall =
@@ -133,11 +134,6 @@ export function InstallPluginSheet({
     ),
     [canInstall, close, confirm, sourceRunning, t],
   );
-  const docsLink = useMemo(
-    () => <ExternalLink href={PLUGIN_SOURCE_DOCS_URL} label={t("settings.plugins.docs")} />,
-    [t],
-  );
-
   return (
     <AdaptiveModalSheet
       visible
@@ -148,35 +144,7 @@ export function InstallPluginSheet({
       testID="plugin-install-sheet"
     >
       <View style={styles.body}>
-        {target.kind === "listing" ? (
-          <SettingsCard>
-            <SettingsRow label={t("settings.plugins.gallery.install.author")}>
-              <Text style={styles.value}>{listingAuthor(target.listing)}</Text>
-            </SettingsRow>
-            <SettingsRow label={t("settings.plugins.gallery.install.source")}>
-              <Text style={styles.value} numberOfLines={1}>
-                {listingSource(target.listing)}
-              </Text>
-            </SettingsRow>
-            <SettingsRow label={t("settings.plugins.gallery.install.version")}>
-              <Text style={styles.value}>{listingVersion(target.listing)}</Text>
-            </SettingsRow>
-          </SettingsCard>
-        ) : (
-          <Field label={t("settings.plugins.sourceLabel")} trailing={docsLink}>
-            <FormTextInput
-              initialValue=""
-              onChangeText={setSource}
-              placeholder={t("settings.plugins.sourcePlaceholder")}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus
-              editable={!sourceRunning}
-              accessibilityLabel={t("settings.plugins.sourceLabel")}
-              testID="plugin-source-input"
-            />
-          </Field>
-        )}
+        <InstallSource target={target} running={sourceRunning} onChangeText={setSource} />
         {listingReviewNoteCount(target) > 0 ? (
           <Alert
             size="sm"
@@ -204,8 +172,63 @@ export function InstallPluginSheet({
   );
 }
 
+function InstallSource({
+  target,
+  running,
+  onChangeText,
+}: {
+  target: InstallTarget;
+  running: boolean;
+  onChangeText: (text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const docsLink = useMemo(
+    () => <ExternalLink href={PLUGIN_SOURCE_DOCS_URL} label={t("settings.plugins.docs")} />,
+    [t],
+  );
+  if (target.kind === "listing")
+    return (
+      <SettingsCard>
+        <SettingsRow label={t("settings.plugins.gallery.install.author")}>
+          <Text style={styles.value}>{listingAuthor(target.listing)}</Text>
+        </SettingsRow>
+        <SettingsRow label={t("settings.plugins.gallery.install.source")}>
+          <Text style={styles.value} numberOfLines={1}>
+            {listingSource(target.listing)}
+          </Text>
+        </SettingsRow>
+        <SettingsRow label={t("settings.plugins.gallery.install.version")}>
+          <Text style={styles.value}>{listingVersion(target.listing)}</Text>
+        </SettingsRow>
+      </SettingsCard>
+    );
+  if (target.preset)
+    return (
+      <Field label={t("settings.plugins.sourceLabel")}>
+        <Text selectable style={styles.source}>
+          {target.preset.source}
+        </Text>
+      </Field>
+    );
+  return (
+    <Field label={t("settings.plugins.sourceLabel")} trailing={docsLink}>
+      <FormTextInput
+        initialValue=""
+        onChangeText={onChangeText}
+        placeholder={t("settings.plugins.sourcePlaceholder")}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus
+        editable={!running}
+        accessibilityLabel={t("settings.plugins.sourceLabel")}
+        testID="plugin-source-input"
+      />
+    </Field>
+  );
+}
 const styles = StyleSheet.create((theme) => ({
   body: { gap: theme.spacing[4] },
+  source: { color: theme.colors.foreground, fontSize: theme.fontSize.base },
   value: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.base, maxWidth: 260 },
   actions: { flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing[2] },
 }));

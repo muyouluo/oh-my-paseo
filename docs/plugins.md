@@ -1154,6 +1154,22 @@ reload path: that path disposes the plugin and would destroy open drafts after e
 `ready` or `invalid` state and `subscribe()` for successful saves, resets, and migrations. The
 subscription cleanup belongs in the plugin's contribution cleanup when it outlives the entry.
 
+## Oh My Paseo picks
+
+In Oh My Paseo, the middle tab under a host's plugin settings reads `catalog.json` from
+`muyouluo/oh-my-paseo-plugins` on the main branch when opened. Entries have a stable manifest
+ID, a display name, an English summary, an optional Chinese summary, a two-part path such as
+`themes/antigravity`, and an optional preview filename. See
+[the catalog parser](../packages/app/src/plugins/gallery/curated.ts) for the accepted format.
+Keep the preview and manifest in the plugin directory.
+
+The app derives the Git source from that path. It shows the source and asks for the same
+confirmation and local execution approval as a manual installation. Users can update, disable,
+or remove the installation from Installed. Updates follow the repository revision, so an edit
+to one plugin may offer an update to other plugins in the same repository. Removing a listing
+does not uninstall anyone's copy. New effects require client support, while palette changes
+and new themes using existing effects ship independently.
+
 ## Contribute a theme
 
 `addTheme` takes a small light or dark palette and a display name. Paseo expands it through the

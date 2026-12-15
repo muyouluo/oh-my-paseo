@@ -3274,6 +3274,7 @@ export const ptBR: TranslationResources = {
       theme: {
         title: "Tema",
         accessibilityLabel: "Tema: {{value}}",
+        composerSnow: "Neve e geada na caixa de mensagem",
         options: {
           light: "Claro",
           dark: "Escuro",
@@ -3364,6 +3365,7 @@ export const ptBR: TranslationResources = {
       unavailableOnMobile: "Atalhos de teclado estão disponíveis apenas no desktop",
       capturePrompt: "Pressione o atalho...",
       captureIndexPrompt: "Termine com um número de 1 a 9.",
+      windowShortcutUnavailable: "Atalho indisponível. Escolha uma combinação com Ctrl ou Alt.",
       captureRefused:
         "Este atalho funciona enquanto você digita, então precisa de Ctrl, Cmd ou Alt.",
       collidesWith: "Também usado por {{actions}}",
@@ -3420,6 +3422,7 @@ export const ptBR: TranslationResources = {
         toggleBothSidebars: "Alternar ambas as barras laterais",
         toggleSettings: "Alternar Configurações",
         toggleFocusMode: "Alternar modo de foco",
+        toggleWindow: "Mostrar ou ocultar a janela (global)",
         cycleTheme: "Alternar tema",
         focusMessageInput: "Focar entrada de mensagem",
         toggleModelPicker: "Abrir ou fechar o seletor de modelos",

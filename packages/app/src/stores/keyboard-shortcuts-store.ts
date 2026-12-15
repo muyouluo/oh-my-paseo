@@ -18,6 +18,7 @@ interface KeyboardShortcutsState {
   commandCenterSublist: CommandCenterActiveSublist | null;
   shortcutsDialogOpen: boolean;
   capturingShortcut: boolean;
+  windowShortcutUnavailable: boolean;
   altDown: boolean;
   cmdOrCtrlDown: boolean;
   showShortcutBadges: boolean;
@@ -64,6 +65,7 @@ export const useKeyboardShortcutsStore = create<KeyboardShortcutsState>((set, ge
   commandCenterSublist: null,
   shortcutsDialogOpen: false,
   capturingShortcut: false,
+  windowShortcutUnavailable: false,
   altDown: false,
   cmdOrCtrlDown: false,
   showShortcutBadges: false,

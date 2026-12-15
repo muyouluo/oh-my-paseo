@@ -1,3 +1,4 @@
+import { getDesktopHost } from "@/desktop/host";
 import type { KeybindingInput } from "@/keyboard";
 
 /**
@@ -6,6 +7,17 @@ import type { KeybindingInput } from "@/keyboard";
  * user's stored overrides, so an id never changes once shipped.
  */
 export const CORE_BINDINGS: readonly KeybindingInput[] = [
+  // Only the packaged Windows workbench advertises the OS-level key source.
+  ...(getDesktopHost()?.menu?.setWindowShortcut
+    ? [
+        {
+          id: "window-toggle-global",
+          actionId: "paseo/window.toggle",
+          combo: "Ctrl+Alt+P",
+          when: { desktop: true, mac: false },
+        },
+      ]
+    : []),
   // --- Open project ---
   // Open project moved from Cmd+Shift+O to Cmd+O. The binding ids intentionally
   // keep their original "cmd-shift-o" / "ctrl-shift-o" names: user shortcut

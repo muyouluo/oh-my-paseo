@@ -1,3 +1,8 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pluginRequirements } from "../support/helpers/plugin-fixture";
+import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
 import { expect, test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
 import { seedWorkspace } from "../support/helpers/seed-client";
@@ -30,17 +35,17 @@ test("keeps the selected workspace visible when switching themes", async ({ page
       });
     });
 
-    for (const { name, preference, selectedColor, screenshot } of [
+    for (const { name, preference, titleColor, screenshot } of [
       {
         name: "Light",
         preference: "light",
-        selectedColor: "rgb(212, 212, 213)",
+        titleColor: "rgb(0, 100, 204)",
         screenshot: "light-selected-workspace.png",
       },
       {
         name: "Pure black",
         preference: "pureBlack",
-        selectedColor: "rgb(29, 29, 29)",
+        titleColor: "rgb(124, 203, 160)",
         screenshot: "pure-black-selected-workspace.png",
       },
     ]) {
@@ -53,12 +58,126 @@ test("keeps the selected workspace visible when switching themes", async ({ page
         await expect(row).toBeVisible({ timeout: 30_000 });
         await row.click();
         await expect(row).toHaveAttribute("aria-selected", "true");
-        await expect(row).toHaveCSS("background-color", selectedColor);
+        // The selected row keeps its blue wash. The title uses the current theme's accent.
+        await expect(row).toHaveCSS("background-color", "rgba(44, 142, 255, 0.13)");
+        await expect(
+          row.getByTestId(`sidebar-workspace-title-${getServerId()}:${workspace.workspaceId}`),
+        ).toHaveCSS("color", titleColor);
         await page.screenshot({ path: testInfo.outputPath(screenshot), fullPage: true });
       });
     }
   } finally {
     await workspace.cleanup();
+  }
+});
+
+test("Plugin snow follows the theme and keeps the draft when turned off", async ({ page }) => {
+  const agent = await seedMockAgentWorkspace({ repoPrefix: "theme-snow-", title: "Composer" });
+  const directory = await mkdtemp(path.join(tmpdir(), "paseo-frost-"));
+  const previous = await agent.client.getDaemonConfig();
+  const id = "frost-e2e";
+  try {
+    const colors = {
+      background: "#ffffff",
+      foreground: "#111111",
+      raised: "#eeeeee",
+      control: "#cccccc",
+      border: "#aaaaaa",
+      mutedForeground: "#555555",
+      ring: "#548bc6",
+    };
+    const composerEffect = {
+      effect: "frost",
+      snow: "#548bc6",
+      ice: "#a8ccee",
+      surface: "#ffffff",
+      edge: "#dddddf",
+      rim: "#f8f8f9",
+      crease: "#ededee",
+      speed: 1,
+      layers: 5,
+    };
+    const themes = ["light", "dark"].map((appearance) => ({
+      id: appearance,
+      name: "Snow " + appearance,
+      appearance,
+      colors,
+      composer: composerEffect,
+    }));
+    await writeFile(
+      path.join(directory, "paseo-plugin.json"),
+      JSON.stringify({ id, requirements: pluginRequirements }),
+    );
+    await writeFile(
+      path.join(directory, "index.client.ts"),
+      "export default function register(client) { for(const item of " +
+        JSON.stringify(themes) +
+        ") client.addTheme(item); return () => {}; }",
+    );
+    await agent.client.patchDaemonConfig({ pluginsEnabled: true });
+    await agent.client.installDirectoryPlugin(directory);
+    await openAgentRoute(page, agent);
+    await approveClientPluginsInUi(page, [id]);
+    const composer = page.getByTestId("message-input-root").filter({ visible: true });
+    const input = composer.getByRole("textbox").first();
+    const snow = composer.getByTestId("composer-snowfall");
+    const bank = composer.getByTestId("composer-snow-bank");
+    const toggle = page.getByTestId("composer-snow-toggle");
+    const openAppearance = async () => {
+      await page.getByTestId("sidebar-settings").filter({ visible: true }).first().click();
+      await openSettingsSection(page, "appearance");
+    };
+    const selectTheme = async (name: string) => {
+      const tile = page.getByRole("radio", { name, exact: true });
+      await tile.click();
+      await expect(tile).toBeChecked();
+    };
+    await expect(input).toBeVisible();
+    await openAppearance();
+    await expect(toggle).toHaveCount(0);
+    await selectTheme("Snow light");
+    await expect(toggle).toBeChecked();
+    await clickSettingsBackToWorkspace(page);
+    await expect(bank).toBeVisible();
+    await expect(snow).toBeVisible();
+    await expect
+      .poll(() => snow.evaluate((node) => node.getAnimations({ subtree: true })[0]?.playState))
+      .toBe("running");
+
+    await input.click();
+    await input.fill("Keep this draft");
+    await openAppearance();
+    await selectTheme("Snow dark");
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await clickSettingsBackToWorkspace(page);
+    await expect(input).toHaveValue("Keep this draft");
+    await expect(composer.getByTestId("composer-frost-frame")).toBeVisible();
+    await expect(snow).toHaveCount(0);
+    await expect(bank).toHaveCount(0);
+
+    await openAppearance();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await clickSettingsBackToWorkspace(page);
+    await expect(snow).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload({ waitUntil: "commit" });
+    await expect(bank).toBeVisible();
+    await expect(snow).toHaveCount(0);
+    await openAppearance();
+    await selectTheme("Dark");
+    await expect(toggle).toHaveCount(0);
+    await clickSettingsBackToWorkspace(page);
+    await expect(input).toHaveValue("Keep this draft");
+    await expect(composer.getByTestId("composer-frost-frame")).toHaveCount(0);
+  } finally {
+    await agent.client.removePlugin(id).catch(() => undefined);
+    await agent.client.patchDaemonConfig({
+      pluginsEnabled: previous.config.pluginsEnabled ?? false,
+    });
+    await agent.cleanup();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

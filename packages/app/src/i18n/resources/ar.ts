@@ -3261,6 +3261,7 @@ export const ar: TranslationResources = {
       theme: {
         title: "سمة",
         accessibilityLabel: "الموضوع:{{value}}",
+        composerSnow: "الثلج والصقيع حول مربع الرسالة",
         options: {
           light: "ضوء",
           dark: "مظلم",
@@ -3350,6 +3351,7 @@ export const ar: TranslationResources = {
       unavailableOnMobile: "اختصارات لوحة المفاتيح متاحة فقط على سطح المكتب",
       capturePrompt: "اضغط على الاختصار...",
       captureIndexPrompt: "اختم برقم من 1 إلى 9.",
+      windowShortcutUnavailable: "الاختصار غير متاح. اختر تركيبة واحدة تتضمن Ctrl أو Alt.",
       captureRefused: "يعمل هذا الاختصار أثناء الكتابة، لذا يتطلب Ctrl أو Cmd أو Alt.",
       collidesWith: "يُستخدم أيضًا في: {{actions}}",
       unassigned: "غير معين",
@@ -3405,6 +3407,7 @@ export const ar: TranslationResources = {
         toggleBothSidebars: "تبديل كلا الشريطين الجانبيين",
         toggleSettings: "تبديل الإعدادات",
         toggleFocusMode: "تبديل وضع التركيز",
+        toggleWindow: "إظهار النافذة أو إخفاؤها (عام)",
         cycleTheme: "موضوع الدورة",
         focusMessageInput: "التركيز على إدخال الرسالة",
         toggleModelPicker: "فتح منتقي النموذج أو إغلاقه",

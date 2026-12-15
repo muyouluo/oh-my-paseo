@@ -99,6 +99,7 @@ import {
   type MessageInputRef,
 } from "./input/input";
 import type { ImageAttachment, MessagePayload, TextReplacement } from "./types";
+import { useComposerTheme } from "@/appearance/composer-theme";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import type { DraftCommandTarget } from "@/agent-commands";
 import { normalizePickedImageAssets } from "@/hooks/image-attachment-picker";
@@ -1238,6 +1239,7 @@ function ComposerContentImpl({
     agentDirectoryStatus,
   });
 
+  const composerTheme = useComposerTheme();
   const { settings: appSettings } = useAppSettings();
 
   const agentState = useSessionStore(useShallow(buildAgentStateSelector(serverId, agentId)));
@@ -2629,6 +2631,8 @@ function ComposerContentImpl({
         isAgentRunning={isAgentRunning}
         defaultSendBehavior={activeSendBehavior}
         sendShortcut={appSettings.sendShortcut}
+        frost={inputMode === "chat" ? composerTheme : undefined}
+        snowEnabled={appSettings.composerSnow}
         onQueue={supportsQueue ? handleQueue : undefined}
         onSubmitLoadingPress={submitLoadingPressHandler}
         onKeyPress={handleCommandKeyPress}

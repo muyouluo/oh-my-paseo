@@ -12,6 +12,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
+import { Switch } from "@/components/ui/switch";
 import { ThemePicker } from "@/appearance/theme-picker";
 import { FormTextInput } from "@/components/ui/form-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -29,6 +30,7 @@ import {
   type AppSettings,
   type ContentWidthPreset,
 } from "@/hooks/use-settings";
+import { useComposerTheme } from "@/appearance/composer-theme";
 import { DEFAULT_MONO_FONT_STACK, DEFAULT_UI_FONT_STACK } from "@/styles/theme";
 import { isNative } from "@/constants/platform";
 import { settingsStyles } from "@/styles/settings";
@@ -258,6 +260,7 @@ function SyntaxRow({ value, onChange }: SyntaxRowProps) {
 
 export function AppearanceSection() {
   const { t } = useTranslation();
+  const composerTheme = useComposerTheme();
   const { settings, updateSettings } = useAppSettings();
   const showInterfaceFontFamilyRow = !isNative;
   const uiFontPlaceholder = resolveDefaultStackPlaceholder(t, DEFAULT_UI_FONT_STACK);
@@ -334,6 +337,11 @@ export function AppearanceSection() {
     setCodeSizeDraft(value.replace(/[^\d]/g, ""));
   }, []);
 
+  const handleSnowChange = useCallback(
+    (composerSnow: boolean) => void updateSettings({ composerSnow }),
+    [updateSettings],
+  );
+
   const handleContentSizeChange = useCallback((value: string) => {
     setContentSizeDraft(value.replace(/[^\d]/g, ""));
   }, []);
@@ -394,6 +402,16 @@ export function AppearanceSection() {
       <SettingsSection title={t("settings.appearance.theme.title")}>
         <View style={[settingsStyles.card, styles.themeCard]}>
           <ThemePicker />
+          {composerTheme ? (
+            <SettingsRow label={t("settings.appearance.theme.composerSnow")}>
+              <Switch
+                value={settings.composerSnow}
+                onValueChange={handleSnowChange}
+                accessibilityLabel={t("settings.appearance.theme.composerSnow")}
+                testID="composer-snow-toggle"
+              />
+            </SettingsRow>
+          ) : null}
         </View>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.fonts.title")}>

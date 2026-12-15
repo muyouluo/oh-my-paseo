@@ -8,9 +8,12 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useContainerWidthBelow } from "@/hooks/use-container-width";
 import { useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { useInstalledPlugins } from "@/plugins/registry";
+import { isOhMyPaseoBuild } from "@/constants/build-profile";
+import { CuratedTab } from "./curated-tab";
 import { BrowseTab } from "./browse-tab";
 import { InstallPluginSheet, type InstallTarget } from "./install-sheet";
 import { InstalledTab } from "./installed-tab";
@@ -20,7 +23,7 @@ import { useLivePluginList, usePluginDirectory } from "./queries";
 import { PluginRowsSkeleton } from "./skeletons";
 import { pluginErrorText } from "./error-text";
 
-type GalleryTab = "installed" | "browse";
+type GalleryTab = "installed" | "curated" | "browse";
 
 /**
  * Settings → Plugins: the plugins on this host and the directory to add more, behind one switch.
@@ -28,6 +31,7 @@ type GalleryTab = "installed" | "browse";
  */
 export function PluginGalleryPage({ serverId }: { serverId: string }) {
   const { t } = useTranslation();
+  const { onLayout, isBelow: compact } = useContainerWidthBelow(430, { initialIsBelow: false });
   const connected = useHostRuntimeIsConnected(serverId);
   const supported = useHostFeature(serverId, "pluginManagement");
   useEffect(() => {
@@ -53,18 +57,32 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
     () => [
       {
         value: "installed" as const,
-        label: plugins.data
-          ? t("settings.plugins.gallery.tabs.installedCount", { count: plugins.data.length })
-          : t("settings.plugins.gallery.tabs.installed"),
+        label:
+          plugins.data && !compact
+            ? t("settings.plugins.gallery.tabs.installedCount", { count: plugins.data.length })
+            : t("settings.plugins.gallery.tabs.installed"),
         testID: "plugin-tab-installed",
       },
+      ...(isOhMyPaseoBuild
+        ? [
+            {
+              value: "curated" as const,
+              label: t(
+                compact
+                  ? "settings.plugins.gallery.sections.featured"
+                  : "settings.plugins.gallery.tabs.curated",
+              ),
+              testID: "plugin-tab-curated",
+            },
+          ]
+        : []),
       {
         value: "browse" as const,
         label: t("settings.plugins.gallery.tabs.browse"),
         testID: "plugin-tab-browse",
       },
     ],
-    [plugins.data, t],
+    [plugins.data, t, compact],
   );
   const browse = useCallback(() => setChosenTab("browse"), []);
   const install = useCallback(
@@ -100,6 +118,8 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
         </Button>
       </Alert>
     );
+  } else if (plugins.data && tab === "curated") {
+    content = <CuratedTab installed={installed} query={query} onInstall={setInstallTarget} />;
   } else if (plugins.data) {
     content =
       tab === "installed" ? (
@@ -117,7 +137,7 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
 
   return (
     <View>
-      <View style={styles.toolbar}>
+      <View style={styles.toolbar} onLayout={onLayout}>
         <SegmentedControl
           options={tabs}
           value={tab}

@@ -6571,6 +6571,11 @@ export class AgentManager {
     }
   }
 
+  // Workspace-level deletion publishes its own final update, including on partial failure.
+  isRemovingOrRemovedWorkspace(workspaceId: string): boolean {
+    return this.removedWorkspaceIds.has(workspaceId);
+  }
+
   recordBusy(agentId: string): boolean {
     const agent = this.agents.get(agentId);
     return (
@@ -6595,14 +6600,25 @@ export class AgentManager {
       const live = this.agents.get(id);
       if (live && live.workspaceId !== current.workspaceId) return false;
       storage.beginDelete(id);
+      let closed: ManagedAgentClosed | null = null;
       try {
-        if (live && !(await this.closeAgentRuntime(id, () => !this.recordBusy(id)))) return false;
+        if (live) {
+          // Do not send an intermediate closed tab just before its removal. Keep the
+          // snapshot for observers if the subsequent history or record deletion fails.
+          closed = await this.closeAgentRuntime(id, () => !this.recordBusy(id), {
+            emitState: false,
+          });
+          if (!closed) return false;
+        }
         await this.deleteAgentState(id);
         await storage.remove(id);
         this.notifyAgentRemoved(current);
         return true;
       } finally {
-        if (await storage.get(id)) storage.abandonDelete(id);
+        if (await storage.get(id)) {
+          storage.abandonDelete(id);
+          if (closed) this.emitState(closed, { persist: false });
+        }
       }
     });
   }

@@ -1444,7 +1444,7 @@ export class Session {
       buildProjectPlacementForWorkspaceId: (workspaceId) =>
         this.buildProjectPlacementForWorkspaceId(workspaceId),
       emitWorkspaceUpdateForWorkspaceId: (workspaceId) =>
-        this.emitWorkspaceUpdateForWorkspaceId(workspaceId),
+        this.emitAgentWorkspaceUpdate(workspaceId),
       sequenceAgentUpdate: (payload, agent, project, agentId, includeSequence, includeBackground) =>
         this.directorySync.sequenceAgentUpdate(
           payload,
@@ -1861,6 +1861,17 @@ export class Session {
     );
     if (demanded || this.wantsEvent("checkout_status_update"))
       this.workspaceGitObserver.syncObservers([descriptor]);
+  }
+
+  // Whole-workspace operations already broadcast to all clients on completion.
+  // Preserve every ordered agent delta but avoid rebuilding the same sidebar row per tab.
+  private async emitAgentWorkspaceUpdate(workspaceId: string): Promise<void> {
+    if (
+      this.workspaceArchiveOperations.getArchivingAt(workspaceId) ||
+      this.agentManager.isRemovingOrRemovedWorkspace(workspaceId)
+    )
+      return;
+    await this.emitWorkspaceUpdateForWorkspaceId(workspaceId);
   }
 
   async emitWorkspaceUpdateForWorkspaceId(workspaceId: string): Promise<void> {
@@ -2429,8 +2440,7 @@ export class Session {
           void this.agentUpdates
             .removeAgent(event.agentId)
             .then(() => {
-              if (event.workspaceId)
-                return this.emitWorkspaceUpdateForWorkspaceId(event.workspaceId);
+              if (event.workspaceId) return this.emitAgentWorkspaceUpdate(event.workspaceId);
               return undefined;
             })
             .catch((error) => {
@@ -4948,6 +4958,7 @@ export class Session {
     request: Extract<SessionInboundMessage, { type: "workspace.records.delete.request" }>,
   ): Promise<void> {
     const { workspaceId, requestId } = request;
+    let startedWorkspaceRemoval = false;
     const result = await this.withWorkspaceCheckout(workspaceId, () =>
       deleteWorkspaceRecords(
         {
@@ -4955,6 +4966,7 @@ export class Session {
           storage: this.agentStorage,
           manager: this.agentManager,
           stop: async (id) => {
+            startedWorkspaceRemoval = true;
             await this.workspaceSetupRuntime.stop(id);
             await this.terminalController.killTerminalsForWorkspace(id);
           },
@@ -4966,7 +4978,7 @@ export class Session {
       return rejectedDeletion("failed");
     });
     this.emit({ type: "workspace.records.delete.response", payload: { requestId, ...result } });
-    if (result.deleted && request.target.kind === "workspace") {
+    if (startedWorkspaceRemoval) {
       await this.publishWorkspaceArchiveUpdates([workspaceId]);
     }
   }

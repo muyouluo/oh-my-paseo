@@ -1,7 +1,12 @@
 /** Settings → Plugins: the installed list, the directory and a plugin's page. */
 export const pluginGallery = {
   en: {
-    tabs: { installed: "Installed", installedCount: "Installed · {{count}}", browse: "Browse" },
+    tabs: {
+      curated: "Oh My Paseo picks",
+      installed: "Installed",
+      installedCount: "Installed · {{count}}",
+      browse: "Browse",
+    },
     search: { installed: "Search installed", browse: "Search plugins", clear: "Clear search" },
     filters: {
       category: "Category",
@@ -151,7 +156,12 @@ export const pluginGallery = {
     missing: "This plugin is not installed or listed",
   },
   ar: {
-    tabs: { installed: "المثبّتة", installedCount: "المثبّتة · {{count}}", browse: "تصفّح" },
+    tabs: {
+      curated: "اختيارات Oh My Paseo",
+      installed: "المثبّتة",
+      installedCount: "المثبّتة · {{count}}",
+      browse: "تصفّح",
+    },
     search: { installed: "ابحث في المثبّتة", browse: "ابحث عن إضافات", clear: "مسح البحث" },
     filters: {
       category: "الفئة",
@@ -292,7 +302,12 @@ export const pluginGallery = {
     missing: "هذه الإضافة غير مثبّتة وغير مدرجة",
   },
   es: {
-    tabs: { installed: "Instalados", installedCount: "Instalados · {{count}}", browse: "Explorar" },
+    tabs: {
+      curated: "Selección Oh My Paseo",
+      installed: "Instalados",
+      installedCount: "Instalados · {{count}}",
+      browse: "Explorar",
+    },
     search: { installed: "Buscar instalados", browse: "Buscar plugins", clear: "Borrar búsqueda" },
     filters: {
       category: "Categoría",
@@ -435,7 +450,12 @@ export const pluginGallery = {
     missing: "Este plugin no está instalado ni publicado",
   },
   fr: {
-    tabs: { installed: "Installés", installedCount: "Installés · {{count}}", browse: "Parcourir" },
+    tabs: {
+      curated: "Sélection Oh My Paseo",
+      installed: "Installés",
+      installedCount: "Installés · {{count}}",
+      browse: "Parcourir",
+    },
     search: {
       installed: "Rechercher dans les installés",
       browse: "Rechercher des plugins",
@@ -582,6 +602,7 @@ export const pluginGallery = {
   },
   ja: {
     tabs: {
+      curated: "Oh My Paseo 厳選",
       installed: "インストール済み",
       installedCount: "インストール済み · {{count}}",
       browse: "見つける",
@@ -735,7 +756,12 @@ export const pluginGallery = {
     missing: "このプラグインはインストールも公開もされていません",
   },
   ko: {
-    tabs: { installed: "설치됨", installedCount: "설치됨 · {{count}}", browse: "찾아보기" },
+    tabs: {
+      curated: "Oh My Paseo 추천",
+      installed: "설치됨",
+      installedCount: "설치됨 · {{count}}",
+      browse: "찾아보기",
+    },
     search: { installed: "설치된 항목 검색", browse: "플러그인 검색", clear: "검색 지우기" },
     filters: {
       category: "카테고리",
@@ -876,7 +902,12 @@ export const pluginGallery = {
     missing: "이 플러그인은 설치되지 않았고 등록되어 있지도 않습니다",
   },
   "pt-BR": {
-    tabs: { installed: "Instalados", installedCount: "Instalados · {{count}}", browse: "Explorar" },
+    tabs: {
+      curated: "Seleção Oh My Paseo",
+      installed: "Instalados",
+      installedCount: "Instalados · {{count}}",
+      browse: "Explorar",
+    },
     search: { installed: "Buscar instalados", browse: "Buscar plugins", clear: "Limpar busca" },
     filters: {
       category: "Categoria",
@@ -1020,6 +1051,7 @@ export const pluginGallery = {
   },
   ru: {
     tabs: {
+      curated: "Выбор Oh My Paseo",
       installed: "Установленные",
       installedCount: "Установленные · {{count}}",
       browse: "Обзор",
@@ -1169,7 +1201,12 @@ export const pluginGallery = {
     missing: "Этот плагин не установлен и не опубликован",
   },
   "zh-CN": {
-    tabs: { installed: "已安装", installedCount: "已安装 · {{count}}", browse: "浏览" },
+    tabs: {
+      curated: "Oh My Paseo 精选",
+      installed: "已安装",
+      installedCount: "已安装 · {{count}}",
+      browse: "社区插件",
+    },
     search: { installed: "搜索已安装", browse: "搜索插件", clear: "清除搜索" },
     filters: {
       category: "分类",

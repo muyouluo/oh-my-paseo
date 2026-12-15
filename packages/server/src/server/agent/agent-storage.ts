@@ -479,12 +479,15 @@ export class AgentStorage {
     );
 
     const workspaceId = this.workspaceById.get(agentId);
+    const previousTime = this.promptTimeByAgent.get(agentId);
     this.workspaceById.delete(agentId);
     this.promptTimeByAgent.delete(agentId);
     this.activeIds.delete(agentId);
     if (workspaceId) {
       this.idsByWorkspace.get(workspaceId)?.delete(agentId);
-      this.refreshPromptTime(workspaceId);
+      if (previousTime && previousTime === this.promptTimes.get(workspaceId)) {
+        this.refreshPromptTime(workspaceId);
+      }
     }
     this.cache.delete(agentId);
     this.removeOwnerIndex(agentId);

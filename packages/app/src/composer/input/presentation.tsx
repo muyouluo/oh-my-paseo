@@ -31,6 +31,7 @@ function keepEditorFocused(event: import("react-native").PointerEvent) {
 export function ComposerInputPresentation({
   fullscreen,
   controlSizing,
+  backdrop,
   surface,
   toolbar,
   send,
@@ -47,6 +48,7 @@ export function ComposerInputPresentation({
   fullscreen: boolean;
   /** The sizing the toolbar's stylesheet resolves to; see `resolveControlSizing`. */
   controlSizing: ControlSizing;
+  backdrop: ReactNode;
   surface: ReactNode;
   toolbar: ReactNode;
   send: ReactNode;
@@ -111,6 +113,7 @@ export function ComposerInputPresentation({
           style={fullscreen ? styles.fullscreenInputWrapper : inputWrapperStyle}
           pointerEvents={inputPointerEvents}
         >
+          {backdrop}
           {fullscreen ? null : attachmentSlot}
           <View style={fullscreen ? styles.fullscreenTextSurface : styles.inlineTextSurface}>
             {surface}

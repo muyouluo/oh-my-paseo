@@ -3232,6 +3232,7 @@ export const zhCN: TranslationResources = {
       theme: {
         title: "主题",
         accessibilityLabel: "主题：{{value}}",
+        composerSnow: "输入框落雪与霜花",
         options: {
           light: "浅色",
           dark: "深色",
@@ -3318,6 +3319,7 @@ export const zhCN: TranslationResources = {
       unavailableOnMobile: "键盘快捷键仅在桌面端可用",
       capturePrompt: "按下快捷键…",
       captureIndexPrompt: "请以 1 到 9 的数字结尾。",
+      windowShortcutUnavailable: "快捷键已被占用或不支持。请换一组含 Ctrl 或 Alt 的单次组合键。",
       captureRefused: "此快捷键在输入时生效，因此需要配合 Ctrl、Cmd 或 Alt。",
       collidesWith: "同时用于：{{actions}}",
       unassigned: "未设置",
@@ -3373,6 +3375,7 @@ export const zhCN: TranslationResources = {
         toggleBothSidebars: "切换两侧边栏",
         toggleSettings: "切换设置",
         toggleFocusMode: "切换专注模式",
+        toggleWindow: "显示或隐藏客户端窗口（全局）",
         cycleTheme: "循环切换主题",
         focusMessageInput: "聚焦消息输入框",
         toggleModelPicker: "打开或关闭模型选择器",

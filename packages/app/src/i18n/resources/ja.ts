@@ -3253,6 +3253,7 @@ export const ja: TranslationResources = {
       theme: {
         title: "テーマ",
         accessibilityLabel: "テーマ: {{value}}",
+        composerSnow: "入力欄の雪と霜",
         options: {
           light: "ライト",
           dark: "ダーク",
@@ -3344,6 +3345,8 @@ export const ja: TranslationResources = {
       unavailableOnMobile: "キーボードショートカットはデスクトップでのみ利用できます",
       capturePrompt: "ショートカットを押してください...",
       captureIndexPrompt: "最後に1〜9の数字を入力してください。",
+      windowShortcutUnavailable:
+        "このキーは使えません。Ctrl または Alt を含む別の組み合わせを選んでください。",
       captureRefused: "このショートカットは入力中に使うため、Ctrl、Cmd、Altのいずれかが必要です。",
       collidesWith: "{{actions}} でも使われています",
       unassigned: "未設定",
@@ -3399,6 +3402,7 @@ export const ja: TranslationResources = {
         toggleBothSidebars: "両方のサイドバーを切り替え",
         toggleSettings: "設定を切り替え",
         toggleFocusMode: "フォーカスモードを切り替え",
+        toggleWindow: "ウィンドウの表示・非表示（グローバル）",
         cycleTheme: "テーマを順に切り替え",
         focusMessageInput: "メッセージ入力にフォーカス",
         toggleModelPicker: "モデル選択を開く／閉じる",

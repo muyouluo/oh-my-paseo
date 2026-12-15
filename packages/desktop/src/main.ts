@@ -4,7 +4,8 @@ protectConsoleStreams();
 process.emitWarning = (() => {}) as typeof process.emitWarning;
 
 import path from "node:path";
-import { app } from "electron";
+import { app, globalShortcut } from "electron";
+import { createWindowShortcut } from "./window/global-shortcut.js";
 import { isOhMyPaseoDesktop, OH_MY_PASEO_PRODUCT } from "./distribution.js";
 import { ensurePreviewConfig, preparePreview } from "./preview.js";
 
@@ -880,6 +881,17 @@ const desktopOsVersion = resolveDesktopOsVersion();
 const browserHostSessionCode = randomBytes(3).toString("hex").toUpperCase();
 let browserHostWindowNumber = 0;
 
+const enableWindowShortcut = isOhMyPaseoDesktop && process.platform === "win32" && !previewId;
+if (enableWindowShortcut) {
+  const setShortcut = createWindowShortcut(globalShortcut, () => windowTray?.toggle());
+  ipcMain.handle("paseo:menu:window-shortcut", (event, combo: unknown) => {
+    if (!windowTray?.owns(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      return false;
+    return setShortcut(combo);
+  });
+  app.once("will-quit", () => setShortcut(null));
+}
+
 function registerTrayWindow(win: BrowserWindow, iconPath: string | null, title: string) {
   if (!isOhMyPaseoDesktop || process.platform !== "win32" || !iconPath) return;
   try {
@@ -931,6 +943,7 @@ async function createWindow(
       preload: getPreloadPath(),
       additionalArguments: [
         windowChromeModeArgument(DESKTOP_WINDOW_CHROME_MODE),
+        ...(enableWindowShortcut ? ["--paseo-window-shortcut"] : []),
         `--paseo-device-name=${browserHostComputerName}`,
         ...(desktopOsVersion ? [`--paseo-os-version=${desktopOsVersion}`] : []),
         `--paseo-browser-host-label=${browserHostLabel}`,

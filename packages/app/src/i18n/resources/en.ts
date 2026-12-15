@@ -3387,6 +3387,7 @@ export const en = {
       theme: {
         title: "Theme",
         accessibilityLabel: "Theme: {{value}}",
+        composerSnow: "Composer snow and frost",
         options: {
           light: "Light",
           dark: "Dark",
@@ -3475,6 +3476,8 @@ export const en = {
       unavailableOnMobile: "Keyboard shortcuts are only available on desktop",
       capturePrompt: "Press shortcut...",
       captureIndexPrompt: "End with a number from 1 to 9.",
+      windowShortcutUnavailable:
+        "Shortcut in use or unsupported. Choose one key combination with Ctrl or Alt.",
       captureRefused: "This shortcut works while typing, so it needs Ctrl, Cmd or Alt.",
       collidesWith: "Also used by {{actions}}",
       unassigned: "Not set",
@@ -3530,6 +3533,7 @@ export const en = {
         toggleBothSidebars: "Toggle both sidebars",
         toggleSettings: "Toggle settings",
         toggleFocusMode: "Toggle focus mode",
+        toggleWindow: "Show or hide app window (global)",
         cycleTheme: "Cycle theme",
         focusMessageInput: "Focus message input",
         toggleModelPicker: "Toggle model picker",

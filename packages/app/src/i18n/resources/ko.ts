@@ -3302,6 +3302,7 @@ export const ko: TranslationResources = {
       theme: {
         title: "테마",
         accessibilityLabel: "테마: {{value}}",
+        composerSnow: "입력창 눈과 서리",
         options: {
           light: "라이트",
           dark: "다크",
@@ -3391,6 +3392,8 @@ export const ko: TranslationResources = {
       unavailableOnMobile: "키보드 단축키는 데스크톱에서만 사용할 수 있습니다",
       capturePrompt: "단축키를 누르세요...",
       captureIndexPrompt: "마지막에 1부터 9까지의 숫자를 입력하세요.",
+      windowShortcutUnavailable:
+        "사용할 수 없는 단축키입니다. Ctrl 또는 Alt가 포함된 조합을 선택하세요.",
       captureRefused: "이 단축키는 입력 중에 동작하므로 Ctrl, Cmd 또는 Alt가 필요합니다.",
       collidesWith: "{{actions}}에서도 사용 중",
       unassigned: "설정되지 않음",
@@ -3446,6 +3449,7 @@ export const ko: TranslationResources = {
         toggleBothSidebars: "양쪽 사이드바 토글",
         toggleSettings: "설정 토글",
         toggleFocusMode: "집중 모드 토글",
+        toggleWindow: "창 표시 또는 숨기기(전역)",
         cycleTheme: "테마 순환",
         focusMessageInput: "메시지 입력란에 포커스",
         toggleModelPicker: "모델 선택기 열기 또는 닫기",

@@ -3293,6 +3293,7 @@ export const es: TranslationResources = {
       theme: {
         title: "Tema",
         accessibilityLabel: "Tema:{{value}}",
+        composerSnow: "Nieve y escarcha en el cuadro de mensaje",
         options: {
           light: "Luz",
           dark: "Oscuro",
@@ -3385,6 +3386,7 @@ export const es: TranslationResources = {
       unavailableOnMobile: "Los atajos de teclado solo están disponibles en el escritorio",
       capturePrompt: "Presione el acceso directo...",
       captureIndexPrompt: "Termina con un número del 1 al 9.",
+      windowShortcutUnavailable: "Atajo no disponible. Elige una combinación con Ctrl o Alt.",
       captureRefused: "Este atajo funciona mientras escribes, así que necesita Ctrl, Cmd o Alt.",
       collidesWith: "También lo usa {{actions}}",
       unassigned: "Sin asignar",
@@ -3440,6 +3442,7 @@ export const es: TranslationResources = {
         toggleBothSidebars: "Alternar ambas barras laterales",
         toggleSettings: "Alternar configuración",
         toggleFocusMode: "Alternar modo de enfoque",
+        toggleWindow: "Mostrar u ocultar la ventana (global)",
         cycleTheme: "Tema del ciclo",
         focusMessageInput: "Entrada de mensaje de enfoque",
         toggleModelPicker: "Abrir o cerrar el selector de modelos",

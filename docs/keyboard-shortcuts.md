@@ -49,6 +49,19 @@ A surface that reads keys itself while it holds the keyboard, such as the worksp
 
 Tests that drive real keys through the real table use `createRecordingCoreRegistries` from `@/core-actions/testing`.
 
+## Oh My Paseo window shortcut
+
+The Windows desktop release registers Ctrl+Alt+P with the operating system while the app runs.
+Change or clear it under Settings → Shortcuts → General. Use a single combination with Ctrl or
+Alt. The shortcut brings the most recently focused workbench forward, restores a minimized
+window, or hides the focused window in the tray. With multiple windows the focused one minimizes
+so that each window remains accessible from the taskbar. Quitting releases the shortcut.
+
+The workbench preload advertises the binding only for packaged Windows sessions outside
+side-by-side previews. The native process registers it and checks the sender. Recording a new
+shortcut releases the global key until capture ends. A failed registration shows a warning in
+Settings. The tray icon remains available.
+
 ## Plugin actions
 
 Plugins register actions and bindings through the same two registries; the author contract is in [Actions and keyboard shortcuts](../public-docs/plugins/reference.md#actions). [`plugins/shortcuts/`](../packages/app/src/plugins/shortcuts/index.ts) connects each installation's contributions.

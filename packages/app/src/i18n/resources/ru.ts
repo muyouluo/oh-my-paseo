@@ -3278,6 +3278,7 @@ export const ru: TranslationResources = {
       theme: {
         title: "Тема",
         accessibilityLabel: "Тема: {{value}}",
+        composerSnow: "Снег и иней в поле ввода",
         options: {
           light: "Светлая",
           dark: "Тёмная",
@@ -3369,6 +3370,7 @@ export const ru: TranslationResources = {
       unavailableOnMobile: "Сочетания клавиш доступны только на рабочем столе.",
       capturePrompt: "Нажмите сочетание клавиш...",
       captureIndexPrompt: "Завершите цифрой от 1 до 9.",
+      windowShortcutUnavailable: "Сочетание недоступно. Выберите комбинацию с Ctrl или Alt.",
       captureRefused:
         "Это сочетание работает во время ввода текста, поэтому нужны Ctrl, Cmd или Alt.",
       collidesWith: "Также используется для: {{actions}}",
@@ -3425,6 +3427,7 @@ export const ru: TranslationResources = {
         toggleBothSidebars: "Переключить обе боковые панели",
         toggleSettings: "Переключить настройки",
         toggleFocusMode: "Переключить режим фокусировки",
+        toggleWindow: "Показать или скрыть окно (глобально)",
         cycleTheme: "Переключить тему",
         focusMessageInput: "Перейти к полю ввода сообщения",
         toggleModelPicker: "Открыть или закрыть выбор модели",

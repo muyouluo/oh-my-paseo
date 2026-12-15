@@ -29,6 +29,7 @@ import {
 } from "react";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
+import type { ComposerFrost } from "@/appearance/composer-theme";
 import type { Theme } from "@/styles/theme";
 import {
   controlSizingForLayout,
@@ -95,6 +96,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useComposerKeyboardScope } from "@/composer/keyboard-scope";
 import { RenderProfile } from "@/utils/render-profiler";
 import { useComposerHeight } from "./height";
+import { useFrostedFrame } from "./frost";
 import { ComposerInputPresentation } from "./presentation";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
 import { pasteLinkedClipboardText } from "@/composer/pasted-text";
@@ -157,6 +159,8 @@ export interface ComposerKeyPressEvent {
 }
 
 export interface MessageInputProps {
+  frost?: ComposerFrost;
+  snowEnabled?: boolean;
   editingSession?: ComposerEditingSession;
   submissionError?: React.ReactNode;
   value: string;
@@ -2105,12 +2109,21 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     }, [handleStopRealtimeVoice]);
 
     const showFocusBorder = isInputFocused && !readOnly && !disabled;
+    const { surfaceStyle, decoration, backdrop } = useFrostedFrame({
+      palette: props.frost,
+      snowEnabled: props.snowEnabled,
+      focused: showFocusBorder,
+      fullscreen: isFullscreen,
+      readOnly,
+      overlay: showOverlay,
+    });
     const inputWrapperCombinedStyle = useMemo(
       () => [
         styles.inputWrapper,
         Platform.OS !== "ios" && isCompact && !isFullscreen && styles.inputWrapperCompact,
         readOnly && styles.inputWrapperReadOnly,
         showFocusBorder && styles.inputWrapperFocused,
+        surfaceStyle,
         inputWrapperStyle,
         { opacity: surfacePresentation.input.opacity },
       ],
@@ -2120,6 +2133,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         isFullscreen,
         readOnly,
         showFocusBorder,
+        surfaceStyle,
         surfacePresentation.input.opacity,
       ],
     );
@@ -2475,6 +2489,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         <ComposerInputPresentation
           fullscreen={isFullscreen}
           controlSizing={controlSizing}
+          backdrop={backdrop}
           surface={textSurface}
           toolbar={toolbar}
           send={sendButton}
@@ -2493,6 +2508,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           onEnter={enterFullscreen}
           overlay={voiceOverlay}
         />
+        {decoration}
       </View>
     );
   },

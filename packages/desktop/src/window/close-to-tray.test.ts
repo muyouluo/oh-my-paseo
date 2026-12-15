@@ -43,6 +43,8 @@ vi.mock("electron", async () => {
 
 function createWindow() {
   const win = Object.assign(new EventEmitter(), {
+    isFocused: vi.fn(() => false),
+    minimize: vi.fn(),
     isMinimized: () => true,
     isDestroyed: () => false,
     focus: vi.fn(),
@@ -64,6 +66,26 @@ beforeEach(() => {
 });
 
 describe("Windows close to tray", () => {
+  it("toggles the last focused workbench without closing it or losing secondary windows", () => {
+    const tray = createCloseToTray("icon.ico", "Oh My Paseo");
+    const { win } = createWindow();
+    tray.register(win);
+    win.emit("focus");
+    vi.mocked(win.isFocused).mockReturnValue(true);
+    tray.toggle();
+    expect(win.hide).toHaveBeenCalledOnce();
+    vi.mocked(win.isFocused).mockReturnValue(false);
+    tray.toggle();
+    expect(win.restore).toHaveBeenCalledOnce();
+    expect(win.focus).toHaveBeenCalledOnce();
+    const other = createWindow().win;
+    tray.register(other);
+    vi.mocked(win.isFocused).mockReturnValue(true);
+    tray.toggle();
+    expect(win.minimize).toHaveBeenCalledOnce();
+    expect(other.hide).not.toHaveBeenCalled();
+  });
+
   it("keeps the final window, reuses it on relaunch, and restores it on icon clicks", () => {
     const tray = createCloseToTray("icon.ico", "Oh My Paseo");
     const { win, close } = createWindow();

@@ -130,6 +130,8 @@ function samePalette(left: PluginThemeContribution, right: PluginThemeContributi
   if (left.id !== right.id || left.name !== right.name || left.appearance !== right.appearance) {
     return false;
   }
+  // Both contributors and snapshots passed through the same, ordered schema.
+  if (JSON.stringify(left.composer) !== JSON.stringify(right.composer)) return false;
   const keys = new Set([...Object.keys(left.colors), ...Object.keys(right.colors)]);
   return [...keys].every(
     (key) =>

@@ -3294,6 +3294,7 @@ export const fr: TranslationResources = {
       theme: {
         title: "Thème",
         accessibilityLabel: "Thème : {{value}}",
+        composerSnow: "Neige et givre sur la zone de saisie",
         options: {
           light: "Clair",
           dark: "Sombre",
@@ -3386,6 +3387,8 @@ export const fr: TranslationResources = {
       unavailableOnMobile: "Les raccourcis clavier ne sont disponibles que sur l’app de bureau",
       capturePrompt: "Appuyez sur le raccourci…",
       captureIndexPrompt: "Terminez par un chiffre de 1 à 9.",
+      windowShortcutUnavailable:
+        "Raccourci indisponible. Choisissez une combinaison avec Ctrl ou Alt.",
       captureRefused: "Ce raccourci fonctionne pendant la saisie, il faut donc Ctrl, Cmd ou Alt.",
       collidesWith: "Également utilisé par {{actions}}",
       unassigned: "Non attribué",
@@ -3441,6 +3444,7 @@ export const fr: TranslationResources = {
         toggleBothSidebars: "Afficher/masquer les deux barres latérales",
         toggleSettings: "Afficher/masquer les paramètres",
         toggleFocusMode: "Activer/désactiver le mode focus",
+        toggleWindow: "Afficher ou masquer la fenêtre (global)",
         cycleTheme: "Parcourir les thèmes",
         focusMessageInput: "Aller à la zone de saisie",
         toggleModelPicker: "Ouvrir ou fermer le sélecteur de modèle",

@@ -187,34 +187,49 @@ export class AgentStoreProjection {
   }
 
   removeFromDirectory(agentId: string): void {
+    this.removeManyFromDirectory(new Set([agentId]));
+  }
+
+  removeManyFromDirectory(ids: ReadonlySet<string>): void {
     const store = useSessionStore.getState();
-    const removeKey = withoutAgent(agentId);
-    clearArchiveAgentPending({ queryClient, serverId: this.serverId, agentId });
-    store.setAgents(this.serverId, removeKey);
-    // Leaving the active directory (for example an archived agent loaded for history) must not
-    // wipe an archived detail snapshot that an open pane is currently displaying.
+    const removeKeys = <T>(current: Map<string, T>): Map<string, T> => {
+      let next: Map<string, T> | undefined;
+      for (const id of ids) {
+        if (!current.has(id)) continue;
+        next ??= new Map(current);
+        next.delete(id);
+      }
+      return next ?? current;
+    };
+    for (const agentId of ids)
+      clearArchiveAgentPending({ queryClient, serverId: this.serverId, agentId });
+    store.setAgents(this.serverId, removeKeys);
+    // Archived detail snapshots stay readable in open history panes.
     store.setAgentDetails(this.serverId, (current) => {
-      const existing = current.get(agentId);
-      if (!existing || existing.archivedAt != null) return current;
-      const next = new Map(current);
-      next.delete(agentId);
-      return next;
+      let next: Map<string, Agent> | undefined;
+      for (const id of ids) {
+        const existing = current.get(id);
+        if (!existing || existing.archivedAt != null) continue;
+        next ??= new Map(current);
+        next.delete(id);
+      }
+      return next ?? current;
     });
-    store.setInitializingAgents(this.serverId, removeKey);
+    store.setInitializingAgents(this.serverId, removeKeys);
     store.setPendingPermissions(this.serverId, (current) => {
       const next = new Map(current);
-      for (const [key, pending] of next) if (pending.agentId === agentId) next.delete(key);
+      for (const [key, pending] of next) if (ids.has(pending.agentId)) next.delete(key);
       return next.size === current.size ? current : next;
     });
     useSessionStore.setState((state) => {
-      if (!state.agentLastActivity.has(agentId)) return state;
-      const agentLastActivity = new Map(state.agentLastActivity);
-      agentLastActivity.delete(agentId);
-      return { ...state, agentLastActivity };
+      const agentLastActivity = removeKeys(state.agentLastActivity);
+      return agentLastActivity === state.agentLastActivity ? state : { agentLastActivity };
     });
-    const initKey = getInitKey(this.serverId, agentId);
-    if (getInitDeferred(initKey)) {
-      rejectInitDeferred(initKey, new Error("Agent was removed during initialization"));
+    for (const agentId of ids) {
+      const initKey = getInitKey(this.serverId, agentId);
+      if (getInitDeferred(initKey)) {
+        rejectInitDeferred(initKey, new Error("Agent was removed during initialization"));
+      }
     }
   }
 
