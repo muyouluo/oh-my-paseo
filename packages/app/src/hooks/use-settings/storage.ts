@@ -96,6 +96,7 @@ type ContentWidth = ContentWidthPreset | number;
 export interface AppSettings {
   theme: ThemePreference;
   composerSnow: boolean;
+  composerSnowWhenReduced: boolean;
   /** Which contributed theme `theme: "plugin"` selects. */
   pluginThemeId: string | null;
   /** The last applied contributed theme, painted until its host's plugins load. */
@@ -165,6 +166,7 @@ export interface Settings extends AppSettings {
 export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   theme: DEFAULT_THEME_PREFERENCE,
   composerSnow: true,
+  composerSnowWhenReduced: false,
   pluginThemeId: null,
   pluginThemeSnapshot: null,
   language: "system",
@@ -250,6 +252,7 @@ const StoredAppSettingsSchema = z
   .looseObject({
     theme: ThemePreferenceSchema.catch(DEFAULT_THEME_PREFERENCE),
     composerSnow: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.composerSnow),
+    composerSnowWhenReduced: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.composerSnowWhenReduced),
     pluginThemeId: z.string().nullable().catch(null),
     pluginThemeSnapshot: pluginThemeSnapshotSchema.nullable().catch(null),
     language: z

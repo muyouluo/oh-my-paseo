@@ -3295,6 +3295,8 @@ export const fr: TranslationResources = {
         title: "Thème",
         accessibilityLabel: "Thème : {{value}}",
         composerSnow: "Neige et givre sur la zone de saisie",
+        composerSnowWhenReduced: "Animer la neige même en mode mouvement réduit",
+        chooseForDevice: "Choisissez un thème pour cet appareil",
         options: {
           light: "Clair",
           dark: "Sombre",

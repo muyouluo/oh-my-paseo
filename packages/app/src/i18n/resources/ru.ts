@@ -3279,6 +3279,8 @@ export const ru: TranslationResources = {
         title: "Тема",
         accessibilityLabel: "Тема: {{value}}",
         composerSnow: "Снег и иней в поле ввода",
+        composerSnowWhenReduced: "Анимировать снег даже при уменьшении движения",
+        chooseForDevice: "Выберите тему для этого устройства",
         options: {
           light: "Светлая",
           dark: "Тёмная",

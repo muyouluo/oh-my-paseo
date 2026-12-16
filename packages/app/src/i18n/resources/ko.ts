@@ -3303,6 +3303,8 @@ export const ko: TranslationResources = {
         title: "테마",
         accessibilityLabel: "테마: {{value}}",
         composerSnow: "입력창 눈과 서리",
+        composerSnowWhenReduced: "동작 줄이기가 켜져 있어도 눈 내리기",
+        chooseForDevice: "이 기기에서 사용할 테마 선택",
         options: {
           light: "라이트",
           dark: "다크",

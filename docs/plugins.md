@@ -1164,11 +1164,16 @@ ID, a display name, an English summary, an optional Chinese summary, a two-part 
 Keep the preview and manifest in the plugin directory.
 
 The app derives the Git source from that path. It shows the source and asks for the same
-confirmation and local execution approval as a manual installation. Users can update, disable,
-or remove the installation from Installed. Updates follow the repository revision, so an edit
-to one plugin may offer an update to other plugins in the same repository. Removing a listing
-does not uninstall anyone's copy. New effects require client support, while palette changes
-and new themes using existing effects ship independently.
+confirmation and local execution approval as a manual installation. Once approved, a theme
+plugin offers its themes on the same card. Each device chooses its own theme. In Appearance,
+the snow and frost switch controls the decoration. With reduced motion on, snow stays still
+unless the user explicitly enables falling snow on that device. This choice does not change
+the motion of other controls.
+
+Users can update, disable, or remove the installation from Installed. Updates follow the
+repository revision, so an edit to one plugin may offer an update to other plugins in the same
+repository. Removing a listing does not uninstall anyone's copy. New effects require client
+support, while palette changes and new themes using existing effects ship independently.
 
 ## Contribute a theme
 

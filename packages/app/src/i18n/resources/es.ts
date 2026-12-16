@@ -3294,6 +3294,8 @@ export const es: TranslationResources = {
         title: "Tema",
         accessibilityLabel: "Tema:{{value}}",
         composerSnow: "Nieve y escarcha en el cuadro de mensaje",
+        composerSnowWhenReduced: "Animar la nieve incluso con movimiento reducido",
+        chooseForDevice: "Elige un tema para este dispositivo",
         options: {
           light: "Luz",
           dark: "Oscuro",

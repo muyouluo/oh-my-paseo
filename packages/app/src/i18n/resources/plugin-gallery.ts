@@ -28,6 +28,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} install",
     menu: "More plugin actions",
     actions: {
+      manage: "Manage",
       install: "Install",
       installing: "Installing…",
       installed: "Installed",
@@ -183,6 +184,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} تثبيت",
     menu: "إجراءات أخرى للإضافات",
     actions: {
+      manage: "إدارة",
       install: "تثبيت",
       installing: "جارٍ التثبيت…",
       installed: "مثبّتة",
@@ -329,6 +331,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} instalación",
     menu: "Más acciones de plugins",
     actions: {
+      manage: "Gestionar",
       install: "Instalar",
       installing: "Instalando…",
       installed: "Instalado",
@@ -481,6 +484,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} installation",
     menu: "Autres actions sur les plugins",
     actions: {
+      manage: "Gérer",
       install: "Installer",
       installing: "Installation…",
       installed: "Installé",
@@ -632,6 +636,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} 件のインストール",
     menu: "その他のプラグイン操作",
     actions: {
+      manage: "管理",
       install: "インストール",
       installing: "インストール中…",
       installed: "インストール済み",
@@ -783,6 +788,7 @@ export const pluginGallery = {
     installs_one: "{{installs}}회 설치",
     menu: "기타 플러그인 작업",
     actions: {
+      manage: "관리",
       install: "설치",
       installing: "설치 중…",
       installed: "설치됨",
@@ -929,6 +935,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} instalação",
     menu: "Mais ações de plugins",
     actions: {
+      manage: "Gerenciar",
       install: "Instalar",
       installing: "Instalando…",
       installed: "Instalado",
@@ -1081,6 +1088,7 @@ export const pluginGallery = {
     installs_one: "Установок: {{installs}}",
     menu: "Другие действия с плагинами",
     actions: {
+      manage: "Управление",
       install: "Установить",
       installing: "Установка…",
       installed: "Установлен",
@@ -1228,6 +1236,7 @@ export const pluginGallery = {
     installs_one: "{{installs}} 次安装",
     menu: "更多插件操作",
     actions: {
+      manage: "管理",
       install: "安装",
       installing: "正在安装…",
       installed: "已安装",

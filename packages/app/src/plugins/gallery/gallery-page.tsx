@@ -1,3 +1,5 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useFocusEffect } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -25,6 +27,26 @@ import { pluginErrorText } from "./error-text";
 
 type GalleryTab = "installed" | "curated" | "browse";
 
+function useGalleryTab(pluginCount: number | undefined) {
+  const { pluginTab } = useLocalSearchParams<{ pluginTab?: string }>();
+  const [tab, chooseTab] = useState<GalleryTab | null>(
+    isOhMyPaseoBuild && pluginTab === "curated" ? "curated" : null,
+  );
+  // The opening tab is chosen once, so installing the first plugin does not move the user off Browse.
+  if (tab === null && pluginCount !== undefined)
+    chooseTab(pluginCount === 0 ? "browse" : "installed");
+  // Theme changes remount this screen. Back from Manage keeps its state but clears
+  // route params, so restore the picker on this route whenever it regains focus.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isOhMyPaseoBuild) return;
+      const next = tab === "curated" ? "curated" : undefined;
+      if (next !== pluginTab) router.setParams({ pluginTab: next });
+    }, [pluginTab, tab]),
+  );
+  return [tab ?? "installed", chooseTab] as const;
+}
+
 /**
  * Settings → Plugins: the plugins on this host and the directory to add more, behind one switch.
  * Opens on Installed when something is installed, otherwise on Browse.
@@ -40,14 +62,10 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
   useInstalledPlugins();
   const plugins = useLivePluginList(serverId);
   const directory = usePluginDirectory(serverId);
-  const [chosenTab, setChosenTab] = useState<GalleryTab | null>(null);
+  const [tab, chooseTab] = useGalleryTab(plugins.data?.length);
   const [query, setQuery] = useState("");
   const [installTarget, setInstallTarget] = useState<InstallTarget | null>(null);
   const installed = useMemo(() => plugins.data ?? [], [plugins.data]);
-  // The opening tab is chosen once, so installing the first plugin does not move the user off Browse.
-  if (chosenTab === null && plugins.data)
-    setChosenTab(plugins.data.length === 0 ? "browse" : "installed");
-  const tab: GalleryTab = chosenTab ?? "installed";
   const byListing = useMemo(() => installedByListing(installed), [installed]);
   const listings = useMemo(
     () => new Map((directory.query.data?.plugins ?? []).map((listing) => [listing.id, listing])),
@@ -84,7 +102,7 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
     ],
     [plugins.data, t, compact],
   );
-  const browse = useCallback(() => setChosenTab("browse"), []);
+  const browse = useCallback(() => chooseTab("browse"), [chooseTab]);
   const install = useCallback(
     (listing: PluginListing) => setInstallTarget({ kind: "listing", listing }),
     [],
@@ -119,7 +137,14 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
       </Alert>
     );
   } else if (plugins.data && tab === "curated") {
-    content = <CuratedTab installed={installed} query={query} onInstall={setInstallTarget} />;
+    content = (
+      <CuratedTab
+        serverId={serverId}
+        installed={installed}
+        query={query}
+        onInstall={setInstallTarget}
+      />
+    );
   } else if (plugins.data) {
     content =
       tab === "installed" ? (
@@ -141,7 +166,7 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
         <SegmentedControl
           options={tabs}
           value={tab}
-          onValueChange={setChosenTab}
+          onValueChange={chooseTab}
           testID="plugin-tabs"
         />
         <View style={styles.search}>
@@ -158,7 +183,9 @@ export function PluginGalleryPage({ serverId }: { serverId: string }) {
           />
         </View>
       </View>
-      {tab === "installed" ? <PluginsOffAlert serverId={serverId} /> : null}
+      {tab === "installed" || (tab === "curated" && installed.length > 0) ? (
+        <PluginsOffAlert serverId={serverId} />
+      ) : null}
       {content}
       {installTarget ? (
         <InstallPluginSheet serverId={serverId} target={installTarget} onClose={closeInstall} />

@@ -811,7 +811,10 @@ describe("saveAppSettings", () => {
     const deps = makeDeps();
     deps.storage.entries.set(APP_SETTINGS_KEY, JSON.stringify({ theme: "light" }));
     const queryClient = new QueryClient();
-    expect((await loadAppSettingsFromStorage(deps)).composerSnow).toBe(true);
+    expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
+      composerSnow: true,
+      composerSnowWhenReduced: false,
+    });
     await saveAppSettings({
       queryClient,
       updates: {
@@ -819,6 +822,7 @@ describe("saveAppSettings", () => {
         pluginThemeId: MOCHA_SNAPSHOT.id,
         pluginThemeSnapshot: MOCHA_SNAPSHOT,
         composerSnow: false,
+        composerSnowWhenReduced: true,
       },
       deps,
     });
@@ -826,6 +830,7 @@ describe("saveAppSettings", () => {
     expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
       theme: "dark",
       composerSnow: false,
+      composerSnowWhenReduced: true,
     });
   });
 

@@ -3233,6 +3233,8 @@ export const zhCN: TranslationResources = {
         title: "主题",
         accessibilityLabel: "主题：{{value}}",
         composerSnow: "输入框落雪与霜花",
+        composerSnowWhenReduced: "系统减少动态效果时仍播放落雪",
+        chooseForDevice: "为这台设备选择主题",
         options: {
           light: "浅色",
           dark: "深色",

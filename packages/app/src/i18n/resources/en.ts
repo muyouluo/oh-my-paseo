@@ -3388,6 +3388,8 @@ export const en = {
         title: "Theme",
         accessibilityLabel: "Theme: {{value}}",
         composerSnow: "Composer snow and frost",
+        composerSnowWhenReduced: "Animate snow even when motion is reduced",
+        chooseForDevice: "Choose a theme for this device",
         options: {
           light: "Light",
           dark: "Dark",

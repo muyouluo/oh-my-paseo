@@ -11,6 +11,7 @@ import Svg, {
 } from "react-native-svg";
 import { useIndicatorMotion } from "@/components/indicator-motion";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { useAppSettings } from "@/hooks/use-settings";
 import type { ComposerFrost } from "@/appearance/composer-theme";
 import { SNOW_HEIGHT } from "./snow";
 import { SnowLayer } from "./snow-layer";
@@ -100,8 +101,8 @@ const layers = [5900, 4770, 3940, 3480, 3030].map((durationMs, layer) => {
   const dots = Array.from({ length: 9 }, (_, i) => ({
     cx: `${((i + sample()) * 100) / 9}%` as const,
     cy: 2 + sample() * (SNOW_HEIGHT - 4),
-    r: 0.65 + 0.65 * sample() + layer * 0.13,
-    opacity: 0.16 + sample() * 0.28,
+    r: 0.8 + 0.7 * sample() + layer * 0.14,
+    opacity: 0.25 + sample() * 0.35,
   }));
   return {
     durationMs,
@@ -144,7 +145,8 @@ const Snowfall = memo(function Snowfall({ palette }: { palette: ComposerFrost })
 });
 
 function Snow({ palette }: { palette: ComposerFrost }) {
-  const motion = useIndicatorMotion();
+  const { settings } = useAppSettings();
+  const motion = useIndicatorMotion({ animateWhenReduced: settings.composerSnowWhenReduced });
   const id = useId();
   return (
     <>

@@ -24,7 +24,7 @@ function getReducedMotionSinceLaunch(): boolean | null {
   return reducedMotionSinceLaunch;
 }
 
-function useReducedMotion(): boolean {
+export function useSystemReducedMotion(): boolean {
   const atLaunch = useReducedMotionAtLaunch();
   const sinceLaunch = useSyncExternalStore(
     subscribeToReducedMotion,
@@ -46,10 +46,10 @@ function useReducedMotion(): boolean {
  */
 export type IndicatorMotion = "moving" | "held" | "resting";
 
-export function useIndicatorMotion(): IndicatorMotion {
+export function useIndicatorMotion({ animateWhenReduced = false } = {}): IndicatorMotion {
   const panelActive = useRetainedPanelActive();
   const appVisible = useAppVisible();
-  const reducedMotion = useReducedMotion();
-  if (reducedMotion) return "resting";
+  const reducedMotion = useSystemReducedMotion();
+  if (reducedMotion && !animateWhenReduced) return "resting";
   return panelActive && appVisible ? "moving" : "held";
 }

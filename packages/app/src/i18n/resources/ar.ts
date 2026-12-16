@@ -3262,6 +3262,8 @@ export const ar: TranslationResources = {
         title: "سمة",
         accessibilityLabel: "الموضوع:{{value}}",
         composerSnow: "الثلج والصقيع حول مربع الرسالة",
+        composerSnowWhenReduced: "تحريك الثلج حتى عند تقليل الحركة",
+        chooseForDevice: "اختر سمة لهذا الجهاز",
         options: {
           light: "ضوء",
           dark: "مظلم",

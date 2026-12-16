@@ -3275,6 +3275,8 @@ export const ptBR: TranslationResources = {
         title: "Tema",
         accessibilityLabel: "Tema: {{value}}",
         composerSnow: "Neve e geada na caixa de mensagem",
+        composerSnowWhenReduced: "Animar a neve mesmo com movimento reduzido",
+        chooseForDevice: "Escolha um tema para este dispositivo",
         options: {
           light: "Claro",
           dark: "Escuro",

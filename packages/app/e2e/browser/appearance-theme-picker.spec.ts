@@ -8,7 +8,12 @@ import { gotoAppShell } from "../support/helpers/app";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
-import { clickSettingsBackToWorkspace, openSettingsSection } from "../support/helpers/settings";
+import {
+  clickSettingsBackToWorkspace,
+  openSettingsHostSection,
+  openSettingsSection,
+  serveJson,
+} from "../support/helpers/settings";
 
 test("keeps the selected workspace visible when switching themes", async ({ page }, testInfo) => {
   const workspace = await seedWorkspace({
@@ -72,6 +77,7 @@ test("keeps the selected workspace visible when switching themes", async ({ page
 });
 
 test("Plugin snow follows the theme and keeps the draft when turned off", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const agent = await seedMockAgentWorkspace({ repoPrefix: "theme-snow-", title: "Composer" });
   const directory = await mkdtemp(path.join(tmpdir(), "paseo-frost-"));
   const previous = await agent.client.getDaemonConfig();
@@ -165,6 +171,56 @@ test("Plugin snow follows the theme and keeps the draft when turned off", async 
     await page.reload({ waitUntil: "commit" });
     await expect(bank).toBeVisible();
     await expect(snow).toHaveCount(0);
+    await openAppearance();
+    const override = page.getByTestId("composer-snow-motion-toggle");
+    await expect(override).not.toBeChecked();
+    await override.click();
+    await expect(override).toBeChecked();
+    await clickSettingsBackToWorkspace(page);
+    await page.reload({ waitUntil: "commit" });
+    await expect(snow).toBeVisible();
+    // Compare actual positions, not just whether an animation was registered.
+    const layer = snow.locator(":scope > div").first();
+    const y = () => layer.evaluate((el) => el.getBoundingClientRect().y);
+    let previousY = await y();
+    await expect
+      .poll(async () => {
+        const currentY = await y();
+        const delta = currentY - previousY;
+        previousY = currentY;
+        return delta;
+      })
+      .toBeGreaterThan(1);
+    await openAppearance();
+    await override.click();
+    await expect(override).not.toBeChecked();
+    await clickSettingsBackToWorkspace(page);
+    await expect(snow).toHaveCount(0);
+    await expect(bank).toBeVisible();
+
+    if (process.env.EXPO_PUBLIC_OH_MY_PASEO_BUILD === "1") {
+      await serveJson(
+        page,
+        "https://raw.githubusercontent.com/muyouluo/oh-my-paseo-plugins/main/catalog.json",
+        {
+          version: 1,
+          plugins: [{ id, name: "Snow", summary: "Snow themes", path: "themes/snow" }],
+        },
+      );
+      await page.getByTestId("sidebar-settings").filter({ visible: true }).first().click();
+      await openSettingsHostSection(page, getServerId(), "plugins");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByTestId("plugin-tab-curated").click();
+      const card = page.getByTestId(`curated-${id}`);
+      await expect(card.getByRole("radio", { name: "Snow dark" })).toBeChecked();
+      await card.getByTestId(`curated-manage-${id}`).click();
+      await page.getByRole("button", { name: "Back", exact: true }).first().click();
+      await card.getByRole("radio", { name: "Snow light" }).click();
+      await expect(card.getByRole("radio", { name: "Snow light" })).toBeChecked();
+      await expect(card.getByTestId("composer-snow-toggle")).toBeChecked();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openAgentRoute(page, agent);
+    }
     await openAppearance();
     await selectTheme("Dark");
     await expect(toggle).toHaveCount(0);

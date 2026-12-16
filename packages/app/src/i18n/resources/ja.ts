@@ -3254,6 +3254,8 @@ export const ja: TranslationResources = {
         title: "テーマ",
         accessibilityLabel: "テーマ: {{value}}",
         composerSnow: "入力欄の雪と霜",
+        composerSnowWhenReduced: "視差効果を減らす設定でも雪を降らせる",
+        chooseForDevice: "このデバイスのテーマを選択",
         options: {
           light: "ライト",
           dark: "ダーク",
