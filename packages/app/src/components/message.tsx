@@ -7,6 +7,7 @@ import type { AttachmentMetadata } from "@/attachments/types";
 import { useDaemonUploadedImage } from "@/attachments/use-daemon-uploaded-image";
 import { AssistantForkMenu, type AssistantForkTarget } from "@/components/assistant-fork-menu";
 import { TurnMetricsButton } from "@/components/turn-metrics";
+import { RelayTurnButton } from "@/relay-desk/turn-button";
 import { AttachmentLightbox, type ImageLightboxSource } from "@/components/attachment-lightbox";
 import {
   AttachmentFrame,
@@ -613,6 +614,7 @@ export const UserMessage = memo(function UserMessage({
 
 interface AssistantTurnFooterProps {
   getContent?: () => string;
+  replyTime?: Date;
   completedAt?: Date;
   durationMs?: number | null;
   onFork?: (target: AssistantForkTarget) => Promise<void> | void;
@@ -674,6 +676,7 @@ const TIMESTAMP_REVEAL_MS = 3000;
  */
 export const AssistantTurnFooter = memo(function AssistantTurnFooter({
   getContent,
+  replyTime,
   completedAt,
   durationMs,
   onFork,
@@ -741,6 +744,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             />
           ) : null}
           {canFork ? <AssistantForkMenu onFork={handleFork} /> : null}
+          <RelayTurnButton getContent={getContent} time={replyTime} />
           {hasMetrics ? <TurnMetricsButton metrics={metrics} /> : null}
         </View>
       ) : null}

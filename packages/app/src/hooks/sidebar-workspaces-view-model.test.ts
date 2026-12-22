@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import type { WorkspaceStructureProject } from "@/projects/workspace-structure";
 import { buildWorkspaceAgentActivityIndex } from "@/utils/workspace-agent-activity";
+import { buildDesk } from "@/relay-desk/model";
 import {
   appendMissingOrderKeys,
   applyStoredOrdering,
@@ -977,6 +978,66 @@ function agent(input: {
     labels: {},
   };
 }
+
+describe("relay desk workspace scope", () => {
+  it("keeps matching ids distinct and never offers an offline or archiving target", () => {
+    const target = workspace({
+      id: "w",
+      name: "main",
+      projectId: "repo",
+      projectDisplayName: "Repo",
+    });
+    const chat = agent({ id: "a", workspaceId: "w", status: "running" });
+    const workspaces = new Map([
+      ["w", target],
+      ["archiving", { ...target, id: "archiving", archivingAt: "2026-01-01T00:00:00Z" }],
+    ]);
+    const agents = new Map([
+      ["a", chat],
+      ["child", { ...chat, id: "child", parentAgentId: "a" }],
+      ["archived", { ...chat, id: "archived", archivedAt: new Date(0) }],
+      ["hidden", { ...chat, id: "hidden", background: true }],
+      ["detached", { ...chat, id: "detached", workspaceId: "archiving" }],
+    ]);
+    const { conversations, destinations } = buildDesk([
+      { serverId: "remote", label: "Studio", online: false, agents, workspaces },
+      { serverId: "local", label: "Studio", online: true, agents, workspaces },
+    ]);
+    expect(conversations.map((c) => [c.serverId, c.agent.id])).toEqual([
+      ["local", "a"],
+      ["remote", "a"],
+    ]);
+    expect(conversations[0].key).not.toBe(conversations[1].key);
+    expect(destinations.map((d) => [d.serverId, d.workspaceId])).toEqual([["local", "w"]]);
+  });
+
+  it("shows permission requests before unread results and active turns", () => {
+    const target = workspace({
+      id: "w",
+      name: "main",
+      projectId: "repo",
+      projectDisplayName: "Repo",
+    });
+    const chat = agent({ id: "running", workspaceId: "w", status: "running" });
+    const { conversations } = buildDesk([
+      {
+        serverId: "srv",
+        label: "Studio",
+        online: true,
+        workspaces: new Map([["w", target]]),
+        agents: new Map([
+          ["running", chat],
+          [
+            "done",
+            { ...agent({ id: "done", workspaceId: "w", status: "idle" }), requiresAttention: true },
+          ],
+          ["ask", { ...chat, id: "ask", attentionReason: "permission" }],
+        ]),
+      },
+    ]);
+    expect(conversations.map((c) => c.status)).toEqual(["needs_input", "attention", "running"]);
+  });
+});
 
 function sessionWith(input: {
   workspaces: WorkspaceDescriptor[];

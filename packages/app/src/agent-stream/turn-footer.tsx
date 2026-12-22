@@ -228,6 +228,7 @@ function CompletedTurnFooter({
     <View style={stylesheet.turnFooterSlot}>
       <AssistantTurnFooter
         getContent={getAssistantReply(items[startIndex]) ? getContent : undefined}
+        replyTime={getAssistantReply(items[startIndex])?.timestamp}
         completedAt={timing?.completedAt}
         durationMs={timing?.durationMs}
         onFork={boundary && onForkAssistantTurn ? handleFork : undefined}
