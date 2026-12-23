@@ -12,6 +12,8 @@
   "bracketSameLine": false,
   "bracketSpacing": true,
   "ignorePatterns": [
+    "/AGENTS.md",
+    "/packages/server/AGENTS.md",
     "*.lock",
     "**/*.gen.ts",
     "**/*.gen.tsx",

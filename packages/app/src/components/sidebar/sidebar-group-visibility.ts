@@ -20,11 +20,11 @@ export type SidebarRowVisibility<Row, Order = unknown> =
   | {
       kind: "truncated";
       expanded: boolean;
-      /** Full ordered rows in this section (shown when expanded or sole overflow is active). */
+      /** Full ordered rows in this section (shown when expanded). */
       allItems: readonly Row[];
       /** Baseline rows always visible above "Show more". */
       baselineItems: readonly Row[];
-      /** Overflow rows hidden behind "Show more" unless expanded or active. Non-empty. */
+      /** Overflow rows hidden behind "Show more" unless expanded. Non-empty. */
       overflowItems: readonly Row[];
       order: Order | null;
       listTestID: string;

@@ -341,7 +341,7 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
     ]);
   });
 
-  it("handles collapsed peeks at both section and group levels without numbering them in shortcuts", () => {
+  it("keeps selected workspaces inside folded sections out of both range selection and shortcuts", () => {
     for (const groupMode of ["project", "status", "none"] as const) {
       const projection = buildSidebarProjection(
         baseInput({
@@ -358,18 +358,17 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
 
       const workspaces = findSection(projection.sections, "section:workspaces")!;
       const resolvedWorkspaces = resolveSidebarGroupVisibility(workspaces.rows, activeKey);
-      expect(resolvedWorkspaces.leading?.key).toBe("srv:unpinned");
-      expect(resolvedWorkspaces.leading?.project?.name).toBe("Project");
+      expect(resolvedWorkspaces.leading).toBeNull();
+      expect(resolvedWorkspaces.more).toBeNull();
       expect(resolvedWorkspaces.items).toEqual([]);
 
-      // Visible keys include the peek for Shift range; shortcuts exclude folded sections.
-      expect(collectVisibleKeys(projection.sections, activeKey)).toEqual(["srv:unpinned"]);
+      expect(collectVisibleKeys(projection.sections, activeKey)).toEqual([]);
       expect(collectVisibleKeys(projection.sections, null)).toEqual([]);
       expect(projection.shortcuts.shortcutTargets).toEqual([]);
     }
   });
 
-  describe("visibility caps (7/8/9, 20/21/22, late non-Done, promoted leader)", () => {
+  describe("visibility caps (7/8/9, 20/21/22, late non-Done, selected overflow)", () => {
     function makeManyWorkspaces(
       count: number,
       statusAt?: Record<number, SidebarWorkspaceEntry["statusBucket"]>,
@@ -439,7 +438,7 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
       },
     );
 
-    it("promotes a selected overflow row to leading without duplicating count, and keeps its original shortcut 8", () => {
+    it("keeps a selected overflow row hidden while retaining its shortcut 8", () => {
       const { placements, entries } = makeManyWorkspaces(9);
       const projection = buildSidebarProjection(
         baseInput({
@@ -450,7 +449,7 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
       );
       const section = findSection(projection.sections, "project:project")!;
       const resolved = resolveSidebarGroupVisibility(section.rows, "srv:w-8");
-      expect(resolved.leading?.key).toBe("srv:w-8");
+      expect(resolved.leading).toBeNull();
       expect(projection.shortcuts.shortcutIndexByWorkspaceKey.get("srv:w-8")).toBe(8);
       expect(rowWorkspaceIds(resolved.items)).toEqual([
         "w-1",
@@ -461,15 +460,13 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
         "w-6",
         "w-7",
       ]);
-      // Only w-9 remains hidden (w-8 is promoted, not counted in hiddenCount).
+      // Both w-8 and w-9 stay behind Show more, including the selected row.
       expect(resolved.more).toEqual({
         expanded: false,
-        hiddenCount: 1,
+        hiddenCount: 2,
         testID: "sidebar-project-show-more-project",
       });
-      // visibleKeys walks leading first, then baseline visible rows.
       expect(collectVisibleKeys(projection.sections, "srv:w-8")).toEqual([
-        "srv:w-8",
         "srv:w-1",
         "srv:w-2",
         "srv:w-3",
@@ -480,7 +477,7 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
       ]);
     });
 
-    it("shows all rows in normal order with no toggle when the selected row is the only overflow", () => {
+    it("keeps Show more when the selected workspace is the only hidden row", () => {
       const { placements, entries } = makeManyWorkspaces(8);
       const projection = buildSidebarProjection(
         baseInput({
@@ -492,7 +489,11 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
       const section = findSection(projection.sections, "project:project")!;
       const resolved = resolveSidebarGroupVisibility(section.rows, "srv:w-8");
       expect(resolved.leading).toBeNull();
-      expect(resolved.more).toBeNull();
+      expect(resolved.more).toEqual({
+        expanded: false,
+        hiddenCount: 1,
+        testID: "sidebar-project-show-more-project",
+      });
       expect(sectionRowIds(section, "srv:w-8")).toEqual([
         "w-1",
         "w-2",
@@ -501,7 +502,6 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
         "w-5",
         "w-6",
         "w-7",
-        "w-8",
       ]);
     });
 
