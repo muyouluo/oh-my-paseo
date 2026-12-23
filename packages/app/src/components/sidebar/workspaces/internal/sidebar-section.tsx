@@ -13,6 +13,7 @@ import {
 } from "@/components/sidebar/empty-states";
 import { SidebarAgentListSkeleton } from "@/components/sidebar-agent-list-skeleton";
 import { resolveSidebarGroupVisibility } from "@/components/sidebar/sidebar-group-visibility";
+import { sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
 import { sidebarGroupStyles } from "@/components/sidebar/sidebar-group-header";
 import { SidebarGroupLink, SidebarShowMoreLink } from "@/components/sidebar/sidebar-group-link";
 import { useSidebarGroupReveal } from "@/components/sidebar/sidebar-list-scroll";
@@ -305,7 +306,7 @@ function GroupSectionView({
       collapsable={false}
       role={section.accessibilityLabel ? "group" : undefined}
       accessibilityLabel={section.accessibilityLabel}
-      style={sidebarGroupStyles.block}
+      style={[sidebarGroupStyles.block, sidebarAppearance.group]}
       testID={section.testID}
     >
       {section.header ? (

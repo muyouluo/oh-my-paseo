@@ -65,7 +65,7 @@ import {
   SettingsSection,
   SettingsSwitch,
 } from "@/components/settings";
-import { RelayDeskSetting } from "@/relay-desk/setting";
+import { GeneralSettings } from "@/oh-my-paseo/client-slots";
 import { AppearanceSection } from "@/screens/settings/appearance/appearance-section";
 import { OpenLocationSection } from "@/screens/settings/open-location/open-location-section";
 import { TerminalSection } from "@/screens/settings/terminal/terminal-section";
@@ -101,7 +101,7 @@ import { CommunityLinks } from "@/components/community-links";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DesktopPermissionsSection } from "@/desktop/components/desktop-permissions-section";
-import { NotificationsSection } from "@/components/settings/notifications-section";
+import { NotificationsSection } from "@/oh-my-paseo/notifications";
 import { BrowserDataSection } from "@/desktop/browser/settings/browser-data-section";
 import { ExternalAppLinksRow } from "@/desktop/components/external-app-links-row";
 import { getExternalProtocolApprovalsHandle } from "@/external-protocol";
@@ -399,7 +399,7 @@ function GeneralSection({ settings, handleLanguageChange }: GeneralSectionProps)
               </DropdownMenuContent>
             </DropdownMenu>
           </SettingsRow>
-          <RelayDeskSetting />
+          <GeneralSettings />
           {isNative ? null : <ShowSetupAgainRow />}
         </SettingsCard>
       </SettingsSection>

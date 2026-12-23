@@ -23,8 +23,8 @@ import {
   DropdownMenuTrigger,
   type MenuPageDefinition,
 } from "@/components/ui/dropdown-menu";
+import { useArchiveAction } from "@/oh-my-paseo/client-slots";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
-import { openArchiveBin } from "@/archive-bin";
 import {
   builtinSidebarNavIcon,
   builtinSidebarNavLabelKey,
@@ -32,6 +32,7 @@ import {
   type PluginSidebarNavItem,
   type SidebarPlace,
 } from "@/sidebar-nav";
+import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useOpenSidebarUsage, useUsageInSidebar } from "@/usage";
 import { buildSchedulesRoute } from "@/utils/host-routes";
 
@@ -82,10 +83,14 @@ export function PhoneMoreSheet({
   const triggerRef = useRef<View | null>(null);
   const openUsage = useOpenSidebarUsage();
   const { inSidebar: usageInSidebar } = useUsageInSidebar();
-
+  const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
   const { closeSidebar, onAddProject } = actions;
   const helpLabel = t("sidebar.help.trigger");
 
+  const archive = useArchiveAction();
+  const openArchived = useCallback(() => {
+    setCommandCenterOpen(true, { tab: "archived" });
+  }, [setCommandCenterOpen]);
   const openSchedules = useCallback(() => {
     closeSidebar();
     router.push(buildSchedulesRoute());
@@ -137,9 +142,9 @@ export function PhoneMoreSheet({
         <DropdownMenuItem
           testID="sidebar-more-archived"
           leading={archivedLeading}
-          onSelect={openArchiveBin}
+          onSelect={archive?.open ?? openArchived}
         >
-          {t("archiveBin.title")}
+          {t(archive?.labelKey ?? "sidebar.archived.title")}
         </DropdownMenuItem>
         <DropdownMenuItem
           testID="sidebar-schedules"

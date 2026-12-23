@@ -1,6 +1,7 @@
 import {
   bySizing,
   iconSizeFor,
+  mapLayout,
   TOUCH_TARGET,
   type ControlSizing,
   type LayoutValue,
@@ -227,11 +228,6 @@ export const SIDEBAR_CONTENT_END_INSET = 12;
 /** Trailing glyphs centre this far in from the content's end: a row kebab's place. */
 export const TRAILING_GLYPH_INSET = 2;
 
-/** Larger on touch so the kebab is an easy tap target. */
-export const KEBAB_BOX = { touch: 32, pointer: 18 };
-/** Trimmed top slop prevents overlap with the touch project '+' button immediately above. */
-export const KEBAB_HIT_SLOP = { top: 4, bottom: 8, left: 8, right: 8 } as const;
-
 /**
  * The right margin that centres a trailing control of this box size on the sidebar's glyph rail,
  * when its container ends at `SIDEBAR_CONTENT_END_INSET`. The box grows out from the glyph; the
@@ -244,16 +240,8 @@ export function trailingRailMargin(boxSize: SizingValue): LayoutValue {
   });
 }
 
-/** Desktop workspace actions line up with the project header's add button and chevron. */
-export const SIDEBAR_PROJECT_ACTION_SIZE = { touch: TOUCH_TARGET, pointer: 24 };
+/** Space between adjacent trailing controls on a pointer project header (`+` and chevron). */
 export const SIDEBAR_TRAILING_CONTROL_GAP = 2;
-export const WORKSPACE_ACTION_WIDTH = 18;
-export const SIDEBAR_CHEVRON_CENTER = SIDEBAR_CONTENT_END_INSET + TRAILING_GLYPH_INSET;
-export const SIDEBAR_PROJECT_ADD_CENTER =
-  SIDEBAR_CHEVRON_CENTER +
-  iconSizeFor("sm").pointer / 2 +
-  SIDEBAR_TRAILING_CONTROL_GAP +
-  SIDEBAR_PROJECT_ACTION_SIZE.pointer / 2;
 
 /**
  * A section header's action, such as the Workspaces display menu, centred on the trailing glyph rail.
@@ -286,3 +274,9 @@ export const TRAILING_TEXT_END_MARGIN: LayoutValue = bySizing({
   touch: TRAILING_GLYPH_INSET - railInkReach("touch") - TEXT_SIDE_BEARING,
   pointer: TRAILING_GLYPH_INSET - railInkReach("pointer") - TEXT_SIDE_BEARING,
 });
+
+/** How far that trailing text reaches past its slot's end, for whatever must cover it. */
+export const TRAILING_TEXT_OVERHANG: LayoutValue = mapLayout(
+  TRAILING_TEXT_END_MARGIN,
+  (margin) => -margin,
+);

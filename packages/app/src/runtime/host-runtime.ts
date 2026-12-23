@@ -130,7 +130,7 @@ import {
 } from "@/timeline/viewed-timeline-sync";
 import { projectIconCache } from "@/projects/icon-cache";
 import { createPerformanceTrace } from "@/performance/native-trace";
-import { revokePushNotifications } from "@/push-notifications";
+import { revokePushNotifications } from "@/oh-my-paseo/push";
 import { createAppFrameCodecs } from "./frame-codecs";
 import { createAppWebSocketFactory } from "./websocket-factory";
 

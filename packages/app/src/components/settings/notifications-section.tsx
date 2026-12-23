@@ -14,7 +14,6 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
 import { isNative } from "@/constants/platform";
-import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { DesktopNotificationsSection } from "@/desktop/components/desktop-notifications-section";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useConfiguredPluginsAcrossHosts } from "@/plugins/plugin-list";
@@ -103,24 +102,6 @@ function PluginSwitchRow({
 }
 
 export function NotificationsSection() {
-  const { t } = useTranslation();
-  if (isNative && isOhMyPaseoBuild) {
-    return (
-      <SettingsSection title={t("settings.notifications.title")}>
-        <Alert
-          size="sm"
-          variant="info"
-          title={t("workbench.localBuild")}
-          description={t("workbench.localPush")}
-          testID="notifications-local-build"
-        />
-      </SettingsSection>
-    );
-  }
-  return <NotificationPreferencesSection />;
-}
-
-function NotificationPreferencesSection() {
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppSettings();
   const preferences = settings.notifications;

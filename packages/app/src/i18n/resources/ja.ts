@@ -1,10 +1,8 @@
-import { ohMyPaseo } from "../../oh-my-paseo/locales/ja";
 import { en, type TranslationResources } from "./en";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
 export const ja: TranslationResources = {
-  ...ohMyPaseo,
   schedules: {
     title: "スケジュール",
     active: "有効",
@@ -161,7 +159,7 @@ export const ja: TranslationResources = {
       close: "メニューを閉じる",
     },
     commandCenter: {
-      placeholder: "ワークスペース、操作、@エージェントを検索…",
+      placeholder: "ワークスペースとアクションを検索...",
       filePlaceholder: "ファイルを検索...",
       modelPlaceholder: "モデルを検索...",
       profilePlaceholder: "プロファイルを検索...",
@@ -310,7 +308,7 @@ export const ja: TranslationResources = {
       removePluginCommandAttachments: "/{{command}} を実行するには添付ファイルを削除してください。",
       failedToSend: "メッセージの送信に失敗しました",
       sendConnectionLost:
-        "接続が切断されました。Oh My Paseo はメッセージが送信されたことを確認できませんでした。",
+        "接続が切断されました。Paseo はメッセージが送信されたことを確認できませんでした。",
       failedToCreateAgent: "エージェントの作成に失敗しました",
       noHostSelected: "ホストが選択されていません",
       initialPromptRequired: "初期プロンプトが必要です",
@@ -484,8 +482,7 @@ export const ja: TranslationResources = {
       details: "詳細",
     },
     dictation: {
-      insecureContext:
-        "マイクを使用するには、HTTPS または localhost で Oh My Paseo を開いてください。",
+      insecureContext: "マイクを使用するには、HTTPS または localhost で Paseo を開いてください。",
       unsupported: "このブラウザーでは音声入力を利用できません。",
       noMicrophone: "マイクを接続して、もう一度お試しください。",
       permissionDenied: "マイクへのアクセスを許可して、もう一度お試しください。",
@@ -633,7 +630,7 @@ export const ja: TranslationResources = {
       copied: "コピーしました",
     },
     linkActions: {
-      openInPaseo: "Oh My Paseo で開く",
+      openInPaseo: "Paseo で開く",
       openInDefaultBrowser: "既定のブラウザで開く",
       openInExternalApp: "外部アプリで開く",
       copyLink: "リンクをコピー",
@@ -936,7 +933,7 @@ export const ja: TranslationResources = {
         closeTerminalMessage: "このターミナルで実行中のプロセスはすぐに停止されます。",
         archiveRunningAgentTitle: "実行中のエージェントをアーカイブしますか？",
         archiveRunningAgentMessage:
-          "アーカイブすると実行中のタスクが停止します。会話履歴は保持されます。",
+          "このエージェントはまだ実行中です。アーカイブするとエージェントが停止してタブが閉じられます。",
         closeTabsLeftTitle: "左のタブを閉じますか？",
         closeTabsRightTitle: "右のタブを閉じますか？",
         closeOtherTabsTitle: "他のタブを閉じますか？",
@@ -1127,7 +1124,7 @@ export const ja: TranslationResources = {
           updateCurrent: "このブランチはすでに{{baseRef}}と最新の状態のため、更新は利用できません",
           mergePrNoGithub: "GitHubが接続されていないため、PRのマージは現在利用できません",
           archiveNotWorktree:
-            "このワークスペースはOh My Paseoワークツリーとして作成されていないため、アーカイブはここでは利用できません",
+            "このワークスペースはPaseoワークツリーとして作成されていないため、アーカイブはここでは利用できません",
           mergePrNoForge: "{{brand}}が接続されていないため、{{noun}}のマージは現在利用できません",
           mergePrMissing: "プルリクエストがまだないため、PRのマージは利用できません",
           mergePrDraft: "プルリクエストがまだドラフトのため、PRのマージは利用できません",
@@ -1536,7 +1533,7 @@ export const ja: TranslationResources = {
       discord: "Discord",
       github: "GitHub Issueを作成",
       whatsNew: "新着情報",
-      appName: "Oh My Paseo",
+      appName: "Paseo",
     },
     sections: {
       search: "検索",
@@ -1562,7 +1559,7 @@ export const ja: TranslationResources = {
       confirmations: {
         removeTitle: "プロジェクトを削除しますか？",
         removeMessage:
-          '"{{projectName}}"を削除しますか？\n\nプロジェクトが Oh My Paseo から削除されます。ディスク上のファイルは変更されません。',
+          '"{{projectName}}"を削除しますか？\n\nプロジェクトが Paseo から削除されます。ディスク上のファイルは変更されません。',
         removeMessageWithWorkspaces:
           '"{{projectName}}"を削除しますか？\n\n{{workspaces}}をアーカイブし、ターミナルを閉じます。ディスク上のファイルは変更されません。',
         removeMessageWithAgents:
@@ -1570,9 +1567,9 @@ export const ja: TranslationResources = {
         removeMessageWithRunningAgents:
           '"{{projectName}}"を削除しますか？\n\n{{workspaces}}をアーカイブし、{{runningAgents}}を停止します（{{agents}}をアーカイブし、ターミナルを閉じます）。ディスク上のファイルは変更されません。',
         removeMessageDisposingWorktrees:
-          '"{{projectName}}"を削除しますか？\n\n{{workspaces}}をアーカイブし、ターミナルを閉じ、Oh My Paseo の worktree を削除します。プロジェクトフォルダは変更されません。',
+          '"{{projectName}}"を削除しますか？\n\n{{workspaces}}をアーカイブし、ターミナルを閉じ、Paseo の worktree を削除します。プロジェクトフォルダは変更されません。',
         removeMessageDisposingWorktreesWithAgents:
-          '"{{projectName}}"を削除しますか？\n\n{{workspaces}}と{{agents}}をアーカイブし、ターミナルを閉じ、Oh My Paseo の worktree を削除します。プロジェクトフォルダは変更されません。',
+          '"{{projectName}}"を削除しますか？\n\n{{workspaces}}と{{agents}}をアーカイブし、ターミナルを閉じ、Paseo の worktree を削除します。プロジェクトフォルダは変更されません。',
         removeMessageWithWarnings: '"{{projectName}}"を削除しますか？\n\n{{warnings}}',
         workspaceCount_one: "{{count}}件のワークスペース",
         workspaceCount_other: "{{count}}件のワークスペース",
@@ -1678,7 +1675,7 @@ export const ja: TranslationResources = {
       host: "ホスト",
       noProject: "プロジェクトなし",
     },
-    titlePlaceholder: "ワークスペース名（任意）",
+    titlePlaceholder: "タイトル（任意）",
     errors: {
       hostDisconnected: "ホストが接続されていません",
       createWorktreeFailed: "ワークツリーの作成に失敗しました",
@@ -1748,7 +1745,7 @@ export const ja: TranslationResources = {
       close: "ウィンドウを閉じる",
     },
     quitting: {
-      title: "Oh My Paseoを終了中...",
+      title: "Paseoを終了中...",
       detail: "ローカルデーモンを停止中。",
     },
     daemon: {
@@ -1763,20 +1760,20 @@ export const ja: TranslationResources = {
       },
       management: {
         title: "組み込みデーモンを管理",
-        hint: "Oh My Paseoが組み込みデーモンを起動・停止できるようにする",
+        hint: "Paseoが組み込みデーモンを起動・停止できるようにする",
         pauseTitle: "組み込みデーモンを一時停止",
         pauseMessage:
           "これにより組み込みデーモンが即座に停止します。組み込みデーモンに接続されている実行中のエージェントとターミナルが停止されます。",
         pauseAndStop: "一時停止して停止",
         registrationFailed:
-          "組み込みデーモンは起動しましたが、Oh My Paseoがlocalhostの接続を保存できませんでした。デーモン管理をオフにしてから再度オンにするか、localhostを手動で追加してください。",
+          "組み込みデーモンは起動しましたが、Paseoがlocalhostの接続を保存できませんでした。デーモン管理をオフにしてから再度オンにするか、localhostを手動で追加してください。",
         pausedStopFailed:
-          "組み込みデーモン管理は一時停止されましたが、Oh My Paseoがデーモンを停止できませんでした。",
+          "組み込みデーモン管理は一時停止されましたが、Paseoがデーモンを停止できませんでした。",
         updateFailed: "組み込みデーモン管理を更新できません。",
       },
       keepRunning: {
         title: "終了後もデーモンを実行し続ける",
-        hint: "Oh My Paseoを終了してもデーモンは実行し続けます",
+        hint: "Paseoを終了してもデーモンは実行し続けます",
       },
       logs: {
         title: "ログファイル",
@@ -1862,7 +1859,7 @@ export const ja: TranslationResources = {
     },
     rosetta: {
       title: "Apple Siliconビルドをダウンロード",
-      runningIntel: "Apple Silicon上のRosettaでOh My PaseoのIntelビルドを実行しています。",
+      runningIntel: "Apple Silicon上のRosettaでPaseoのIntelビルドを実行しています。",
       highCpu:
         "これにより高いCPU使用率が発生します。修正するにはApple Siliconビルドをダウンロードしてください。",
       download: "ダウンロード",
@@ -1905,7 +1902,7 @@ export const ja: TranslationResources = {
         microphone: "マイクのステータスはまだ確認されていません。",
       },
       testNotification: {
-        title: "Oh My Paseo通知テスト",
+        title: "Paseo通知テスト",
         body: "これが見えれば、デスクトップ通知は機能しています。",
         notDelivered: "通知が届きませんでした。システム設定 > 通知を確認してください。",
         failed: "通知の送信に失敗しました。",
@@ -1914,15 +1911,15 @@ export const ja: TranslationResources = {
     integrations: {
       cli: {
         statusFailed: "CLIのインストール状態を確認できません。",
-        installFailed: "Oh My Paseo CLIをインストールできません。",
-        uninstallFailed: "Oh My Paseo CLI をアンインストールできません。",
+        installFailed: "Paseo CLIをインストールできません。",
+        uninstallFailed: "Paseo CLI をアンインストールできません。",
         keptForeign:
-          "Oh My Paseoがインストールしていないpaseoコマンドは残しました。アンインストールするには手動で削除してください。",
+          "Paseoがインストールしていないpaseoコマンドは残しました。アンインストールするには手動で削除してください。",
       },
     },
   },
   rootError: {
-    title: "Oh My Paseo で問題が発生しました。",
+    title: "Paseo で問題が発生しました。",
     body: "アプリを再読み込みするにはもう一度お試しください。繰り返し発生する場合は、以下の詳細を添えて報告してください。",
     details: "詳細",
   },
@@ -2005,7 +2002,7 @@ export const ja: TranslationResources = {
   },
   onboarding: {
     setup: {
-      title: "Oh My Paseo",
+      title: "Paseo",
       stepCounter: "ステップ {{current}}/{{total}}",
       skip: "セットアップをスキップ",
       continue: "続ける",
@@ -2013,14 +2010,13 @@ export const ja: TranslationResources = {
       steps: {
         appearance: {
           label: "外観",
-          title: "Oh My Paseo へようこそ",
+          title: "Paseo へようこそ",
           description: "まずは外観を選びましょう",
         },
         providers: {
           label: "プロバイダー",
           title: "プロバイダー",
-          description:
-            "Oh My Paseo はこのコンピューターにインストール済みのエージェント CLI を使います",
+          description: "Paseo はこのコンピューターにインストール済みのエージェント CLI を使います",
         },
         projects: {
           label: "プロジェクト",
@@ -2040,7 +2036,7 @@ export const ja: TranslationResources = {
         },
         orchestration: {
           label: "オーケストレーション",
-          title: "エージェントに Oh My Paseo を使わせる",
+          title: "エージェントに Paseo を使わせる",
           description:
             "エージェントがワークスペースを作成し、ほかのエージェントとやり取りできるようにします",
         },
@@ -2048,13 +2044,13 @@ export const ja: TranslationResources = {
           label: "モバイル",
           title: "エージェントを持ち歩く",
           description:
-            "フル機能のネイティブモバイルアプリで、スマートフォンからどの Oh My Paseo コンピューターでも操作できます",
+            "フル機能のネイティブモバイルアプリで、スマートフォンからどの Paseo コンピューターでも操作できます",
           appStore: "App Store",
           googlePlay: "Google Play",
         },
       },
     },
-    title: "Oh My Paseoへようこそ",
+    title: "Paseoへようこそ",
     subtitle: "始めるにはコンピューターに接続してください",
     actions: {
       settings: "設定",
@@ -2301,10 +2297,10 @@ export const ja: TranslationResources = {
       description: "保存されたパスワードがこのホストによって拒否されました。",
     },
     updateRequired: {
-      title: "接続するにはOh My Paseoを更新してください",
-      incompatibleDescription: "このホストには新しいバージョンのOh My Paseoが必要です。",
+      title: "接続するにはPaseoを更新してください",
+      incompatibleDescription: "このホストには新しいバージョンのPaseoが必要です。",
       unsupportedAuthDescription:
-        "このホストには、このバージョンのOh My Paseoでサポートされていないサインイン方法が必要です。",
+        "このホストには、このバージョンのPaseoでサポートされていないサインイン方法が必要です。",
     },
     pairingRequired: {
       title: "ペアリングが必要です",
@@ -2355,7 +2351,7 @@ export const ja: TranslationResources = {
       keyChanged: {
         title: "ホストの識別情報が変わりました",
         description:
-          "このリンクは「{{label}}」と同じホスト ID を使っていますが、暗号化キーが異なります。そのマシンで Oh My Paseo をリセットした場合や、誰かがあなたのホストになりすまそうとしている場合に起こります。",
+          "このリンクは「{{label}}」と同じホスト ID を使っていますが、暗号化キーが異なります。そのマシンで Paseo をリセットした場合や、誰かがあなたのホストになりすまそうとしている場合に起こります。",
         passwordNote:
           "識別情報を置き換えると、このホストに保存されたパスワードは消去されます。自分でこのホストをリセットした場合のみ続行してください。",
         savedKeyLabel: "保存済みのキー",
@@ -2425,7 +2421,7 @@ export const ja: TranslationResources = {
     },
     remoteSsh: {
       title: "リモート SSH",
-      helper: "リモートホストで動作する Oh My Paseo デーモンに接続します。",
+      helper: "リモートホストで動作する Paseo デーモンに接続します。",
       fields: {
         target: "SSH ホスト",
         password: "デーモンのパスワード",
@@ -2489,7 +2485,7 @@ export const ja: TranslationResources = {
       enableDescription:
         "リレーを使うと、このデバイスからどこでも接続できます。ペアリング通信はエンドツーエンドで暗号化されます。",
       relayDocs: "リレーの仕組み",
-      relayDocsAccessibility: "Oh My Paseo リレーの仕組みを読む",
+      relayDocsAccessibility: "Paseo リレーの仕組みを読む",
       enableRelay: "リレーを有効にする",
       enablingRelay: "有効化中...",
       notNow: "今はしない",
@@ -2497,9 +2493,9 @@ export const ja: TranslationResources = {
         "リレーを使わない場合は、TCP、Tailscale、または別の VPN で直接接続してください。QR コードは作成されません。",
       tailscaleDocs: "Tailscale を設定",
       tailscaleDocsAccessibility: "Tailscale で接続する方法を読む",
-      updateRequired: "Oh My Paseo Desktop からリレーを有効にするにはホストを更新してください。",
+      updateRequired: "Paseo Desktop からリレーを有効にするにはホストを更新してください。",
       unavailable: "ペアリングオファーが利用できません。",
-      hint: "スマートフォンのOh My PaseoでこのQRコードをスキャンするか、以下のリンクをコピーしてください。",
+      hint: "スマートフォンのPaseoでこのQRコードをスキャンするか、以下のリンクをコピーしてください。",
       securityWarning:
         "このペアリングリンクはパスワードと同様に扱ってください。リンクを知っている人は誰でもこのデーモンにアクセスできます。",
       passwordProtected:
@@ -2537,7 +2533,7 @@ export const ja: TranslationResources = {
   serviceUrl: {
     title: "サービスURLを開く",
     message: "{{url}}を開きますか？",
-    inPaseo: "Oh My Paseoで",
+    inPaseo: "Paseoで",
     externalBrowser: "外部ブラウザ",
     dontAskAgain: "次回から確認しない",
   },
@@ -2595,7 +2591,7 @@ export const ja: TranslationResources = {
         alwaysUseFilename: "{{filename}} に常に使用",
         option: "{{title}} — {{owner}}",
         builtin: {
-          owner: "Oh My Paseo",
+          owner: "Paseo",
           markdown: "Markdown",
           html: "HTML",
           image: "画像",
@@ -2665,9 +2661,6 @@ export const ja: TranslationResources = {
     output: "出力",
   },
   turnSummary: {
-    operations: "{{count}} 件の操作",
-    failedSteps: "失敗した操作 · {{count}}",
-
     details: "ターンの詳細を表示",
     sentBy: "{{name}} から送信",
     showMore: "もっと見る",
@@ -2696,8 +2689,8 @@ export const ja: TranslationResources = {
       other: "その他のツールを{{count}}回使用",
     },
     paseoCalls: {
-      one: "Oh My Paseoを{{count}}回呼び出し",
-      other: "Oh My Paseoを{{count}}回呼び出し",
+      one: "Paseoを{{count}}回呼び出し",
+      other: "Paseoを{{count}}回呼び出し",
     },
     and: "および",
   },
@@ -2743,12 +2736,6 @@ export const ja: TranslationResources = {
     },
   },
   providerUsage: {
-    antigravityAfterTurn: "ターン後に Antigravity を更新",
-    antigravityAfterTurnHint:
-      "ターン完了後に Google に残量を問い合わせます。自動更新はアカウントごとに 30 分に 1 回までです。",
-    antigravityNotFetched: "Antigravity の残量は未確認です。更新して確認できます。",
-    quotaExpired: "データが古くなりました。更新してください。",
-
     checkUsage: "使用状況を確認",
     checkUsageHint: "すべてのデバイスで {{host}} に適用",
     off: "{{host}} の使用状況確認はオフです。",
@@ -2798,9 +2785,6 @@ export const ja: TranslationResources = {
       remaining: "残り {{amount}}",
     },
     labels: {
-      weekShort: "週",
-      monthShort: "月",
-
       session: "セッション",
       weekly: "週間",
       monthly: "月間",
@@ -2880,7 +2864,7 @@ export const ja: TranslationResources = {
       backToHosts: "ホスト一覧に戻る",
       routesTitle: "このデバイスの接続経路",
       routesInfo:
-        "このデバイスがこのホストに到達するために保存された経路です。Oh My Paseoは利用可能な最速の経路を選びます。",
+        "このデバイスがこのホストに到達するために保存された経路です。Paseoは利用可能な最速の経路を選びます。",
       addRoute: "経路を追加",
       activeRoute: "接続中",
     },
@@ -2952,7 +2936,7 @@ export const ja: TranslationResources = {
       send: "送信",
       sending: "送信中...",
       sentTitle: "テスト通知を送信しました",
-      sentDescription: "Oh My Paseo が通知をオペレーティングシステムに渡しました。",
+      sentDescription: "Paseo が通知をオペレーティングシステムに渡しました。",
       sendFailedTitle: "テスト通知を送信できません",
     },
     hostSections: {
@@ -2979,10 +2963,10 @@ export const ja: TranslationResources = {
       selection: "モデル選択",
       automatic: "自動",
       preferred: "手動",
-      automaticHint: "Oh My Paseo が利用可能な高速モデルを選択します",
-      preferredHint: "Oh My Paseo が使用するモデルを選択します",
+      automaticHint: "Paseo が利用可能な高速モデルを選択します",
+      preferredHint: "Paseo が使用するモデルを選択します",
       model: "モデル",
-      modelHint: "このモデルのみを使用します。失敗しても、Oh My Paseo は別のモデルを試しません",
+      modelHint: "このモデルのみを使用します。失敗しても、Paseo は別のモデルを試しません",
       instructions: "指示",
       instructionsHint: "このホストで生成されるすべてのメタデータに適用されます",
       instructionsPlaceholder:
@@ -3064,10 +3048,10 @@ export const ja: TranslationResources = {
       pluginExecutionBypass: {
         label: "確認せずにプラグインを実行",
         description:
-          "接続中のどのホストも Oh My Paseo 内でプラグインコードを実行し、他のホストにアクセスできます",
+          "接続中のどのホストも Paseo 内でプラグインコードを実行し、他のホストにアクセスできます",
         confirmTitle: "確認せずにプラグインを実行しますか？",
         confirmMessage:
-          "接続中のどのホストも Oh My Paseo 内でプラグインコードを実行し、接続中の他のホストにアクセスできます。接続するすべてのホストを信頼する場合にのみオンにしてください。",
+          "接続中のどのホストも Paseo 内でプラグインコードを実行し、接続中の他のホストにアクセスできます。接続するすべてのホストを信頼する場合にのみオンにしてください。",
         confirmAction: "オンにする",
       },
       externalAppLinks: {
@@ -3141,7 +3125,7 @@ export const ja: TranslationResources = {
       serviceUrls: {
         options: {
           ask: "確認する",
-          inApp: "Oh My Paseoで",
+          inApp: "Paseoで",
           external: "外部ブラウザ",
         },
       },
@@ -3222,7 +3206,7 @@ export const ja: TranslationResources = {
         viewChanges: "変更を見る",
         confirmTitle: "Nightly に切り替えますか？",
         confirmMessage:
-          "Nightly は main に変更があった日に新しくビルドされます。不具合が起きる場合があります。日常の作業で Oh My Paseo を使うなら安定版を選んでください。",
+          "Nightly は main に変更があった日に新しくビルドされます。不具合が起きる場合があります。日常の作業で Paseo を使うなら安定版を選んでください。",
         confirmLabel: "Nightly を使う",
       },
       autoUpdate: {
@@ -3242,14 +3226,13 @@ export const ja: TranslationResources = {
         label: "アプリの更新",
         readyToInstall: "インストール準備完了: {{version}}",
         downloadTitle: "デスクトップの更新をダウンロード",
-        downloadMessage:
-          "このコンピューターにOh My Paseoの更新をダウンロードしてインストールします",
+        downloadMessage: "このコンピューターにPaseoの更新をダウンロードしてインストールします",
         downloadConfirm: "ダウンロードしてインストール",
         download: "ダウンロード",
         downloadTo: "{{version}}をダウンロード",
         downloading: "ダウンロード中...",
         installTitle: "デスクトップの更新をインストール",
-        installMessage: "このコンピューターのOh My Paseoを更新します",
+        installMessage: "このコンピューターのPaseoを更新します",
         installConfirm: "更新をインストール",
         update: "更新",
         updateTo: "{{version}}に更新",
@@ -3262,10 +3245,6 @@ export const ja: TranslationResources = {
     },
     appearance: {
       theme: {
-        composerSnow: "入力欄の雪と霜",
-        composerSnowWhenReduced: "視差効果を減らす設定でも雪を降らせる",
-        chooseForDevice: "このデバイスのテーマを選択",
-
         title: "テーマ",
         accessibilityLabel: "テーマ: {{value}}",
         options: {
@@ -3354,9 +3333,6 @@ export const ja: TranslationResources = {
       },
     },
     shortcuts: {
-      windowShortcutUnavailable:
-        "このキーは使えません。Ctrl または Alt を含む別の組み合わせを選んでください。",
-
       dialogTitle: "ショートカット",
       searchPlaceholder: "ショートカットを検索",
       unavailableOnMobile: "キーボードショートカットはデスクトップでのみ利用できます",
@@ -3383,8 +3359,6 @@ export const ja: TranslationResources = {
         agentInput: "エージェント入力",
       },
       help: {
-        toggleWindow: "ウィンドウの表示・非表示（グローバル）",
-
         openProject: "プロジェクトを開く",
         newWorkspace: "新しいワークスペース",
         newWorktree: "新しいワークツリー",
@@ -3448,7 +3422,7 @@ export const ja: TranslationResources = {
       commandLine: {
         title: "コマンドライン",
         description: "ターミナルからエージェントを制御し、スクリプトで操作",
-        accessibilityLabel: "Oh My Paseo CLI をインストール",
+        accessibilityLabel: "Paseo CLI をインストール",
       },
     },
     permissions: {
@@ -3554,12 +3528,12 @@ export const ja: TranslationResources = {
         ...en.settings.host.skills,
         sectionTitle: "オーケストレーションスキル",
         title: "オーケストレーションスキル",
-        description: "エージェントに Oh My Paseo ツールの使い方を教えます",
+        description: "エージェントに Paseo ツールの使い方を教えます",
         updateAvailable: "更新が利用可能",
-        updateTitle: "Oh My Paseoスキルを更新しますか？",
-        uninstallTitle: "Oh My Paseoスキルをアンインストールしますか？",
+        updateTitle: "Paseoスキルを更新しますか？",
+        uninstallTitle: "Paseoスキルをアンインストールしますか？",
         uninstallMessage:
-          "~/.agents、~/.claude、~/.codex、~/.gemini/configからすべてのOh My Paseoオーケストレーションスキルを削除します。",
+          "~/.agents、~/.claude、~/.codex、~/.gemini/configからすべてのPaseoオーケストレーションスキルを削除します。",
         choose: "スキルを選択",
         chooseAll: "すべてのスキル",
         chooseAllHint:
@@ -3609,7 +3583,7 @@ export const ja: TranslationResources = {
           },
           browser: {
             title: "ブラウザ",
-            hint: "ログイン状態を含む Oh My Paseo のブラウザタブを操作します。信頼できるエージェントにのみ有効にしてください。",
+            hint: "ログイン状態を含む Paseo のブラウザタブを操作します。信頼できるエージェントにのみ有効にしてください。",
           },
         },
       },
@@ -3618,7 +3592,7 @@ export const ja: TranslationResources = {
         unavailable: "オーケストレーションを管理するにはこのホストに接続してください",
         enableTools: {
           title: "ツールを有効にする",
-          hint: "Oh My Paseo とプラグインからエージェントへツールを提供します。",
+          hint: "Paseo とプラグインからエージェントへツールを提供します。",
           accessibilityLabel: "ツールを有効にする",
           updateFailed: "ツールを更新できませんでした。",
         },
@@ -3772,10 +3746,10 @@ export const ja: TranslationResources = {
             "このホストは接続されていません。再起動する前にオンラインになるまでお待ちください。",
           offlineTitle: "ホストオフライン",
           offlineMessage:
-            "このホストはオフラインです。Oh My Paseoが自動再接続します。再起動は、ホストがオンラインに戻ってから行ってください。",
+            "このホストはオフラインです。Paseoが自動再接続します。再起動は、ホストがオンラインに戻ってから行ってください。",
           requestFailedTitle: "エラー",
           requestFailedMessage:
-            "再起動リクエストの送信に失敗しました。Oh My Paseoは自動的に再接続します。ホストがオンラインになったら再試行してください。",
+            "再起動リクエストの送信に失敗しました。Paseoは自動的に再接続します。ホストがオンラインになったら再試行してください。",
           closeTerminals: "再起動してターミナルを閉じる",
           closeTerminalsHint: "再起動し、このホストのすべてのターミナルも閉じます。",
           closeTerminalsConfirmMessage:
@@ -3784,7 +3758,7 @@ export const ja: TranslationResources = {
         },
         update: {
           desktopManagedHint:
-            "このデーモンはOh My Paseo Desktopによって管理されています。ホスト上のOh My Paseo Desktopを更新してください。",
+            "このデーモンはPaseo Desktopによって管理されています。ホスト上のPaseo Desktopを更新してください。",
           title: "デーモンを更新",
           hint: "デーモンを最新バージョンに更新して再起動します",
           confirm: "更新",
@@ -3899,19 +3873,6 @@ export const ja: TranslationResources = {
         updated: "{{time}}に更新",
       },
       installation: {
-        installLocally: "この PC にインストール",
-        installing: "インストール中…",
-        loginHint:
-          "ログインが必要な場合は PowerShell で次のコマンドを実行してください\n{{command}}",
-        installFailed: "インストールできませんでした。再試行するか、手順を確認してください。",
-        downloadFailed: "ダウンロードできませんでした。接続を確認して再試行してください。",
-        integrityFailed: "チェックサムが配布元の値と一致しないため、インストールを中止しました。",
-        packageFailed:
-          "npm パッケージをインストールできません。registry.npmjs.org への接続を確認してください。",
-        verifyFailed: "CLI のバージョン確認に失敗したため、インストールを中止しました。",
-        detectionFailed:
-          "インストール済みですが、ホストが CLI を検出できません。起動コマンドを確認して更新してください。",
-
         title: "インストール",
         version: "バージョン",
         installed: "インストール済み",
@@ -4004,7 +3965,7 @@ export const ja: TranslationResources = {
         newScript: "新しいスクリプト",
         editScript: "{{name}}を編集",
         runAsService: "サービスとして実行",
-        serviceHint: "Oh My Paseoがプロセスを監督し、$PASEO_PORTを通じてポートを割り当てます",
+        serviceHint: "Paseoがプロセスを監督し、$PASEO_PORTを通じてポートを割り当てます",
         actions: {
           add: "スクリプトを追加",
           edit: "編集",
@@ -4013,7 +3974,7 @@ export const ja: TranslationResources = {
       },
       metadata: {
         title: "メタデータ生成",
-        info: "Oh My Paseoがメタデータ生成に使うAIプロンプトへ追加する、プロジェクト固有の指示です。ブランチ名、コミット形式、PR形式など、チームの規約を反映するために使います。",
+        info: "Paseoがメタデータ生成に使うAIプロンプトへ追加する、プロジェクト固有の指示です。ブランチ名、コミット形式、PR形式など、チームの規約を反映するために使います。",
         branchName: "ブランチ名",
         branchNamePlaceholder: "ブランチ名は feat/ または fix/ で始め、個人ブランチは mb/ にする",
         commitMessage: "コミットメッセージ",
@@ -4036,7 +3997,7 @@ export const ja: TranslationResources = {
         cancel: "キャンセル",
       },
       dangerZone: "危険な操作",
-      removeHint: "ディスク上のファイルを削除せずに Oh My Paseo からこのプロジェクトを削除します",
+      removeHint: "ディスク上のファイルを削除せずに Paseo からこのプロジェクトを削除します",
     },
   },
   externalProtocolPrompt: {

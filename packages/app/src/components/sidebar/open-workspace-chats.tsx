@@ -9,16 +9,14 @@ import { bySizing } from "@/components/ui/control-geometry";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import {
   SIDEBAR_CHEVRON_CENTER,
-  SIDEBAR_CONTENT_END_INSET,
   SIDEBAR_PROJECT_ACTION_SIZE,
   SIDEBAR_PROJECT_ADD_CENTER,
-  SIDEBAR_ROW_PADDING,
-  SIDEBAR_ROW_TITLE_LINE,
+  rowGeometry,
   WORKSPACE_ACTION_WIDTH,
   KEBAB_BOX,
   KEBAB_HIT_SLOP,
-  TRAILING_GLYPH_INSET,
-} from "./sidebar-metrics";
+} from "@/oh-my-paseo/sidebar/metrics";
+import { TRAILING_GLYPH_INSET } from "./sidebar-metrics";
 import { newSidebarChat } from "./new-chat";
 
 export function WorkspaceChatControls({
@@ -57,10 +55,7 @@ export function WorkspaceChatControls({
 }
 
 // On touch, keep the menu's extended hit area clear of the add button.
-const touchMenuInset = Math.max(
-  SIDEBAR_CONTENT_END_INSET,
-  KEBAB_BOX.touch / 2 + KEBAB_HIT_SLOP.right - TRAILING_GLYPH_INSET,
-);
+const touchMenuInset = Math.max(KEBAB_BOX.touch / 2 + KEBAB_HIT_SLOP.right - TRAILING_GLYPH_INSET);
 export const chatRowStyles = StyleSheet.create({
   inset: {
     paddingRight: bySizing({
@@ -70,23 +65,26 @@ export const chatRowStyles = StyleSheet.create({
   },
 });
 
-const styles = StyleSheet.create((theme) => ({
-  hover: { backgroundColor: theme.colors.surfaceSidebarHover },
-  controls: {
-    position: "absolute",
-    top: 0,
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  titleControls: {
-    right: SIDEBAR_CHEVRON_CENTER - SIDEBAR_PROJECT_ACTION_SIZE.pointer / 2,
-    height: SIDEBAR_ROW_PADDING * 2 + SIDEBAR_ROW_TITLE_LINE,
-  },
-  touchControls: { right: 0, bottom: theme.spacing[0.5] },
-  addChat: {
-    width: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: theme.borderRadius.lg,
-  },
-}));
+const styles = StyleSheet.create((theme) => {
+  const { titleLine, rowPadding } = rowGeometry(theme.fontSize.base);
+  return {
+    hover: { backgroundColor: theme.colors.surfaceSidebarHover },
+    controls: {
+      position: "absolute",
+      top: 0,
+      flexDirection: "row",
+      alignItems: "stretch",
+    },
+    titleControls: {
+      right: SIDEBAR_CHEVRON_CENTER - SIDEBAR_PROJECT_ACTION_SIZE.pointer / 2,
+      height: rowPadding * 2 + titleLine,
+    },
+    touchControls: { right: 0, bottom: theme.spacing[0.5] },
+    addChat: {
+      width: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: theme.borderRadius.lg,
+    },
+  };
+});

@@ -1,5 +1,4 @@
 import { type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { basename, isAbsolute } from "node:path";
 import { query, type Options, type Query, type SpawnOptions } from "@anthropic-ai/claude-agent-sdk";
 
 import {
@@ -35,7 +34,6 @@ function isChildProcessWithStreams(child: ChildProcess): child is ChildProcessWi
 function resolveClaudeSpawnCommand(
   spawnOptions: Pick<SpawnOptions, "command" | "args">,
   runtimeSettings?: ProviderRuntimeSettings,
-  resolvedExecutable?: string,
 ): { command: string; args: string[] } {
   const commandConfig = runtimeSettings?.command;
   if (!commandConfig || commandConfig.mode === "default") {
@@ -52,21 +50,8 @@ function resolveClaudeSpawnCommand(
     };
   }
 
-  // A replacement can name the same CLI with extra flags. Keep the resolved
-  // launcher when the SDK would otherwise switch back to a bare command.
-  const configured = commandConfig.argv[0];
-  const resolvedName = resolvedExecutable && basename(resolvedExecutable).toLowerCase();
-  const matches =
-    resolvedName === configured.toLowerCase() ||
-    resolvedName?.replace(/\.(exe|cmd|bat)$/u, "") === configured.toLowerCase();
   return {
-    command:
-      process.platform === "win32" &&
-      matches &&
-      resolvedExecutable &&
-      isAbsolute(resolvedExecutable)
-        ? resolvedExecutable
-        : configured,
+    command: commandConfig.argv[0],
     args: [...commandConfig.argv.slice(1), ...spawnOptions.args],
   };
 }
@@ -95,7 +80,6 @@ export function probeClaudeLaunchVersion(
   const { command, args } = resolveClaudeSpawnCommand(
     { command: launch.executable, args: ["--version"] },
     launch.runtimeSettings,
-    launch.executable,
   );
   return execCommand(command, args, {
     ...createClaudeSpawnEnvSpec(launch.env, launch),
@@ -113,11 +97,7 @@ function applyRuntimeSettingsToClaudeOptions(
   return {
     ...options,
     spawnClaudeCodeProcess: (spawnOptions) => {
-      const resolved = resolveClaudeSpawnCommand(
-        spawnOptions,
-        runtimeSettings,
-        options.pathToClaudeCodeExecutable,
-      );
+      const resolved = resolveClaudeSpawnCommand(spawnOptions, runtimeSettings);
       // When the SDK passes a default JS runtime ("node"/"bun"), replace it with
       // process.execPath — the actual node binary running the daemon. This avoids
       // PATH lookup failures in the managed runtime bundle.

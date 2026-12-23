@@ -1,4 +1,4 @@
-import { chatRowStyles } from "@/components/sidebar/open-workspace-chats";
+import { useWorkspaceRowPress } from "../../../../../modules/paseo-press-feedback";
 import { memo, useCallback, useMemo, useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -13,6 +13,7 @@ import {
   SidebarWorkspaceMenu,
 } from "@/components/sidebar/sidebar-workspace-menu";
 import {
+  chatRowStyles,
   resolveTrailingActionVisibility,
   SidebarWorkspaceRowContent,
   SidebarWorkspaceRowFrame,
@@ -20,7 +21,7 @@ import {
   SidebarWorkspaceTrailingActionOverlay,
   SidebarWorkspaceTrailingActionSlot,
   type SidebarWorkspaceTrailingPresentation,
-} from "@/components/sidebar/sidebar-workspace-row-content";
+} from "@/oh-my-paseo/sidebar/workspace-row";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
 import { useOpenKebabMenuVisibility } from "@/components/sidebar/use-open-kebab-menu-visibility";
 import { selectWorkspaceServiceSummary } from "@/components/sidebar/workspace-meta-row";
@@ -44,6 +45,7 @@ import {
   useIsSidebarSelectionMode,
   useIsWorkspaceBulkSelected,
   useSidebarSelectionStore,
+  useWorkspaceSelectionPress,
 } from "@/sidebar-selection";
 import { density } from "@/styles/density";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
@@ -305,6 +307,24 @@ function SidebarWorkspaceRowInner({
     ...dragAttributes
   } = dragHandleProps?.attributes ?? {};
 
+  const {
+    onPress: handleNavigatePress,
+    onPressIn: handleNavigatePressIn,
+    delayPressIn,
+    feedback,
+  } = useWorkspaceRowPress({
+    didLongPressRef: interaction.didLongPressRef,
+    onPress,
+    selected,
+  });
+
+  const { onPress: handleRowPress, onPressIn: handleRowPressIn } = useWorkspaceSelectionPress({
+    workspaceKey: workspace.workspaceKey,
+    onNavigate: handleNavigatePress,
+    onNavigatePressIn: handleNavigatePressIn,
+    onPressIn: interaction.handlePressIn,
+  });
+
   const serviceSummary = showsServiceStatus
     ? selectWorkspaceServiceSummary(workspace.scripts)
     : null;
@@ -318,25 +338,12 @@ function SidebarWorkspaceRowInner({
   return (
     <SidebarWorkspaceRowFrame
       workspace={workspace}
-      selected={selected}
-      onPress={onPress}
-      didLongPressRef={interaction.didLongPressRef}
-      onDragPressIn={interaction.handlePressIn}
       isDragging={isDragging}
       isEditingTitle={isEditingTitle}
       isSelectionMode={isSelectionMode}
       showArchiveIndicator={showArchiveIndicator}
     >
-      {({
-        isHovered,
-        contextMenuOpen,
-        onContextMenuOpenChange,
-        chatControls,
-        press,
-        delayPressIn,
-        feedback,
-        rowBucket,
-      }) => {
+      {({ isHovered, contextMenuOpen, onContextMenuOpenChange, chatControls }) => {
         const showShortcut = showShortcutBadge && shortcutNumber !== null;
         const {
           trailingPresentation,
@@ -404,15 +411,15 @@ function SidebarWorkspaceRowInner({
               highlightStyle={isEditingTitle ? undefined : styles.workspaceRowPressed}
               onHighlightChange={setIsHighlighted}
               delayPressIn={delayPressIn}
-              onPressIn={isEditingTitle ? undefined : press.onPressIn}
+              onPressIn={isEditingTitle ? undefined : handleRowPressIn}
               onTouchMove={isEditingTitle ? undefined : interaction.handleTouchMove}
               onPressOut={isEditingTitle ? undefined : interaction.handlePressOut}
-              onPress={isEditingTitle ? undefined : press.onPress}
+              onPress={isEditingTitle ? undefined : handleRowPress}
               testID={`sidebar-workspace-row-${workspace.workspaceKey}`}
             >
               <SidebarWorkspaceRowContent
                 workspace={workspace}
-                rowBucket={rowBucket}
+                rowBucket={workspace.statusBucket}
                 hostBadge={hostBadge}
                 leadingProjectName={leadingProjectName}
                 leadingProjectIconDataUri={leadingProjectIconDataUri}

@@ -40,8 +40,7 @@ import { leadingLineGap } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSeparator } from "@/components/sidebar/sidebar-separator";
 import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-scroll";
 import { SidebarToastRegion, SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
-import { RelayDesk, RelayDeskButton } from "@/relay-desk";
-import { useRelayDeskState } from "@/relay-desk/use-relay-desk-state";
+import { SidebarLeading, SidebarScope } from "@/oh-my-paseo/client-slots";
 import { ArchiveBin, ArchiveBinButton } from "@/archive-bin";
 import { SidebarSelectionHost, useIsSidebarSelectionMode } from "@/sidebar-selection";
 import { SidebarNavRows, useVisibleSidebarNavItems } from "@/components/sidebar/sidebar-nav-rows";
@@ -257,13 +256,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   const startWidth = useSharedValue(leading.width);
   const dragWidth = useSharedValue(leading.width);
   const [resizePressed, setResizePressed] = useState(false);
-  const [relayOpen, setRelayOpen, relayDeskEnabled] = useRelayDeskState(false);
-  const showRelay = useCallback(() => setRelayOpen(true), [setRelayOpen]);
-  const closeRelay = useCallback(() => setRelayOpen(false), [setRelayOpen]);
-  const leaveRelay = useCallback(() => {
-    setRelayOpen(false);
-    closeSidebar();
-  }, [closeSidebar, setRelayOpen]);
   const [resizeSession, setResizeSession] = useState<ResizeSession | null>(null);
   const isDragging =
     resizeSession !== null &&
@@ -410,14 +402,10 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
               active={active}
               closeSidebar={closeSidebar}
               leading={
-                relayDeskEnabled ? (
-                  <>
-                    {listLeading}
-                    <RelayDeskButton onPress={showRelay} />
-                  </>
-                ) : (
-                  listLeading
-                )
+                <>
+                  {listLeading}
+                  <SidebarLeading />
+                </>
               }
               onAddProject={handleOpenProject}
               onImportSession={openImportSession}
@@ -455,8 +443,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
       handleSchedules,
       handleSettings,
       hasDesktopNavRows,
-      relayDeskEnabled,
-      showRelay,
       isCompactLayout,
       labels,
       openImportSession,
@@ -464,7 +450,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   );
 
   return (
-    <>
+    <SidebarScope onNavigate={closeSidebar}>
       <RetainedPanelActivity active={active}>
         <MobilePanelOverlay
           panel="agent-list"
@@ -507,8 +493,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
         </MobilePanelOverlay>
       </RetainedPanelActivity>
       {importSessionSheet}
-      {relayOpen ? <RelayDesk onClose={closeRelay} onNavigate={leaveRelay} /> : null}
-    </>
+    </SidebarScope>
   );
 });
 

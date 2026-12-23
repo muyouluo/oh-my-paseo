@@ -11,11 +11,10 @@ import { CompactViewportContext } from "@/shell-layout/viewport-context";
 import {
   SidebarWorkspaceRowFrame,
   SidebarWorkspaceRowContent,
-} from "./sidebar-workspace-row-content";
+} from "@/oh-my-paseo/sidebar/workspace-row";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const noop = () => {};
 const container = document.createElement("div");
 document.body.appendChild(container);
 const root = createRoot(container);
@@ -119,7 +118,7 @@ describe("SidebarWorkspaceRowFrame", () => {
           <SafeAreaProvider>
             <CompactViewportContext.Provider value={true}>
               <View testID="frame-host">
-                <SidebarWorkspaceRowFrame workspace={workspace} selected={false} onPress={noop}>
+                <SidebarWorkspaceRowFrame workspace={workspace}>
                   {({ isHovered }) => {
                     states.push(isHovered);
                     return (

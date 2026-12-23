@@ -3,15 +3,15 @@ import { join, relative } from "node:path";
 import { createInstance } from "i18next";
 import { describe, expect, it } from "vitest";
 import type { SupportedLocale } from "./locales";
-import { ar } from "./resources/ar";
-import { en } from "./resources/en";
-import { es } from "./resources/es";
-import { fr } from "./resources/fr";
-import { ja } from "./resources/ja";
-import { ko } from "./resources/ko";
-import { ptBR } from "./resources/pt-BR";
-import { ru } from "./resources/ru";
-import { zhCN } from "./resources/zh-CN";
+import { ar } from "../oh-my-paseo/locales/ar";
+import { en } from "../oh-my-paseo/locales/en";
+import { es } from "../oh-my-paseo/locales/es";
+import { fr } from "../oh-my-paseo/locales/fr";
+import { ja } from "../oh-my-paseo/locales/ja";
+import { ko } from "../oh-my-paseo/locales/ko";
+import { ptBR } from "../oh-my-paseo/locales/pt-BR";
+import { ru } from "../oh-my-paseo/locales/ru";
+import { zhCN } from "../oh-my-paseo/locales/zh-CN";
 
 const locales = { ar, es, fr, ja, ko, "pt-BR": ptBR, ru, "zh-CN": zhCN } satisfies Record<
   Exclude<SupportedLocale, "en">,

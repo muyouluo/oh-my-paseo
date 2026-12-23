@@ -100,7 +100,7 @@ import {
   type ClaudeLaunchVersionProbe,
   type ClaudeOptions,
   type ClaudeQueryFactory,
-} from "./query.js";
+} from "../../../../oh-my-paseo/claude-launch.js";
 import {
   findSteeredMessageParent,
   realClaudeRewindSdk,

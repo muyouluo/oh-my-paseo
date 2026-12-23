@@ -20,9 +20,9 @@ import { Shortcut } from "@/components/ui/shortcut";
 import {
   SIDEBAR_ITEM_HIT_SLOP,
   SIDEBAR_ONE_LINE_ROW_HEIGHT,
-  SIDEBAR_ROW_TITLE_LINE,
 } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox, type DensityIconSizes } from "@/styles/density";
+import { sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 
 type SidebarHeaderRowVariant = "header" | "compact" | "inline";
@@ -156,7 +156,11 @@ export function SidebarRowLabel({
       ) : (
         <View style={styles.iconSpacer(iconSize)} />
       )}
-      <Text style={[styles.label, isHighlighted && styles.labelHighlighted]}>{label}</Text>
+      <Text
+        style={[styles.label, sidebarAppearance.label, isHighlighted && styles.labelHighlighted]}
+      >
+        {label}
+      </Text>
     </>
   );
 }
@@ -236,7 +240,6 @@ const styles = StyleSheet.create((theme) => ({
   label: {
     flexShrink: 1,
     fontSize: theme.fontSize.base,
-    lineHeight: SIDEBAR_ROW_TITLE_LINE,
     fontWeight: theme.fontWeight.normal,
     color: theme.colors.foregroundMuted,
   },

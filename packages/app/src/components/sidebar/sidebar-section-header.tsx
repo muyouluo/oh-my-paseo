@@ -204,14 +204,14 @@ const styles = StyleSheet.create((theme) => {
     foldToggle: {
       width: bySizing({ pointer: 32, touch: 40 }),
       marginLeft: bySizing({ pointer: 8, touch: 4 }),
-      height: SIDEBAR_SECTION_HEADER_HEIGHT,
+      height: header.height,
       justifyContent: "center",
       alignItems: "center",
       borderRadius: theme.borderRadius.lg,
     },
     foldIcon: {
-      width: SIDEBAR_TEXT_LINE,
-      height: SIDEBAR_TEXT_LINE,
+      width: title.lineHeight,
+      height: title.lineHeight,
       justifyContent: "center",
       alignItems: "center",
     },

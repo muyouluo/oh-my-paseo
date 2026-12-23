@@ -1,27 +1,19 @@
-import { useWorkspaceRowPress } from "../../../modules/paseo-press-feedback";
-import { useWorkspaceSelectionPress } from "@/sidebar-selection";
 import { memo, useMemo, useCallback, useState, type ReactNode } from "react";
-import { Text, View, type PointerEvent } from "react-native";
+import { Text, View, type PointerEvent, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { STATUS_BUCKET_ORDER } from "@/utils/sidebar-agent-state";
-import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
-import type { ConversationSummary } from "@/utils/workspace-agent-activity";
-import { DensityIcon } from "@/components/ui/density-icon";
-import CircleAlert from "lucide-react-native/icons/circle-alert";
-import CircleX from "lucide-react-native/icons/circle-x";
-import Clock3 from "lucide-react-native/icons/clock-3";
-import Radio from "lucide-react-native/icons/radio";
 import Check from "lucide-react-native/icons/check";
-import { WorkspaceGlyph } from "@/workbench-icons/identity";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Folder from "lucide-react-native/icons/folder";
+import FolderGit2 from "lucide-react-native/icons/folder-git-2";
+import Monitor from "lucide-react-native/icons/monitor";
 import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-mark";
 import { bySizing } from "@/components/ui/control-geometry";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { ProjectStatusIndicator, CornerStatus } from "@/components/sidebar/project-leading-visual";
+import { ProjectStatusIndicator } from "@/components/sidebar/project-leading-visual";
 import {
   TRAILING_TEXT_END_MARGIN,
-  SIDEBAR_ROW_TITLE_LINE,
-  WORKSPACE_ACTION_WIDTH,
+  TRAILING_TEXT_OVERHANG,
 } from "@/components/sidebar/sidebar-metrics";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import {
@@ -41,13 +33,32 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { WorkspaceHeartbeatCount } from "@/components/sidebar/workspace-heartbeat-count";
 import { WorkspaceWaitingCount } from "@/components/sidebar/workspace-waiting-count";
+import { SIDEBAR_ROW_TITLE_LINE } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
-import { WorkspaceChatControls } from "@/components/sidebar/open-workspace-chats";
+import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { getStatusDotColor } from "@/utils/status-dot-color";
+import {
+  STATUS_INDICATOR_ALERT_SIZE,
+  STATUS_INDICATOR_DOT_SIZE,
+  STATUS_INDICATOR_FILLED_DOT_SIZE,
+} from "@/utils/status-indicator-geometry";
+import { shouldRenderSyncedStatusLoader } from "@/utils/status-loader";
+import { StatusRing } from "@/components/status-ring";
+import { StatusWaitingRing } from "@/components/status-ring/waiting";
 import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
-import { SidebarWorkspaceArchiveButton } from "@/components/sidebar/sidebar-workspace-menu";
+import { DensityIcon } from "@/components/ui/density-icon";
+import { SCRIM_WIDTH, TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
+import {
+  ARCHIVE_BUTTON_FOOTPRINT,
+  SidebarWorkspaceArchiveButton,
+} from "@/components/sidebar/sidebar-workspace-menu";
 import { useWorkspaceLabelDefinitions } from "@/workspace-labels";
 
+const needsInputColorMapping = (theme: Theme) => ({
+  color: theme.colors.surface0,
+  fill: getStatusDotColor({ theme, bucket: "needs_input" }) ?? undefined,
+});
 const checkedIconMapping = (theme: Theme) => ({
   color: theme.colors.accentForeground,
 });
@@ -56,10 +67,35 @@ const foregroundMutedColorMapping = (theme: Theme) => ({
 });
 
 const ThemedCheck = withUnistyles(Check);
-
+const ThemedCircleAlert = withUnistyles(CircleAlert);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
-function useWorkspaceRowHover(isDragging?: boolean, isEditingTitle?: boolean) {
+export function SidebarWorkspaceRowFrame({
+  workspace,
+  isDragging = false,
+  isEditingTitle = false,
+  isSelectionMode = false,
+  showArchiveIndicator = false,
+  children,
+}: {
+  workspace: SidebarWorkspaceEntry;
+  isDragging?: boolean;
+  /** Hover would fade the kebab in over the title being edited and open the hover card. */
+  isEditingTitle?: boolean;
+  /** Hover cards would cover neighbouring rows while the user clicks through a selection. */
+  isSelectionMode?: boolean;
+  showArchiveIndicator?: boolean;
+  children: (input: {
+    isHovered: boolean;
+    contextMenuOpen: boolean;
+    onContextMenuOpenChange: (open: boolean) => void;
+    hoverHandlers: {
+      onPointerEnter: (event: PointerEvent) => void;
+      onPointerLeave: (event: PointerEvent) => void;
+    };
+  }) => ReactNode;
+}) {
+  const revealsWithoutHover = useRevealsWithoutHover();
   const [isHovered, setIsHovered] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const handlePointerEnter = useCallback(
@@ -77,103 +113,30 @@ function useWorkspaceRowHover(isDragging?: boolean, isEditingTitle?: boolean) {
     setContextMenuOpen(open);
     if (open) setIsHovered(false);
   }, []);
-  return {
+  const hoverHandlers = useMemo(
+    () => ({ onPointerEnter: handlePointerEnter, onPointerLeave: handlePointerLeave }),
+    [handlePointerEnter, handlePointerLeave],
+  );
+  const content = children({
     isHovered: isHovered && !contextMenuOpen && !isDragging && !isEditingTitle,
     contextMenuOpen,
-    handleContextMenuOpenChange,
-    handlePointerEnter,
-    handlePointerLeave,
-  };
-}
-
-export function SidebarWorkspaceRowFrame({
-  workspace,
-  selected,
-  onPress,
-  didLongPressRef,
-  onDragPressIn,
-  isCreating,
-  isDragging = false,
-  isEditingTitle,
-  isSelectionMode,
-  showArchiveIndicator,
-  children,
-}: {
-  workspace: SidebarWorkspaceEntry;
-  selected: boolean;
-  onPress: () => void;
-  didLongPressRef?: React.RefObject<boolean>;
-  onDragPressIn?: Parameters<typeof useWorkspaceSelectionPress>[0]["onPressIn"];
-  isCreating?: boolean;
-  isDragging?: boolean;
-  /** Keep hover actions and the hover card out of the title editor. */
-  isEditingTitle?: boolean;
-  /** Hover cards would cover neighbouring rows while the user clicks through a selection. */
-  isSelectionMode?: boolean;
-  showArchiveIndicator?: boolean;
-  children: (input: {
-    rowBucket: SidebarWorkspaceEntry["statusBucket"];
-    isHovered: boolean;
-    contextMenuOpen: boolean;
-    onContextMenuOpenChange: (open: boolean) => void;
-    chatControls: boolean;
-    press: ReturnType<typeof useWorkspaceSelectionPress>;
-    delayPressIn: number | undefined;
-    feedback: ReactNode;
-  }) => ReactNode;
-}) {
-  const revealsWithoutHover = useRevealsWithoutHover();
-  const {
-    isHovered,
-    contextMenuOpen,
-    handleContextMenuOpenChange,
-    handlePointerEnter,
-    handlePointerLeave,
-  } = useWorkspaceRowHover(isDragging, isEditingTitle);
-  const chatControls = !isCreating && !isSelectionMode && !isDragging && !showArchiveIndicator;
-  const navigation = useWorkspaceRowPress({
-    didLongPressRef,
-    onPress,
-    selected,
-  });
-  const press = useWorkspaceSelectionPress({
-    workspaceKey: workspace.workspaceKey,
-    onNavigate: navigation.onPress,
-    onNavigatePressIn: navigation.onPressIn,
-    onPressIn: onDragPressIn,
-  });
-  const content = children({
-    rowBucket: workspace.statusBucket,
-    isHovered,
-    contextMenuOpen,
     onContextMenuOpenChange: handleContextMenuOpenChange,
-    chatControls,
-    press,
-    delayPressIn: navigation.delayPressIn,
-    feedback: navigation.feedback,
+    hoverHandlers,
   });
+
+  if (revealsWithoutHover) {
+    return content;
+  }
+
   return (
-    <View onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
-      {revealsWithoutHover ? (
-        content
-      ) : (
-        <WorkspaceHoverCard
-          workspace={workspace}
-          prHint={workspace.prHint}
-          isDragging={isDragging}
-          disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
-        >
-          {content}
-        </WorkspaceHoverCard>
-      )}
-      {chatControls ? (
-        <WorkspaceChatControls
-          workspace={workspace}
-          alignToTitle={!revealsWithoutHover}
-          showAdd={!isEditingTitle && (revealsWithoutHover || isHovered)}
-        />
-      ) : null}
-    </View>
+    <WorkspaceHoverCard
+      workspace={workspace}
+      prHint={workspace.prHint}
+      isDragging={isDragging}
+      disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
+    >
+      {content}
+    </WorkspaceHoverCard>
   );
 }
 
@@ -186,8 +149,6 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "projectViewKey"
   | "name"
   | "currentBranch"
-  | "conversations"
-  | "symbol"
   | "statusBucket"
   | "workspaceKind"
   | "labels"
@@ -196,58 +157,56 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "prHint"
 >;
 
-const signals = {
-  needs_input: { icon: CircleAlert, color: "statusDotWarning" },
-  failed: { icon: CircleX, color: "statusDotDanger" },
-  running: { icon: Radio, color: "statusDotRunning" },
-  waiting: { icon: Clock3, color: "foregroundMuted" },
-  attention: { icon: Check, color: "statusDotSuccess" },
-} as const;
-
-function ConversationCounts({
-  summary,
-  editing,
-  loading,
-  archived,
+// A selection checkbox while selecting, the project icon on rows that sit outside their project's
+// group, and the workspace status otherwise. A workspace with no project has no icon to show.
+function WorkspaceRowLeadingVisual({
+  workspace,
+  isSelectionMode,
+  isBulkSelected,
+  leadingProjectName,
+  leadingProjectIconDataUri,
+  backdrop,
+  isLoading,
+  isArchived,
+  reserveIdleStatusIndicatorSpace,
 }: {
-  summary?: ConversationSummary;
-  editing: boolean;
-  loading: boolean;
-  archived: boolean;
+  workspace: SidebarWorkspaceRowSubject;
+  isSelectionMode: boolean;
+  isBulkSelected: boolean;
+  leadingProjectName: string | null;
+  leadingProjectIconDataUri: string | null;
+  backdrop: SidebarSurfaceBackdrop;
+  isLoading: boolean;
+  isArchived: boolean;
+  reserveIdleStatusIndicatorSpace: boolean;
 }) {
-  const { t } = useTranslation();
-  if (!summary || editing || loading || archived) return null;
-  const buckets = STATUS_BUCKET_ORDER.filter((bucket) => bucket !== "done").filter(
-    (bucket) => summary.counts[bucket] > 0,
-  );
-  if (!buckets.length || (buckets.length === 1 && summary.counts[buckets[0]] === 1)) return null;
-  const label = buckets
-    .map((bucket) => getStatusBucketLabel(bucket, t) + " " + summary.counts[bucket])
-    .join(", ");
+  if (isSelectionMode) {
+    return (
+      <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
+    );
+  }
+  if (leadingProjectName && workspace.projectViewKey !== null) {
+    return (
+      <ProjectStatusIndicator
+        iconDataUri={leadingProjectIconDataUri}
+        displayName={leadingProjectName}
+        projectViewKey={workspace.projectViewKey}
+        statusBucket={workspace.statusBucket}
+        backdrop={backdrop}
+        loading={isLoading}
+        archived={isArchived}
+        testID={`sidebar-row-project-icon-${workspace.workspaceKey}`}
+      />
+    );
+  }
   return (
-    <View testID="conversation-counts" accessible accessibilityLabel={label} style={styles.signals}>
-      {buckets.map((bucket) => (
-        <View key={bucket} style={styles.signal}>
-          <DensityIcon {...signals[bucket]} size="xs" />
-          <Text style={styles.signalValue}>{summary.counts[bucket]}</Text>
-        </View>
-      ))}
-    </View>
+    <WorkspaceStatusIndicator
+      bucket={workspace.statusBucket}
+      workspaceKind={workspace.workspaceKind}
+      loading={isLoading}
+      reserveIdleSpace={reserveIdleStatusIndicatorSpace}
+    />
   );
-}
-
-export function rowAccessibility(selectionMode: boolean, selected: boolean) {
-  return selectionMode ? { checked: selected } : { selected };
-}
-function statusForRow(
-  loading: boolean | undefined,
-  bucket: SidebarWorkspaceEntry["statusBucket"] | undefined,
-  workspace: SidebarWorkspaceRowSubject,
-) {
-  return loading ? "running" : (bucket ?? workspace.statusBucket);
-}
-function archivedProjectKey(workspace: SidebarWorkspaceRowSubject, archived: boolean) {
-  return archived ? workspace.projectViewKey : null;
 }
 
 export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowContent({
@@ -265,14 +224,14 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   isSelectionMode = false,
   isBulkSelected = false,
   shortcutNumber = null,
-  showShortcutBadge,
-  rowBucket,
-  titleEditor,
+  showShortcutBadge = false,
+  reserveIdleStatusIndicatorSpace = true,
+  titleEditor = null,
   children,
 }: {
   workspace: SidebarWorkspaceRowSubject;
   hostBadge?: HostBadgeModel | null;
-  /** The project is named on the second line when no project header contains this row. */
+  /** Hoisted rows use their project icon as the leading visual because no project row contains them. */
   leadingProjectName?: string | null;
   leadingProjectIconDataUri?: string | null;
   serviceSummary?: WorkspaceServiceSummary | null;
@@ -289,7 +248,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   isBulkSelected?: boolean;
   shortcutNumber?: number | null;
   showShortcutBadge?: boolean;
-  rowBucket?: SidebarWorkspaceEntry["statusBucket"];
+  /** Keep the empty leading slot when the workspace has no active status. */
   reserveIdleStatusIndicatorSpace?: boolean;
   /** Takes the title's place, in a box exactly one title line tall, while renaming in place. */
   titleEditor?: ReactNode;
@@ -311,45 +270,22 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     isArchiving: showArchiveIndicator,
   });
 
-  let leadingVisual: ReactNode;
-  const archivedProject = archivedProjectKey(workspace, isArchived);
-  if (isSelectionMode) {
-    leadingVisual = (
-      <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
-    );
-  } else if (leadingProjectName && archivedProject !== null) {
-    leadingVisual = (
-      <ProjectStatusIndicator
-        iconDataUri={leadingProjectIconDataUri}
-        displayName={leadingProjectName}
-        projectViewKey={archivedProject}
-        statusBucket={workspace.statusBucket}
-        backdrop={backdrop}
-        loading={isLoading}
-        archived={isArchived}
-        testID={`sidebar-row-project-icon-${workspace.workspaceKey}`}
-      />
-    );
-  } else {
-    leadingVisual = (
-      <View
-        style={styles.workspaceStatusDot}
-        testID={`workspace-status-indicator-${statusForRow(isLoading, rowBucket, workspace)}`}
-      >
-        <WorkspaceGlyph
-          serverId={workspace.serverId}
-          workspaceId={workspace.workspaceId}
-          symbol={workspace.symbol}
-        />
-        <CornerStatus bucket={statusForRow(isLoading, rowBucket, workspace)} backdrop={backdrop} />
-      </View>
-    );
-  }
-
   return (
     <View style={styles.workspaceRowContent}>
       <View style={styles.workspaceRowMain}>
-        <View style={leadingStyle}>{leadingVisual}</View>
+        <View style={leadingStyle}>
+          <WorkspaceRowLeadingVisual
+            workspace={workspace}
+            isSelectionMode={isSelectionMode}
+            isBulkSelected={isBulkSelected}
+            leadingProjectName={leadingProjectName}
+            leadingProjectIconDataUri={leadingProjectIconDataUri}
+            backdrop={backdrop}
+            isLoading={isLoading}
+            isArchived={isArchived}
+            reserveIdleStatusIndicatorSpace={reserveIdleStatusIndicatorSpace}
+          />
+        </View>
         <View style={styles.workspaceContentColumn}>
           <View style={styles.workspaceTitleRow}>
             {titleEditor ? (
@@ -363,12 +299,6 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
                 {workspaceLabel}
               </Text>
             )}
-            <ConversationCounts
-              summary={workspace.conversations}
-              editing={!!titleEditor}
-              loading={isLoading}
-              archived={isArchived}
-            />
             <WorkspaceTitleTrailing
               workspaceKey={workspace.workspaceKey}
               waitingOn={workspace.waitingOn}
@@ -379,11 +309,8 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
           </View>
           <View style={metaStyle}>
             <WorkspaceMetaRow
-              currentBranch={
-                workspace.currentBranch === workspaceLabel ? null : workspace.currentBranch
-              }
+              currentBranch={workspace.currentBranch}
               projectName={leadingProjectName}
-              projectIconDataUri={isArchived ? null : leadingProjectIconDataUri}
               hostBadge={hostBadge ?? null}
               prHint={workspace.prHint}
               serviceSummary={serviceSummary}
@@ -418,15 +345,13 @@ function useRowTextStyles({
   backdrop: SidebarSurfaceBackdrop;
   isArchiving: boolean;
 }) {
-  const selected = backdrop === "surfaceSidebarSelected";
-  const highlighted = isHovered || isBulkSelected || selected;
+  const highlighted = isHovered || isBulkSelected;
   const receded = isArchived && archivedRowRecedes(backdrop);
   return useMemo(
     () => ({
       titleStyle: [
         styles.workspaceBranchText,
         highlighted && styles.workspaceBranchTextHovered,
-        selected && styles.workspaceBranchTextSelected,
         isCreating && styles.workspaceBranchTextCreating,
         receded && archivedMarkStyles.receded,
         isArchiving && styles.workspaceBranchTextArchiving,
@@ -434,7 +359,7 @@ function useRowTextStyles({
       leadingStyle: [styles.leadingVisualWrapper, isArchiving && styles.archivingDimmed],
       metaStyle: [receded && archivedMarkStyles.receded, isArchiving && styles.archivingDimmed],
     }),
-    [highlighted, selected, isCreating, receded, isArchiving],
+    [highlighted, isCreating, receded, isArchiving],
   );
 }
 
@@ -442,7 +367,7 @@ function useRowTextStyles({
  * The right end of the title line: the waiting count, the heartbeat count, then the slot for the
  * time or diff.
  */
-function WorkspaceTitleTrailing({
+export function WorkspaceTitleTrailing({
   workspaceKey,
   waitingOn,
   heartbeatCount,
@@ -477,7 +402,7 @@ function WorkspaceTitleTrailing({
   );
 }
 
-function WorkspaceSelectionCheckbox({
+export function WorkspaceSelectionCheckbox({
   checked,
   workspaceKey,
 }: {
@@ -491,6 +416,107 @@ function WorkspaceSelectionCheckbox({
       </View>
     </View>
   );
+}
+
+function WorkspaceStatusIndicator({
+  bucket,
+  workspaceKind,
+  loading = false,
+  reserveIdleSpace = true,
+}: {
+  bucket: SidebarWorkspaceEntry["statusBucket"];
+  workspaceKind: SidebarWorkspaceEntry["workspaceKind"];
+  loading?: boolean;
+  reserveIdleSpace?: boolean;
+}) {
+  // Busy is the only status that moves, and it is the ring rather than a dot for the same
+  // reason it is a dot elsewhere: every status in the sidebar sits in this one slot, so busy
+  // has to fill it without displacing anything. A row starting up and a row working are both
+  // busy, so they share the ring and differ only in testID.
+  if (loading) {
+    return (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-loading">
+        <StatusRing />
+      </View>
+    );
+  }
+
+  if (shouldRenderSyncedStatusLoader({ bucket })) {
+    return (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-running">
+        <StatusRing />
+      </View>
+    );
+  }
+
+  if (bucket === "waiting") {
+    return (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-waiting">
+        <StatusWaitingRing />
+      </View>
+    );
+  }
+
+  if (bucket === "needs_input") {
+    return (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-needs_input">
+        <ThemedCircleAlert size={STATUS_INDICATOR_ALERT_SIZE} uniProps={needsInputColorMapping} />
+      </View>
+    );
+  }
+
+  if (bucket === "attention") {
+    return (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-attention">
+        <View style={styles.standaloneStatusDot} />
+      </View>
+    );
+  }
+
+  if (bucket === "done") {
+    // An idle row still gets a dot rather than an empty slot. Nested rows are marked as
+    // workspaces by indentation alone, and with nothing in the leading slot the rail has no
+    // edge to read against — a workspace carrying its own glyph starts looking like a project
+    // header. The dot is muted to half opacity so it holds the rail without reporting status.
+    return reserveIdleSpace ? (
+      <View style={styles.workspaceStatusDot} testID="workspace-status-indicator-done">
+        <View style={styles.idleStatusDot} />
+      </View>
+    ) : null;
+  }
+
+  let KindIcon: typeof Monitor;
+  if (workspaceKind === "local_checkout") KindIcon = Monitor;
+  else if (workspaceKind === "worktree") KindIcon = FolderGit2;
+  else KindIcon = Folder;
+
+  const dotColorStyle = getStatusDotColorStyle(bucket);
+  return (
+    <View style={styles.workspaceStatusDot} testID={`workspace-status-indicator-${bucket}`}>
+      <DensityIcon icon={KindIcon} size="sm" color="foregroundMuted" />
+      {dotColorStyle ? <StatusDotOverlay dotColorStyle={dotColorStyle} /> : null}
+    </View>
+  );
+}
+
+function StatusDotOverlay({ dotColorStyle }: { dotColorStyle: ViewStyle }) {
+  return <View style={[styles.statusDotOverlay, dotColorStyle]} />;
+}
+
+function getStatusDotColorStyle(bucket: SidebarStateBucket) {
+  switch (bucket) {
+    case "needs_input":
+      return styles.statusDotNeedsInput;
+    case "failed":
+      return styles.statusDotFailed;
+    case "running":
+    case "waiting":
+      return styles.statusDotRunning;
+    case "attention":
+      return styles.statusDotAttention;
+    case "done":
+      return null;
+  }
 }
 
 export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => ({
@@ -519,22 +545,32 @@ export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => ({
     lineHeight: 14,
   },
   hidden: { opacity: 0 },
+  // The time or diff ends on the rail's visible edge, past the slot's; the kebab overlay keeps the
+  // slot's edge and its scrim reaches the text's.
   trailingText: { marginRight: TRAILING_TEXT_END_MARGIN },
-  // Keep the title and badges outside the action's hit box even before hover.
+  // Stays position:relative at zero width so the absolutely-positioned kebab keeps
+  // anchoring to the same right edge whether or not the slot holds anything.
   trailingActionSlot: {
     position: "relative",
-    minWidth: WORKSPACE_ACTION_WIDTH,
-    minHeight: SIDEBAR_ROW_TITLE_LINE,
+    minHeight: 20,
     flexShrink: 0,
     alignItems: "flex-end",
+    justifyContent: "flex-start",
+  },
+  trailingActionSlotReserved: {
+    position: "relative",
+    minWidth: 18,
+    minHeight: 20,
+    flexShrink: 0,
+    alignItems: "flex-end",
+    justifyContent: "flex-start",
   },
   trailingActionOverlay: {
     position: "absolute",
     top: 0,
     right: 0,
-    height: SIDEBAR_ROW_TITLE_LINE,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
   },
 }));
 
@@ -548,7 +584,16 @@ export function SidebarWorkspaceShortcutBadge({ number }: { number: number }) {
 
 export type SidebarWorkspaceTrailingPresentation = "visible" | "hidden" | "absent";
 
-/** The archive action temporarily replaces the time or diff without moving the title. */
+/**
+ * What the trailing slot shows for a row. Derived in one place because three row renderers
+ * share it: the two project-mode rows and the status-mode row. The rule used to be copied
+ * into each of them and immediately drifted — one call site kept hiding the diff after the
+ * others stopped.
+ *
+ * The trailing content survives the kebab on hover and fades under the scrim instead of
+ * blinking out. Touch has no hover, so its permanent kebab still hides the content outright
+ * rather than scrimming an unhovered row whose background doesn't match the gradient.
+ */
 export function resolveTrailingActionVisibility({
   workspace,
   trailing,
@@ -572,29 +617,72 @@ export function resolveTrailingActionVisibility({
   showKebab: boolean;
   showArchiveButton: boolean;
   showArchivingSpinner: boolean;
+  showScrim: boolean;
   renderSlot: boolean;
+  reserveSlotWidth: boolean;
 } {
   const hasTrailing = hasSidebarWorkspaceTrailing({ workspace, trailing });
   const allowRowActions = hasArchiveAction && !isSelectionMode;
+  // Touch permanently replaces the stats with the menu. Only temporary shortcut hints and the
+  // archiving spinner conceal content while retaining its width, so desktop rows do not shift.
   const hasContent = hasTrailing && !(allowRowActions && isTouchPlatform);
-  const showActions = allowRowActions && !showShortcut && !showArchiveIndicator;
-  const showArchiveButton = showActions && !isTouchPlatform && isHovered;
-  let trailingPresentation: SidebarWorkspaceTrailingPresentation = "absent";
-  if (hasContent) {
-    trailingPresentation =
-      showShortcut || showArchiveButton || showArchiveIndicator ? "hidden" : "visible";
+  // The slot only holds width for something that permanently sits in it. Trailing content
+  // does; the kebab only does on touch, where there is no hover for it to appear on and so
+  // no scrim to let it overlay the title. Keeping this invariant across archiving ensures the
+  // title column never changes width.
+  const reserveSlotWidth = hasContent || (allowRowActions && isTouchPlatform);
+
+  if (showArchiveIndicator) {
+    return {
+      trailingPresentation: hasContent ? "hidden" : "absent",
+      showKebab: false,
+      showArchiveButton: false,
+      showArchivingSpinner: true,
+      // On a pointer row without trailing content, scrim the title tail behind the spinner
+      // using the row's current backdrop so the title never reflows.
+      showScrim: !hasContent && !isTouchPlatform,
+      renderSlot: true,
+      reserveSlotWidth,
+    };
   }
+
+  const showKebab = Boolean(allowRowActions && (isHovered || isTouchPlatform)) && !showShortcut;
+  let trailingPresentation: SidebarWorkspaceTrailingPresentation = "absent";
+  if (hasContent) trailingPresentation = showShortcut ? "hidden" : "visible";
   return {
     trailingPresentation,
-    showKebab: showActions && isTouchPlatform,
-    showArchiveButton,
-    showArchivingSpinner: showArchiveIndicator,
-    renderSlot: allowRowActions || hasTrailing || showArchiveIndicator,
+    showKebab,
+    // One-click archive is a pointer affordance: on touch it would sit a few pixels from the
+    // kebab and turn a miss into an archive.
+    showArchiveButton: showKebab && isHovered && !isTouchPlatform,
+    showArchivingSpinner: false,
+    // The scrim paints the row's own hover background, so it can only be drawn on a hovered
+    // row — over an unhovered one the gradient fades to the wrong color. That is also why
+    // touch, which shows the kebab without ever hovering, never gets one.
+    showScrim: showKebab && isHovered,
+    renderSlot: allowRowActions || hasTrailing,
+    reserveSlotWidth,
   };
 }
 
-export function SidebarWorkspaceTrailingActionSlot({ children }: { children: ReactNode }) {
-  return <View style={sidebarWorkspaceRowStyles.trailingActionSlot}>{children}</View>;
+export function SidebarWorkspaceTrailingActionSlot({
+  reserveWidth,
+  children,
+}: {
+  reserveWidth: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      style={
+        reserveWidth
+          ? sidebarWorkspaceRowStyles.trailingActionSlotReserved
+          : sidebarWorkspaceRowStyles.trailingActionSlot
+      }
+    >
+      {children}
+    </View>
+  );
 }
 
 export function SidebarWorkspaceTrailingActionBase({
@@ -619,6 +707,7 @@ export function SidebarWorkspaceTrailingActionBase({
 
 export function SidebarWorkspaceTrailingActionOverlay({
   visible,
+  scrimBackdrop,
   workspaceKey,
   onArchiveButtonPress,
   showArchiveIndicator = false,
@@ -626,7 +715,13 @@ export function SidebarWorkspaceTrailingActionOverlay({
   children,
 }: {
   visible: boolean;
+  /** Fade the row into the kebab when something (the diff stat) is still rendered behind it. */
+  scrimBackdrop?: SidebarSurfaceBackdrop;
   workspaceKey: string;
+  /**
+   * Shows the archive button left of the kebab. It overlays the title like the kebab does, so
+   * the scrim widens to cover it rather than the slot reserving its width.
+   */
   onArchiveButtonPress?: () => void;
   /** Replaces hover actions with a neutral spinner in the same trailing slot. */
   showArchiveIndicator?: boolean;
@@ -637,32 +732,51 @@ export function SidebarWorkspaceTrailingActionOverlay({
   const { t } = useTranslation();
   if (showArchiveIndicator) {
     return (
-      <View
-        style={sidebarWorkspaceRowStyles.trailingActionOverlay}
-        testID="workspace-archive-pending-indicator"
-      >
-        <View style={styles.archivingSpinnerSlot}>
-          <ThemedLoadingSpinner
-            size={14}
-            uniProps={foregroundMutedColorMapping}
-            accessibilityLabel={indicatorLabel ?? t("sidebar.workspace.actions.archiving")}
+      <>
+        {scrimBackdrop ? (
+          <TrailingActionScrim
+            backdrop={scrimBackdrop}
+            width={SCRIM_WIDTH}
+            overhang={TRAILING_TEXT_OVERHANG}
+            testID="sidebar-workspace-trailing-scrim"
           />
+        ) : null}
+        <View
+          style={sidebarWorkspaceRowStyles.trailingActionOverlay}
+          testID="workspace-archive-pending-indicator"
+        >
+          <View style={styles.archivingSpinnerSlot}>
+            <ThemedLoadingSpinner
+              size={14}
+              uniProps={foregroundMutedColorMapping}
+              accessibilityLabel={indicatorLabel ?? t("sidebar.workspace.actions.archiving")}
+            />
+          </View>
         </View>
-      </View>
+      </>
     );
   }
-  if (!visible || (!children && !onArchiveButtonPress)) return null;
+  if (!visible || !children) return null;
   return (
-    <View style={sidebarWorkspaceRowStyles.trailingActionOverlay}>
-      {onArchiveButtonPress ? (
-        <SidebarWorkspaceArchiveButton
-          workspaceKey={workspaceKey}
-          onArchive={onArchiveButtonPress}
+    <>
+      {scrimBackdrop ? (
+        <TrailingActionScrim
+          backdrop={scrimBackdrop}
+          width={onArchiveButtonPress ? SCRIM_WIDTH + ARCHIVE_BUTTON_FOOTPRINT : SCRIM_WIDTH}
+          overhang={TRAILING_TEXT_OVERHANG}
+          testID="sidebar-workspace-trailing-scrim"
         />
-      ) : (
-        children
-      )}
-    </View>
+      ) : null}
+      <View style={sidebarWorkspaceRowStyles.trailingActionOverlay}>
+        {onArchiveButtonPress ? (
+          <SidebarWorkspaceArchiveButton
+            workspaceKey={workspaceKey}
+            onArchive={onArchiveButtonPress}
+          />
+        ) : null}
+        {children}
+      </View>
+    </>
   );
 }
 
@@ -686,7 +800,7 @@ const styles = StyleSheet.create((theme) => ({
     opacity: 0.55,
   },
   archivingSpinnerSlot: {
-    width: WORKSPACE_ACTION_WIDTH,
+    width: 18,
     height: TITLE_LINE_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
@@ -694,19 +808,6 @@ const styles = StyleSheet.create((theme) => ({
   workspaceContentColumn: {
     flex: 1,
     minWidth: 0,
-  },
-  signals: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1],
-    height: TITLE_LINE_HEIGHT,
-    flexShrink: 0,
-  },
-  signal: { flexDirection: "row", alignItems: "center", gap: theme.spacing[0.5] },
-  signalValue: {
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.sm,
-    fontVariant: ["tabular-nums"],
   },
   workspaceTitleRow: {
     flexDirection: "row",
@@ -759,14 +860,36 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  statusDotOverlay: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: STATUS_INDICATOR_DOT_SIZE,
+    height: STATUS_INDICATOR_DOT_SIZE,
+    borderRadius: theme.borderRadius.full,
+    borderWidth: 1,
+  },
+  standaloneStatusDot: {
+    width: STATUS_INDICATOR_FILLED_DOT_SIZE,
+    height: STATUS_INDICATOR_FILLED_DOT_SIZE,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: getStatusDotColor({ theme, bucket: "attention" }) ?? undefined,
+  },
+  idleStatusDot: {
+    width: STATUS_INDICATOR_FILLED_DOT_SIZE,
+    height: STATUS_INDICATOR_FILLED_DOT_SIZE,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.foregroundExtraMuted,
+    opacity: 0.3,
+  },
   // The title owns the first line outright now that the host, change request and CI moved
   // to the meta row, so it takes the full width the trailing slot leaves behind.
   workspaceBranchText: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.medium,
+    fontWeight: "400",
     lineHeight: TITLE_LINE_HEIGHT,
-    opacity: 0.86,
+    opacity: 0.76,
     flex: 1,
     minWidth: 0,
   },
@@ -778,14 +901,26 @@ const styles = StyleSheet.create((theme) => ({
   workspaceBranchTextCreating: {
     opacity: 0.92,
   },
-  workspaceBranchTextSelected: {
-    color: theme.colors.accentBright,
-    fontWeight: theme.fontWeight.medium,
-  },
   workspaceBranchTextHovered: {
     opacity: 1,
   },
   workspaceBranchTextArchiving: {
     opacity: 0.45,
+  },
+  statusDotNeedsInput: {
+    backgroundColor: getStatusDotColor({ theme, bucket: "needs_input" }) ?? undefined,
+    borderColor: theme.colors.surface0,
+  },
+  statusDotFailed: {
+    backgroundColor: getStatusDotColor({ theme, bucket: "failed" }) ?? undefined,
+    borderColor: theme.colors.surface0,
+  },
+  statusDotRunning: {
+    backgroundColor: getStatusDotColor({ theme, bucket: "running" }) ?? undefined,
+    borderColor: theme.colors.surface0,
+  },
+  statusDotAttention: {
+    backgroundColor: getStatusDotColor({ theme, bucket: "attention" }) ?? undefined,
+    borderColor: theme.colors.surface0,
   },
 }));

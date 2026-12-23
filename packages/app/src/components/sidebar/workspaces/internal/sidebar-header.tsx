@@ -17,6 +17,7 @@ import Trash2 from "lucide-react-native/icons/trash";
 import type { DraggableListDragHandleProps } from "@/components/draggable-list.types";
 import { NoProjectFolderIcon } from "@/components/icons/no-project-folder-icon";
 import { PieCircleIcon } from "@/components/icons/pie-circle-icon";
+import { sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
 import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visual";
 import {
   SidebarGroupChevron,
@@ -24,7 +25,7 @@ import {
   SidebarInlineChevron,
   sidebarGroupStyles,
 } from "@/components/sidebar/sidebar-group-header";
-import { SIDEBAR_PROJECT_ACTION_SIZE } from "@/components/sidebar/sidebar-metrics";
+import { SIDEBAR_PROJECT_ACTION_SIZE } from "@/oh-my-paseo/sidebar/metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
@@ -555,7 +556,7 @@ function GroupHeaderBody({
           />
         ) : null}
         <View style={styles.titleGroup}>
-          <Text style={sidebarGroupStyles.name} numberOfLines={1}>
+          <Text style={[sidebarGroupStyles.name, sidebarAppearance.name]} numberOfLines={1}>
             {header.title}
           </Text>
           {showInlineChevron ? (

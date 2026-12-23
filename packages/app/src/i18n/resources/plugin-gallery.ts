@@ -1,12 +1,7 @@
 /** Settings → Plugins: the installed list, the directory and a plugin's page. */
 export const pluginGallery = {
   en: {
-    tabs: {
-      curated: "Oh My Paseo picks",
-      installed: "Installed",
-      installedCount: "Installed · {{count}}",
-      browse: "Browse",
-    },
+    tabs: { installed: "Installed", installedCount: "Installed · {{count}}", browse: "Browse" },
     search: { installed: "Search installed", browse: "Search plugins", clear: "Clear search" },
     filters: {
       category: "Category",
@@ -28,7 +23,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} install",
     menu: "More plugin actions",
     actions: {
-      manage: "Manage",
       install: "Install",
       installing: "Installing…",
       installed: "Installed",
@@ -104,8 +98,7 @@ export const pluginGallery = {
         updatesCount: "Updates · {{count}}",
         details: "Details",
       },
-      updateHostRequired:
-        "Update your Oh My Paseo host to view plugin scorecards and revision history.",
+      updateHostRequired: "Update your Paseo host to view plugin scorecards and revision history.",
       scorecard: {
         notice:
           "Automated and AI-assisted review of version {{version}}. A passing review is not a security guarantee.",
@@ -157,12 +150,7 @@ export const pluginGallery = {
     missing: "This plugin is not installed or listed",
   },
   ar: {
-    tabs: {
-      curated: "اختيارات Oh My Paseo",
-      installed: "المثبّتة",
-      installedCount: "المثبّتة · {{count}}",
-      browse: "تصفّح",
-    },
+    tabs: { installed: "المثبّتة", installedCount: "المثبّتة · {{count}}", browse: "تصفّح" },
     search: { installed: "ابحث في المثبّتة", browse: "ابحث عن إضافات", clear: "مسح البحث" },
     filters: {
       category: "الفئة",
@@ -184,7 +172,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} تثبيت",
     menu: "إجراءات أخرى للإضافات",
     actions: {
-      manage: "إدارة",
       install: "تثبيت",
       installing: "جارٍ التثبيت…",
       installed: "مثبّتة",
@@ -260,7 +247,7 @@ export const pluginGallery = {
         updatesCount: "التحديثات · {{count}}",
         details: "التفاصيل",
       },
-      updateHostRequired: "حدّث مضيف Oh My Paseo لعرض بطاقة التقييم وسجل الإصدارات.",
+      updateHostRequired: "حدّث مضيف Paseo لعرض بطاقة التقييم وسجل الإصدارات.",
       scorecard: {
         notice:
           "مراجعة آلية وبمساعدة الذكاء الاصطناعي للإصدار {{version}}. اجتياز المراجعة ليس ضمانًا أمنيًا.",
@@ -304,12 +291,7 @@ export const pluginGallery = {
     missing: "هذه الإضافة غير مثبّتة وغير مدرجة",
   },
   es: {
-    tabs: {
-      curated: "Selección Oh My Paseo",
-      installed: "Instalados",
-      installedCount: "Instalados · {{count}}",
-      browse: "Explorar",
-    },
+    tabs: { installed: "Instalados", installedCount: "Instalados · {{count}}", browse: "Explorar" },
     search: { installed: "Buscar instalados", browse: "Buscar plugins", clear: "Borrar búsqueda" },
     filters: {
       category: "Categoría",
@@ -331,7 +313,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} instalación",
     menu: "Más acciones de plugins",
     actions: {
-      manage: "Gestionar",
       install: "Instalar",
       installing: "Instalando…",
       installed: "Instalado",
@@ -408,7 +389,7 @@ export const pluginGallery = {
         details: "Detalles",
       },
       updateHostRequired:
-        "Actualiza tu host de Oh My Paseo para ver las tarjetas de evaluación y el historial de versiones.",
+        "Actualiza tu host de Paseo para ver las tarjetas de evaluación y el historial de versiones.",
       scorecard: {
         notice:
           "Revisión automatizada y asistida por IA de la versión {{version}}. Aprobarla no es una garantía de seguridad.",
@@ -453,12 +434,7 @@ export const pluginGallery = {
     missing: "Este plugin no está instalado ni publicado",
   },
   fr: {
-    tabs: {
-      curated: "Sélection Oh My Paseo",
-      installed: "Installés",
-      installedCount: "Installés · {{count}}",
-      browse: "Parcourir",
-    },
+    tabs: { installed: "Installés", installedCount: "Installés · {{count}}", browse: "Parcourir" },
     search: {
       installed: "Rechercher dans les installés",
       browse: "Rechercher des plugins",
@@ -484,7 +460,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} installation",
     menu: "Autres actions sur les plugins",
     actions: {
-      manage: "Gérer",
       install: "Installer",
       installing: "Installation…",
       installed: "Installé",
@@ -561,7 +536,7 @@ export const pluginGallery = {
         details: "Détails",
       },
       updateHostRequired:
-        "Mettez à jour votre hôte Oh My Paseo pour afficher les fiches d’évaluation et l’historique des versions.",
+        "Mettez à jour votre hôte Paseo pour afficher les fiches d’évaluation et l’historique des versions.",
       scorecard: {
         notice:
           "Revue automatisée et assistée par IA de la version {{version}} . Une revue validée ne constitue pas une garantie de sécurité.",
@@ -606,7 +581,6 @@ export const pluginGallery = {
   },
   ja: {
     tabs: {
-      curated: "Oh My Paseo 厳選",
       installed: "インストール済み",
       installedCount: "インストール済み · {{count}}",
       browse: "見つける",
@@ -636,7 +610,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} 件のインストール",
     menu: "その他のプラグイン操作",
     actions: {
-      manage: "管理",
       install: "インストール",
       installing: "インストール中…",
       installed: "インストール済み",
@@ -718,7 +691,7 @@ export const pluginGallery = {
         details: "詳細",
       },
       updateHostRequired:
-        "プラグインのスコアカードと更新履歴を表示するには、Oh My Paseo ホストを更新してください。",
+        "プラグインのスコアカードと更新履歴を表示するには、Paseo ホストを更新してください。",
       scorecard: {
         notice: "バージョン {{version}} の自動・AI補助レビューです。通過は安全保証ではありません。",
         reviewPolicy: "レビューポリシー",
@@ -761,12 +734,7 @@ export const pluginGallery = {
     missing: "このプラグインはインストールも公開もされていません",
   },
   ko: {
-    tabs: {
-      curated: "Oh My Paseo 추천",
-      installed: "설치됨",
-      installedCount: "설치됨 · {{count}}",
-      browse: "찾아보기",
-    },
+    tabs: { installed: "설치됨", installedCount: "설치됨 · {{count}}", browse: "찾아보기" },
     search: { installed: "설치된 항목 검색", browse: "플러그인 검색", clear: "검색 지우기" },
     filters: {
       category: "카테고리",
@@ -788,7 +756,6 @@ export const pluginGallery = {
     installs_one: "{{installs}}회 설치",
     menu: "기타 플러그인 작업",
     actions: {
-      manage: "관리",
       install: "설치",
       installing: "설치 중…",
       installed: "설치됨",
@@ -863,8 +830,7 @@ export const pluginGallery = {
         updatesCount: "업데이트 · {{count}}",
         details: "세부 정보",
       },
-      updateHostRequired:
-        "플러그인 스코어카드와 버전 기록을 보려면 Oh My Paseo 호스트를 업데이트하세요.",
+      updateHostRequired: "플러그인 스코어카드와 버전 기록을 보려면 Paseo 호스트를 업데이트하세요.",
       scorecard: {
         notice:
           "버전 {{version}}의 자동 및 AI 보조 검토 결과입니다. 통과가 보안 보장을 의미하지는 않습니다.",
@@ -908,12 +874,7 @@ export const pluginGallery = {
     missing: "이 플러그인은 설치되지 않았고 등록되어 있지도 않습니다",
   },
   "pt-BR": {
-    tabs: {
-      curated: "Seleção Oh My Paseo",
-      installed: "Instalados",
-      installedCount: "Instalados · {{count}}",
-      browse: "Explorar",
-    },
+    tabs: { installed: "Instalados", installedCount: "Instalados · {{count}}", browse: "Explorar" },
     search: { installed: "Buscar instalados", browse: "Buscar plugins", clear: "Limpar busca" },
     filters: {
       category: "Categoria",
@@ -935,7 +896,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} instalação",
     menu: "Mais ações de plugins",
     actions: {
-      manage: "Gerenciar",
       install: "Instalar",
       installing: "Instalando…",
       installed: "Instalado",
@@ -1012,7 +972,7 @@ export const pluginGallery = {
         details: "Detalhes",
       },
       updateHostRequired:
-        "Atualize seu host Oh My Paseo para ver os cartões de avaliação e o histórico de versões.",
+        "Atualize seu host Paseo para ver os cartões de avaliação e o histórico de versões.",
       scorecard: {
         notice:
           "Revisão automatizada e assistida por IA da versão {{version}}. Aprovação não é garantia de segurança.",
@@ -1058,7 +1018,6 @@ export const pluginGallery = {
   },
   ru: {
     tabs: {
-      curated: "Выбор Oh My Paseo",
       installed: "Установленные",
       installedCount: "Установленные · {{count}}",
       browse: "Обзор",
@@ -1088,7 +1047,6 @@ export const pluginGallery = {
     installs_one: "Установок: {{installs}}",
     menu: "Другие действия с плагинами",
     actions: {
-      manage: "Управление",
       install: "Установить",
       installing: "Установка…",
       installed: "Установлен",
@@ -1165,7 +1123,7 @@ export const pluginGallery = {
         details: "Подробности",
       },
       updateHostRequired:
-        "Обновите хост Oh My Paseo, чтобы просматривать карточки оценки и историю версий.",
+        "Обновите хост Paseo, чтобы просматривать карточки оценки и историю версий.",
       scorecard: {
         notice:
           "Автоматическая и ИИ-проверка версии {{version}}. Прохождение проверки не является гарантией безопасности.",
@@ -1209,12 +1167,7 @@ export const pluginGallery = {
     missing: "Этот плагин не установлен и не опубликован",
   },
   "zh-CN": {
-    tabs: {
-      curated: "Oh My Paseo 精选",
-      installed: "已安装",
-      installedCount: "已安装 · {{count}}",
-      browse: "社区插件",
-    },
+    tabs: { installed: "已安装", installedCount: "已安装 · {{count}}", browse: "浏览" },
     search: { installed: "搜索已安装", browse: "搜索插件", clear: "清除搜索" },
     filters: {
       category: "分类",
@@ -1236,7 +1189,6 @@ export const pluginGallery = {
     installs_one: "{{installs}} 次安装",
     menu: "更多插件操作",
     actions: {
-      manage: "管理",
       install: "安装",
       installing: "正在安装…",
       installed: "已安装",
@@ -1311,7 +1263,7 @@ export const pluginGallery = {
         updatesCount: "更新记录 · {{count}}",
         details: "详情",
       },
-      updateHostRequired: "更新 Oh My Paseo 主机以查看插件评分卡和更新记录。",
+      updateHostRequired: "更新 Paseo 主机以查看插件评分卡和更新记录。",
       scorecard: {
         notice: "版本 {{version}} 经过自动化与 AI 辅助审核。通过审核不代表安全担保。",
         reviewPolicy: "审核政策",

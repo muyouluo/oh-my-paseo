@@ -123,7 +123,7 @@ import {
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useForkAgent } from "@/hooks/use-fork-agent";
-import { RelayTurnScope } from "@/relay-desk/turn";
+import { ConversationScope } from "@/oh-my-paseo/client-slots";
 import { isWeb } from "@/constants/platform";
 import type { Theme } from "@/styles/theme";
 import { recordRenderProfileReasons } from "@/utils/render-profiler";
@@ -1291,7 +1291,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         revealLoadedMessage={revealLoadedMessage}
         visibleMessageIds={mountedMessageIds}
       >
-        <RelayTurnScope
+        <ConversationScope
           key={JSON.stringify([resolvedServerId, agentId])}
           serverId={resolvedServerId}
           agentId={agentId}
@@ -1351,7 +1351,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
               />
             </AssistantSelectionCopySurface>
           </ToolCallSheetProvider>
-        </RelayTurnScope>
+        </ConversationScope>
       </ChatFind>
     );
   },

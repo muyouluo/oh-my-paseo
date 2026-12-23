@@ -1,10 +1,8 @@
-import { ohMyPaseo } from "../../oh-my-paseo/locales/ar";
 import { en, type TranslationResources } from "./en";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
 export const ar: TranslationResources = {
-  ...ohMyPaseo,
   schedules: {
     title: "الجداول",
     active: "نشطة",
@@ -160,7 +158,7 @@ export const ar: TranslationResources = {
       close: "إغلاق القائمة",
     },
     commandCenter: {
-      placeholder: "ابحث عن مساحات العمل والإجراءات أو استخدم @ للبحث عن وكيل…",
+      placeholder: "البحث في مساحات العمل والإجراءات...",
       filePlaceholder: "البحث في الملفات...",
       modelPlaceholder: "البحث في النماذج...",
       profilePlaceholder: "البحث في الملفات الشخصية...",
@@ -316,7 +314,7 @@ export const ar: TranslationResources = {
     errors: {
       removePluginCommandAttachments: "أزل المرفقات لتشغيل الأمر /{{command}}.",
       failedToSend: "فشل في إرسال الرسالة",
-      sendConnectionLost: "انقطع الاتصال. لم يتمكن Oh My Paseo من تأكيد إرسال رسالتك.",
+      sendConnectionLost: "انقطع الاتصال. لم يتمكن Paseo من تأكيد إرسال رسالتك.",
       failedToCreateAgent: "فشل في إنشاء الوكيل",
       noHostSelected: "لم يتم تحديد مضيف",
       initialPromptRequired: "مطلوب موجه الأولي",
@@ -486,7 +484,7 @@ export const ar: TranslationResources = {
       details: "تفاصيل",
     },
     dictation: {
-      insecureContext: "افتح Oh My Paseo عبر HTTPS أو localhost لاستخدام الميكروفون.",
+      insecureContext: "افتح Paseo عبر HTTPS أو localhost لاستخدام الميكروفون.",
       unsupported: "الإملاء غير متاح في هذا المتصفح.",
       noMicrophone: "صِل ميكروفونًا وحاول مرة أخرى.",
       permissionDenied: "اسمح بالوصول إلى الميكروفون وحاول مرة أخرى.",
@@ -634,7 +632,7 @@ export const ar: TranslationResources = {
       copied: "تم النسخ",
     },
     linkActions: {
-      openInPaseo: "فتح في Oh My Paseo",
+      openInPaseo: "فتح في Paseo",
       openInDefaultBrowser: "فتح في المتصفح الافتراضي",
       openInExternalApp: "فتح في تطبيق خارجي",
       copyLink: "نسخ الرابط",
@@ -937,7 +935,8 @@ export const ar: TranslationResources = {
         closeTerminalTitle: "إغلاق المحطة؟",
         closeTerminalMessage: "سيتم إيقاف أي عملية جارية في هذه المحطة على الفور.",
         archiveRunningAgentTitle: "وكيل تشغيل الأرشيف؟",
-        archiveRunningAgentMessage: "ستتوقف المهمة الحالية عند الأرشفة وسيتم الاحتفاظ بسجل المحادثة.",
+        archiveRunningAgentMessage:
+          "هذا الوكيل لا يزال قيد التشغيل. ستؤدي أرشفته إلى إيقاف الوكيل وإغلاق علامة التبويب.",
         closeTabsLeftTitle: "هل تريد إغلاق علامات التبويب على اليسار؟",
         closeTabsRightTitle: "هل تريد إغلاق علامات التبويب على اليمين؟",
         closeOtherTabsTitle: "هل تريد إغلاق علامات التبويب الأخرى؟",
@@ -1122,7 +1121,7 @@ export const ar: TranslationResources = {
           updateCurrent: "التحديث غير متاح لأن هذا الفرع محدث بالفعل باستخدام{{baseRef}}",
           mergePrNoGithub: "دمج PR غير متاح الآن لأن GitHub غير متصل",
           archiveNotWorktree:
-            "الأرشيف غير متاح هنا لأنه لم يتم إنشاء مساحة العمل هذه كشجرة عمل Oh My Paseo",
+            "الأرشيف غير متاح هنا لأنه لم يتم إنشاء مساحة العمل هذه كشجرة عمل Paseo",
           mergePrNoForge: "دمج {{noun}} غير متاح الآن لأن {{brand}} غير متصل",
           mergePrMissing: "دمج PR غير متاح لأنه لا يوجد طلب سحب حتى الآن",
           mergePrDraft: "دمج PR غير متاح لأن طلب السحب لا يزال مسودة",
@@ -1536,7 +1535,7 @@ export const ar: TranslationResources = {
       discord: "Discord",
       github: "إنشاء مشكلة على GitHub",
       whatsNew: "ما الجديد",
-      appName: "Oh My Paseo",
+      appName: "Paseo",
     },
     sections: {
       search: "بحث",
@@ -1562,7 +1561,7 @@ export const ar: TranslationResources = {
       confirmations: {
         removeTitle: "هل تريد إزالة المشروع؟",
         removeMessage:
-          'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى إزالة المشروع من Oh My Paseo. لن يتم تغيير الملفات الموجودة على القرص.',
+          'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى إزالة المشروع من Paseo. لن يتم تغيير الملفات الموجودة على القرص.',
         removeMessageWithWorkspaces:
           'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى أرشفة {{workspaces}} وإغلاق الطرفيات. لن يتم تغيير الملفات الموجودة على القرص.',
         removeMessageWithAgents:
@@ -1570,9 +1569,9 @@ export const ar: TranslationResources = {
         removeMessageWithRunningAgents:
           'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى أرشفة {{workspaces}} وإيقاف {{runningAgents}} (مع أرشفة {{agents}} وإغلاق الطرفيات). لن يتم تغيير الملفات الموجودة على القرص.',
         removeMessageDisposingWorktrees:
-          'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى أرشفة {{workspaces}} وإغلاق الطرفيات وحذف worktrees الخاصة بـ Oh My Paseo. لن يتم تغيير مجلد مشروعك.',
+          'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى أرشفة {{workspaces}} وإغلاق الطرفيات وحذف worktrees الخاصة بـ Paseo. لن يتم تغيير مجلد مشروعك.',
         removeMessageDisposingWorktreesWithAgents:
-          'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى أرشفة {{workspaces}} و{{agents}} وإغلاق الطرفيات وحذف worktrees الخاصة بـ Oh My Paseo. لن يتم تغيير مجلد مشروعك.',
+          'هل تريد إزالة "{{projectName}}"؟\n\nسيؤدي هذا إلى أرشفة {{workspaces}} و{{agents}} وإغلاق الطرفيات وحذف worktrees الخاصة بـ Paseo. لن يتم تغيير مجلد مشروعك.',
         removeMessageWithWarnings: 'هل تريد إزالة "{{projectName}}"؟\n\n{{warnings}}',
         workspaceCount_zero: "{{count}} مساحة عمل",
         workspaceCount_one: "{{count}} مساحة عمل",
@@ -1689,7 +1688,7 @@ export const ar: TranslationResources = {
       host: "المضيف",
       noProject: "بلا مشروع",
     },
-    titlePlaceholder: "اسم مساحة العمل (اختياري)",
+    titlePlaceholder: "العنوان (اختياري)",
     errors: {
       hostDisconnected: "Host غير متصل",
       createWorktreeFailed: "فشل في إنشاء شجرة العمل",
@@ -1758,7 +1757,7 @@ export const ar: TranslationResources = {
       close: "إغلاق النافذة",
     },
     quitting: {
-      title: "جارٍ إنهاء Oh My Paseo...",
+      title: "جارٍ إنهاء Paseo...",
       detail: "إيقاف البرنامج الخفي المحلي.",
     },
     daemon: {
@@ -1773,20 +1772,20 @@ export const ar: TranslationResources = {
       },
       management: {
         title: "إدارة البرنامج الخفي المدمج",
-        hint: "اسمح لـ Oh My Paseo ببدء تشغيل البرنامج الخفي المدمج وإيقافه",
+        hint: "اسمح لـ Paseo ببدء تشغيل البرنامج الخفي المدمج وإيقافه",
         pauseTitle: "وقفة المدمج في البرنامج الخفي",
         pauseMessage:
           "سيؤدي هذا إلى إيقاف البرنامج الخفي المدمج على الفور. سيتم إيقاف تشغيل الوكلاء والمحطات الطرفية المتصلة بالبرنامج الخفي المدمج.",
         pauseAndStop: "وقفة وتوقف",
         registrationFailed:
-          "Built-in daemon started, but Oh My Paseo could not save the localhost connection. Toggle daemon management off and on again, or add localhost manually.",
+          "Built-in daemon started, but Paseo could not save the localhost connection. Toggle daemon management off and on again, or add localhost manually.",
         pausedStopFailed:
-          "تم إيقاف إدارة البرنامج الخفي المضمنة مؤقتًا، لكن لم يتمكن Oh My Paseo من إيقاف البرنامج الخفي.",
+          "تم إيقاف إدارة البرنامج الخفي المضمنة مؤقتًا، لكن لم يتمكن Paseo من إيقاف البرنامج الخفي.",
         updateFailed: "غير قادر على تحديث إدارة البرنامج الخفي المضمنة.",
       },
       keepRunning: {
         title: "استمر في تشغيل البرنامج الخفي بعد الإقلاع عن التدخين",
-        hint: "يستمر تشغيل Daemon عند إنهاء Oh My Paseo",
+        hint: "يستمر تشغيل Daemon عند إنهاء Paseo",
       },
       logs: {
         title: "ملف السجل",
@@ -1869,7 +1868,7 @@ export const ar: TranslationResources = {
     },
     rosetta: {
       title: "قم بتنزيل نسخة Apple Silicon",
-      runningIntel: "أنت تقوم بتشغيل إصدار Intel من Oh My Paseo ضمن Rosetta على Apple Silicon.",
+      runningIntel: "أنت تقوم بتشغيل إصدار Intel من Paseo ضمن Rosetta على Apple Silicon.",
       highCpu:
         "يؤدي هذا إلى ارتفاع استخدام وحدة المعالجة المركزية. قم بتنزيل إصدار Apple Silicon لإصلاحه.",
       download: "تحميل",
@@ -1912,7 +1911,7 @@ export const ar: TranslationResources = {
         microphone: "لم يتم التحقق من حالة الميكروفون بعد.",
       },
       testNotification: {
-        title: "اختبار الإخطار Oh My Paseo",
+        title: "اختبار الإخطار Paseo",
         body: "إذا كان بإمكانك رؤية ذلك، فهذا يعني أن إشعارات سطح المكتب تعمل.",
         notDelivered: "لم يتم تسليم الإخطار. تحقق من إعدادات النظام > الإشعارات.",
         failed: "فشل في إرسال الإخطار.",
@@ -1921,14 +1920,14 @@ export const ar: TranslationResources = {
     integrations: {
       cli: {
         statusFailed: "غير قادر على التحقق من حالة تثبيت CLI.",
-        installFailed: "غير قادر على تثبيت Oh My Paseo CLI.",
-        uninstallFailed: "تعذر إلغاء تثبيت Oh My Paseo CLI.",
-        keptForeign: "تم الإبقاء على أمر paseo لم يثبته Oh My Paseo. احذفه بنفسك لإلغاء تثبيته.",
+        installFailed: "غير قادر على تثبيت PaseoCLI.",
+        uninstallFailed: "تعذر إلغاء تثبيت Paseo CLI.",
+        keptForeign: "تم الإبقاء على أمر paseo لم يثبته Paseo. احذفه بنفسك لإلغاء تثبيته.",
       },
     },
   },
   rootError: {
-    title: "واجه Oh My Paseo مشكلة.",
+    title: "واجه Paseo مشكلة.",
     body: "جرّب مرة أخرى لإعادة تحميل التطبيق. إذا استمر حدوث ذلك، فأرفق التفاصيل أدناه عند الإبلاغ عنه.",
     details: "التفاصيل",
   },
@@ -2010,7 +2009,7 @@ export const ar: TranslationResources = {
   },
   onboarding: {
     setup: {
-      title: "Oh My Paseo",
+      title: "Paseo",
       stepCounter: "الخطوة {{current}} من {{total}}",
       skip: "تخطي الإعداد",
       continue: "متابعة",
@@ -2018,13 +2017,13 @@ export const ar: TranslationResources = {
       steps: {
         appearance: {
           label: "المظهر",
-          title: "مرحبًا بك في Oh My Paseo",
+          title: "مرحبًا بك في Paseo",
           description: "لنبدأ باختيار المظهر",
         },
         providers: {
           label: "المزوّدون",
           title: "مزوّدوك",
-          description: "يشغّل Oh My Paseo أدوات CLI للوكلاء المثبتة على هذا الكمبيوتر",
+          description: "يشغّل Paseo أدوات CLI للوكلاء المثبتة على هذا الكمبيوتر",
         },
         projects: {
           label: "المشاريع",
@@ -2048,20 +2047,20 @@ export const ar: TranslationResources = {
         },
         orchestration: {
           label: "التنسيق",
-          title: "اسمح للوكلاء باستخدام Oh My Paseo",
+          title: "اسمح للوكلاء باستخدام Paseo",
           description: "اسمح لوكلائك بإنشاء مساحات عمل والتحدث مع وكلاء آخرين",
         },
         phone: {
           label: "الجوال",
           title: "خذ وكلاءك معك",
           description:
-            "يتيح لك تطبيق الجوال الأصلي كامل الميزات التحكم في أي كمبيوتر يعمل عليه Oh My Paseo من هاتفك",
+            "يتيح لك تطبيق الجوال الأصلي كامل الميزات التحكم في أي كمبيوتر يعمل عليه Paseo من هاتفك",
           appStore: "App Store",
           googlePlay: "Google Play",
         },
       },
     },
-    title: "مرحبا بكم في Oh My Paseo",
+    title: "مرحبا بكم في Paseo",
     subtitle: "قم بتوصيل جهاز الكمبيوتر الخاص بك للبدء",
     actions: {
       settings: "إعدادات",
@@ -2306,10 +2305,9 @@ export const ar: TranslationResources = {
       description: "رفض هذا المضيف كلمة المرور المحفوظة.",
     },
     updateRequired: {
-      title: "حدّث Oh My Paseo للاتصال",
-      incompatibleDescription: "يتطلب هذا المضيف إصدارًا أحدث من Oh My Paseo.",
-      unsupportedAuthDescription:
-        "يتطلب هذا المضيف طريقة تسجيل دخول لا يدعمها هذا الإصدار من Oh My Paseo.",
+      title: "حدّث Paseo للاتصال",
+      incompatibleDescription: "يتطلب هذا المضيف إصدارًا أحدث من Paseo.",
+      unsupportedAuthDescription: "يتطلب هذا المضيف طريقة تسجيل دخول لا يدعمها هذا الإصدار من Paseo.",
     },
     pairingRequired: {
       title: "الإقران مطلوب",
@@ -2360,7 +2358,7 @@ export const ar: TranslationResources = {
       keyChanged: {
         title: "تغيّرت هوية المضيف",
         description:
-          "يستخدم هذا الرابط معرّف المضيف نفسه الخاص بـ «{{label}}»، لكن بمفتاح تشفير مختلف. يحدث هذا إذا أعدت ضبط Oh My Paseo على ذلك الجهاز، أو إذا كان شخص ما يحاول انتحال هوية مضيفك.",
+          "يستخدم هذا الرابط معرّف المضيف نفسه الخاص بـ «{{label}}»، لكن بمفتاح تشفير مختلف. يحدث هذا إذا أعدت ضبط Paseo على ذلك الجهاز، أو إذا كان شخص ما يحاول انتحال هوية مضيفك.",
         passwordNote:
           "يؤدي استبدال الهوية إلى مسح أي كلمة مرور محفوظة لهذا المضيف. تابع فقط إذا أعدت ضبط هذا المضيف بنفسك.",
         savedKeyLabel: "المفتاح المحفوظ",
@@ -2431,7 +2429,7 @@ export const ar: TranslationResources = {
     },
     remoteSsh: {
       title: "SSH عن بُعد",
-      helper: "الاتصال بخادم Oh My Paseo يعمل على المضيف البعيد.",
+      helper: "الاتصال بخادم Paseo يعمل على المضيف البعيد.",
       fields: {
         target: "مضيف SSH",
         password: "كلمة مرور الدايمون",
@@ -2492,7 +2490,7 @@ export const ar: TranslationResources = {
       enableDescription:
         "يتيح التتابع لهذا الجهاز الاتصال من أي مكان. حركة مرور الإقران مشفرة من طرف إلى طرف.",
       relayDocs: "كيفية عمل التتابع",
-      relayDocsAccessibility: "اقرأ كيفية عمل تتابع Oh My Paseo",
+      relayDocsAccessibility: "اقرأ كيفية عمل تتابع Paseo",
       enableRelay: "تمكين التتابع",
       enablingRelay: "جارٍ التمكين...",
       notNow: "ليس الآن",
@@ -2500,9 +2498,9 @@ export const ar: TranslationResources = {
         "بدون التتابع، اتصل مباشرة عبر TCP أو Tailscale أو شبكة VPN أخرى. لن يتم إنشاء رمز QR.",
       tailscaleDocs: "إعداد Tailscale",
       tailscaleDocsAccessibility: "اقرأ كيفية الاتصال عبر Tailscale",
-      updateRequired: "حدّث المضيف لتمكين التتابع من Oh My Paseo Desktop.",
+      updateRequired: "حدّث المضيف لتمكين التتابع من Paseo Desktop.",
       unavailable: "عرض الاقتران غير متاح.",
-      hint: "قم بمسح رمز QR هذا باستخدام Oh My Paseo على هاتفك، أو انسخ الرابط أدناه.",
+      hint: "قم بمسح رمز QR هذا باستخدام Paseo على هاتفك، أو انسخ الرابط أدناه.",
       securityWarning:
         "تعامل مع رابط الاقتران هذا ككلمة مرور. يمكن لأي شخص يملكه الوصول إلى هذا البرنامج الخفي.",
       passwordProtected:
@@ -2540,7 +2538,7 @@ export const ar: TranslationResources = {
   serviceUrl: {
     title: "افتح الخدمة URL",
     message: "افتح{{url}}؟",
-    inPaseo: "في Oh My Paseo",
+    inPaseo: "في Paseo",
     externalBrowser: "متصفح خارجي",
     dontAskAgain: "لا تسأل مرة أخرى",
   },
@@ -2598,7 +2596,7 @@ export const ar: TranslationResources = {
         alwaysUseFilename: "استخدام دائمًا لـ {{filename}}",
         option: "{{title}} — {{owner}}",
         builtin: {
-          owner: "Oh My Paseo",
+          owner: "Paseo",
           markdown: "Markdown",
           html: "HTML",
           image: "صورة",
@@ -2667,9 +2665,6 @@ export const ar: TranslationResources = {
     output: "الإخراج",
   },
   turnSummary: {
-    operations: "عدد العمليات · {{count}}",
-    failedSteps: "الخطوات الفاشلة · {{count}}",
-
     details: "عرض تفاصيل الجولة",
     sentBy: "أرسلها {{name}}",
     showMore: "عرض المزيد",
@@ -2698,8 +2693,8 @@ export const ar: TranslationResources = {
       other: "استخدم {{count}} أدوات أخرى",
     },
     paseoCalls: {
-      one: "استدعى Oh My Paseo {{count}} مرة",
-      other: "استدعى Oh My Paseo {{count}} مرات",
+      one: "استدعى Paseo {{count}} مرة",
+      other: "استدعى Paseo {{count}} مرات",
     },
     and: "و",
   },
@@ -2744,12 +2739,6 @@ export const ar: TranslationResources = {
     },
   },
   providerUsage: {
-    antigravityAfterTurn: "تحديث Antigravity بعد كل رد",
-    antigravityAfterTurnHint:
-      "يتحقق من الحصة لدى Google بعد اكتمال الرد، مرة واحدة على الأكثر كل 30 دقيقة لكل حساب.",
-    antigravityNotFetched: "لم يتم التحقق من حصة Antigravity بعد. حدّث لعرضها.",
-    quotaExpired: "انتهت صلاحية البيانات. حدّثها لعرض الحصة.",
-
     checkUsage: "التحقق من الاستخدام",
     checkUsageHint: "ينطبق على {{host}} على جميع الأجهزة",
     off: "التحقق من الاستخدام متوقف على {{host}}.",
@@ -2799,9 +2788,6 @@ export const ar: TranslationResources = {
       remaining: "متبقٍ {{amount}}",
     },
     labels: {
-      weekShort: "أسبوع",
-      monthShort: "شهر",
-
       session: "الجلسة",
       weekly: "أسبوعي",
       monthly: "شهري",
@@ -2917,7 +2903,7 @@ export const ar: TranslationResources = {
       backToHosts: "العودة إلى المضيفين",
       routesTitle: "كيف يتصل هذا الجهاز",
       routesInfo:
-        "المسارات المحفوظة التي يستخدمها هذا الجهاز للوصول إلى هذا المضيف. يختار Oh My Paseo أسرع مسار متاح.",
+        "المسارات المحفوظة التي يستخدمها هذا الجهاز للوصول إلى هذا المضيف. يختار Paseo أسرع مسار متاح.",
       addRoute: "إضافة مسار",
       activeRoute: "نشط",
     },
@@ -2988,7 +2974,7 @@ export const ar: TranslationResources = {
       send: "إرسال",
       sending: "جارٍ الإرسال...",
       sentTitle: "تم إرسال إشعار الاختبار",
-      sentDescription: "سلّم Oh My Paseo الإشعار إلى نظام التشغيل.",
+      sentDescription: "سلّم Paseo الإشعار إلى نظام التشغيل.",
       sendFailedTitle: "تعذر إرسال إشعار الاختبار",
     },
     hostSections: {
@@ -3011,14 +2997,14 @@ export const ar: TranslationResources = {
     metadataGeneration: {
       title: "إنشاء البيانات الوصفية",
       description:
-        "اختر النموذج والتعليمات التي يستخدمها Oh My Paseo لعناوين مساحات العمل وأسماء الفروع ورسائل الالتزام ومسودات طلبات السحب",
+        "اختر النموذج والتعليمات التي يستخدمها Paseo لعناوين مساحات العمل وأسماء الفروع ورسائل الالتزام ومسودات طلبات السحب",
       selection: "اختيار النموذج",
       automatic: "تلقائي",
       preferred: "يدوي",
-      automaticHint: "يختار Oh My Paseo نموذجًا سريعًا متاحًا",
-      preferredHint: "اختر النموذج الذي يستخدمه Oh My Paseo",
+      automaticHint: "يختار Paseo نموذجًا سريعًا متاحًا",
+      preferredHint: "اختر النموذج الذي يستخدمه Paseo",
       model: "النموذج",
-      modelHint: "يُستخدم هذا النموذج فقط. إذا فشل، لا يجرّب Oh My Paseo نموذجًا آخر",
+      modelHint: "يُستخدم هذا النموذج فقط. إذا فشل، لا يجرّب Paseo نموذجًا آخر",
       instructions: "التعليمات",
       instructionsHint: "تُطبَّق على جميع البيانات الوصفية المنشأة على هذا المضيف",
       instructionsPlaceholder:
@@ -3100,10 +3086,10 @@ export const ar: TranslationResources = {
       pluginExecutionBypass: {
         label: "تشغيل الإضافات دون سؤال",
         description:
-          "يمكن لأي مضيف متصل تشغيل تعليمات الإضافات داخل Oh My Paseo والوصول إلى المضيفين الآخرين",
+          "يمكن لأي مضيف متصل تشغيل تعليمات الإضافات داخل Paseo والوصول إلى المضيفين الآخرين",
         confirmTitle: "تشغيل الإضافات دون سؤال؟",
         confirmMessage:
-          "يمكن لأي مضيف متصل تشغيل تعليمات الإضافات داخل Oh My Paseo والوصول إلى المضيفين المتصلين الآخرين. فعّل هذا الخيار فقط إذا كنت تثق بكل مضيف تتصل به.",
+          "يمكن لأي مضيف متصل تشغيل تعليمات الإضافات داخل Paseo والوصول إلى المضيفين المتصلين الآخرين. فعّل هذا الخيار فقط إذا كنت تثق بكل مضيف تتصل به.",
         confirmAction: "تفعيل",
       },
       externalAppLinks: {
@@ -3178,7 +3164,7 @@ export const ar: TranslationResources = {
       serviceUrls: {
         options: {
           ask: "بسأل",
-          inApp: "في Oh My Paseo",
+          inApp: "في Paseo",
           external: "متصفح خارجي",
         },
       },
@@ -3259,7 +3245,7 @@ export const ar: TranslationResources = {
         viewChanges: "عرض التغييرات",
         confirmTitle: "التبديل إلى Nightly؟",
         confirmMessage:
-          "يُبنى إصدار Nightly جديد من main في الأيام التي يتغير فيها. قد تتعطل بعض الأشياء. اختر Stable إذا كنت تعتمد على Oh My Paseo في عملك اليومي.",
+          "يُبنى إصدار Nightly جديد من main في الأيام التي يتغير فيها. قد تتعطل بعض الأشياء. اختر Stable إذا كنت تعتمد على Paseo في عملك اليومي.",
         confirmLabel: "استخدام Nightly",
       },
       autoUpdate: {
@@ -3279,13 +3265,13 @@ export const ar: TranslationResources = {
         label: "تحديثات التطبيق",
         readyToInstall: "جاهز للتثبيت:{{version}}",
         downloadTitle: "تنزيل تحديث سطح المكتب",
-        downloadMessage: "سيؤدي هذا إلى تنزيل تحديث Oh My Paseo وتثبيته على هذا الكمبيوتر",
+        downloadMessage: "سيؤدي هذا إلى تنزيل تحديث Paseo وتثبيته على هذا الكمبيوتر",
         downloadConfirm: "تنزيل وتثبيت",
         download: "تنزيل",
         downloadTo: "تنزيل {{version}}",
         downloading: "جارٍ التنزيل...",
         installTitle: "تثبيت تحديث سطح المكتب",
-        installMessage: "يؤدي هذا إلى تحديث Oh My Paseo على هذا الكمبيوتر",
+        installMessage: "يؤدي هذا إلى تحديث Paseo على هذا الكمبيوتر",
         installConfirm: "تثبيت التحديث",
         update: "تحديث",
         updateTo: "التحديث إلى{{version}}",
@@ -3298,10 +3284,6 @@ export const ar: TranslationResources = {
     },
     appearance: {
       theme: {
-        composerSnow: "الثلج والصقيع حول مربع الرسالة",
-        composerSnowWhenReduced: "تحريك الثلج حتى عند تقليل الحركة",
-        chooseForDevice: "اختر سمة لهذا الجهاز",
-
         title: "سمة",
         accessibilityLabel: "الموضوع:{{value}}",
         options: {
@@ -3388,8 +3370,6 @@ export const ar: TranslationResources = {
       },
     },
     shortcuts: {
-      windowShortcutUnavailable: "الاختصار غير متاح. اختر تركيبة واحدة تتضمن Ctrl أو Alt.",
-
       dialogTitle: "الاختصارات",
       searchPlaceholder: "البحث في الاختصارات",
       unavailableOnMobile: "اختصارات لوحة المفاتيح متاحة فقط على سطح المكتب",
@@ -3416,8 +3396,6 @@ export const ar: TranslationResources = {
         agentInput: "إدخال Agent",
       },
       help: {
-        toggleWindow: "إظهار النافذة أو إخفاؤها (عام)",
-
         openProject: "مشروع مفتوح",
         newWorkspace: "مساحة عمل جديدة",
         newWorktree: "شجرة عمل جديدة",
@@ -3480,7 +3458,7 @@ export const ar: TranslationResources = {
       commandLine: {
         title: "سطر الأوامر",
         description: "وكلاء التحكم والبرنامج النصي من المحطة الطرفية الخاصة بك",
-        accessibilityLabel: "تثبيت Oh My Paseo CLI",
+        accessibilityLabel: "تثبيت Paseo CLI",
       },
     },
     permissions: {
@@ -3585,12 +3563,12 @@ export const ar: TranslationResources = {
         ...en.settings.host.skills,
         sectionTitle: "مهارات التنسيق",
         title: "مهارات التنسيق",
-        description: "علّم وكلاءك كيفية استخدام أدوات Oh My Paseo",
+        description: "علّم وكلاءك كيفية استخدام أدوات Paseo",
         updateAvailable: "التحديث متاح",
-        updateTitle: "تحديث مهارات Oh My Paseo ؟",
-        uninstallTitle: "إلغاء تثبيت مهارات Oh My Paseo ؟",
+        updateTitle: "تحديث مهارات Paseo ؟",
+        uninstallTitle: "إلغاء تثبيت مهارات Paseo ؟",
         uninstallMessage:
-          "يزيل جميع مهارات تنسيق Oh My Paseo من ~/.agents و~/.claude و~/.codex و~/.gemini/config.",
+          "يزيل جميع مهارات تنسيق Paseo من ~/.agents و~/.claude و~/.codex و~/.gemini/config.",
         choose: "اختيار المهارات",
         chooseAll: "كل المهارات",
         chooseAllHint: "أبقِ جميع المهارات المرفقة مثبتة، بما فيها ما يُضاف لاحقًا.",
@@ -3639,7 +3617,7 @@ export const ar: TranslationResources = {
           },
           browser: {
             title: "المتصفح",
-            hint: "التحكم في علامات تبويب متصفح Oh My Paseo بما في ذلك الجلسات المسجّل الدخول إليها. فعّل هذا الخيار فقط للوكلاء الموثوقين.",
+            hint: "التحكم في علامات تبويب متصفح Paseo بما في ذلك الجلسات المسجّل الدخول إليها. فعّل هذا الخيار فقط للوكلاء الموثوقين.",
           },
         },
       },
@@ -3648,7 +3626,7 @@ export const ar: TranslationResources = {
         unavailable: "اتصل بهذا المضيف لإدارة التنسيق",
         enableTools: {
           title: "تمكين الأدوات",
-          hint: "يسمح لـ Oh My Paseo والإضافات بتوفير الأدوات للوكلاء.",
+          hint: "يسمح لـ Paseo والإضافات بتوفير الأدوات للوكلاء.",
           accessibilityLabel: "تمكين الأدوات",
           updateFailed: "تعذر تحديث الأدوات.",
         },
@@ -3798,10 +3776,10 @@ export const ar: TranslationResources = {
             "هذا المضيف غير متصل. انتظر حتى يصبح متصلاً بالإنترنت قبل إعادة التشغيل.",
           offlineTitle: "Host غير متصل",
           offlineMessage:
-            "هذا المضيف غير متصل.  يقوم Oh My Paseo بإعادة الاتصال تلقائيًا - انتظر حتى يتم الاتصال بالإنترنت مرة أخرى قبل إعادة التشغيل.",
+            "هذا المضيف غير متصل.  يقوم Paseo بإعادة الاتصال تلقائيًا - انتظر حتى يتم الاتصال بالإنترنت مرة أخرى قبل إعادة التشغيل.",
           requestFailedTitle: "خطأ",
           requestFailedMessage:
-            "فشل في إرسال طلب إعادة التشغيل.  يقوم Oh My Paseo بإعادة الاتصال تلقائيًا - حاول مرة أخرى بمجرد ظهور المضيف على أنه متصل بالإنترنت.",
+            "فشل في إرسال طلب إعادة التشغيل.  يقوم Paseo بإعادة الاتصال تلقائيًا - حاول مرة أخرى بمجرد ظهور المضيف على أنه متصل بالإنترنت.",
           closeTerminals: "إعادة التشغيل وإغلاق الطرفيات",
           closeTerminalsHint: "يعيد التشغيل ويغلق أيضًا كل الطرفيات المفتوحة على هذا المضيف.",
           closeTerminalsConfirmMessage:
@@ -3810,7 +3788,7 @@ export const ar: TranslationResources = {
         },
         update: {
           desktopManagedHint:
-            "يدير Oh My Paseo Desktop هذا البرنامج الخفي. حدّث Oh My Paseo Desktop على المضيف.",
+            "يدير Paseo Desktop هذا البرنامج الخفي. حدّث Paseo Desktop على المضيف.",
           title: "Update daemon",
           hint: "Update the daemon to the latest version and restart it",
           confirm: "Update",
@@ -3924,16 +3902,6 @@ export const ar: TranslationResources = {
         updated: "تم تحديث{{time}}",
       },
       installation: {
-        installLocally: "تثبيت محلي",
-        installing: "جارٍ التثبيت…",
-        loginHint: "لتسجيل الدخول عند الحاجة، شغّل الأمر التالي في PowerShell\n{{command}}",
-        installFailed: "تعذّر التثبيت. أعد المحاولة أو راجع التعليمات.",
-        downloadFailed: "تعذّر التنزيل. تحقق من اتصالك وأعد المحاولة.",
-        integrityFailed: "توقّف التثبيت لأن بصمة الملف لا تطابق بصمة الناشر.",
-        packageFailed: "تعذّر تثبيت حزمة npm. تحقق من إمكانية الوصول إلى registry.npmjs.org.",
-        verifyFailed: "توقّف التثبيت لأن أداة سطر الأوامر لم تجتز فحص الإصدار.",
-        detectionFailed: "تم التثبيت لكن المضيف لم يجد الأداة. تحقق من أمر التشغيل ثم حدّث الصفحة.",
-
         title: "التثبيت",
         version: "الإصدار",
         installed: "مثبّت",
@@ -4025,7 +3993,7 @@ export const ar: TranslationResources = {
         newScript: "نص جديد",
         editScript: "تحرير{{name}}",
         runAsService: "تشغيل كخدمة",
-        serviceHint: "يشرف Oh My Paseo على العملية ويعين منفذًا عبر $PASEO_PORT",
+        serviceHint: "يشرف Paseo على العملية ويعين منفذًا عبر $PASEO_PORT",
         actions: {
           add: "إضافة البرنامج النصي",
           edit: "يحرر",
@@ -4034,7 +4002,7 @@ export const ar: TranslationResources = {
       },
       metadata: {
         title: "توليد البيانات الوصفية",
-        info: "تعليمات خاصة بالمشروع يتم إدخالها في الذكاء الاصطناعي الذي يستخدمه Oh My Paseo لإنشاء بيانات التعريف - استخدمها لفرض اصطلاحات فريقك مثل تسمية الفرع أو نمط الالتزام أو تنسيق PR",
+        info: "تعليمات خاصة بالمشروع يتم إدخالها في الذكاء الاصطناعي الذي يستخدمه Paseo لإنشاء بيانات التعريف - استخدمها لفرض اصطلاحات فريقك مثل تسمية الفرع أو نمط الالتزام أو تنسيق PR",
         branchName: "اسماء الفروع",
         branchNamePlaceholder: "بادئة الفروع بـ fet/ أو Fix/, mb/ للفروع الشخصية",
         commitMessage: "ارتكاب الرسائل",
@@ -4057,7 +4025,7 @@ export const ar: TranslationResources = {
         cancel: "يلغي",
       },
       dangerZone: "منطقة الخطر",
-      removeHint: "يزيل هذا المشروع من Oh My Paseo دون حذف الملفات على القرص",
+      removeHint: "يزيل هذا المشروع من Paseo دون حذف الملفات على القرص",
     },
   },
   externalProtocolPrompt: {

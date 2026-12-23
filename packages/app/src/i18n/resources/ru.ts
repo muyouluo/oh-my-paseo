@@ -1,10 +1,8 @@
-import { ohMyPaseo } from "../../oh-my-paseo/locales/ru";
 import { en, type TranslationResources } from "./en";
 import { mcpServer } from "./mcp-server";
 import { pluginSettings } from "./plugin-settings";
 
 export const ru: TranslationResources = {
-  ...ohMyPaseo,
   schedules: {
     title: "Расписания",
     active: "Активные",
@@ -161,7 +159,7 @@ export const ru: TranslationResources = {
       close: "Закрыть меню",
     },
     commandCenter: {
-      placeholder: "Поиск рабочих пространств, действий и @агентов…",
+      placeholder: "Поиск рабочих пространств и действий...",
       filePlaceholder: "Поиск файлов...",
       modelPlaceholder: "Поиск моделей...",
       profilePlaceholder: "Поиск профилей...",
@@ -313,8 +311,7 @@ export const ru: TranslationResources = {
     errors: {
       removePluginCommandAttachments: "Чтобы выполнить /{{command}}, удалите вложения.",
       failedToSend: "Не удалось отправить сообщение",
-      sendConnectionLost:
-        "Соединение прервано. Oh My Paseo не удалось подтвердить отправку сообщения.",
+      sendConnectionLost: "Соединение прервано. Paseo не удалось подтвердить отправку сообщения.",
       failedToCreateAgent: "Не удалось создать агента.",
       noHostSelected: "Хост не выбран",
       initialPromptRequired: "Необходим инициализирующий промпт",
@@ -487,8 +484,7 @@ export const ru: TranslationResources = {
       details: "Подробности",
     },
     dictation: {
-      insecureContext:
-        "Чтобы использовать микрофон, откройте Oh My Paseo по HTTPS или на localhost.",
+      insecureContext: "Чтобы использовать микрофон, откройте Paseo по HTTPS или на localhost.",
       unsupported: "Диктовка недоступна в этом браузере.",
       noMicrophone: "Подключите микрофон и попробуйте снова.",
       permissionDenied: "Разрешите доступ к микрофону и попробуйте снова.",
@@ -636,7 +632,7 @@ export const ru: TranslationResources = {
       copied: "Скопировано",
     },
     linkActions: {
-      openInPaseo: "Открыть в Oh My Paseo",
+      openInPaseo: "Открыть в Paseo",
       openInDefaultBrowser: "Открыть в браузере по умолчанию",
       openInExternalApp: "Открыть во внешнем приложении",
       copyLink: "Копировать ссылку",
@@ -943,7 +939,7 @@ export const ru: TranslationResources = {
           "Любой запущенный процесс в этом терминале будет немедленно остановлен.",
         archiveRunningAgentTitle: "Архивировать работающего агента?",
         archiveRunningAgentMessage:
-          "Архивация остановит текущую задачу и сохранит историю разговора.",
+          "Этот агент всё ещё работает. При архивировании агент будет остановлен, а вкладка закрыта.",
         closeTabsLeftTitle: "Закрыть вкладки слева?",
         closeTabsRightTitle: "Закрыть вкладки справа?",
         closeOtherTabsTitle: "Закрыть другие вкладки?",
@@ -1136,7 +1132,7 @@ export const ru: TranslationResources = {
           updateCurrent: "Обновление недоступно: эта ветка уже синхронизирована с {{baseRef}}.",
           mergePrNoGithub: "Слияние PR сейчас недоступно: GitHub не подключён.",
           archiveNotWorktree:
-            "Архивирование недоступно: это рабочее пространство не было создано как worktree Oh My Paseo.",
+            "Архивирование недоступно: это рабочее пространство не было создано как worktree Paseo.",
           mergePrNoForge: "Слияние {{noun}} сейчас недоступно: {{brand}} не подключён.",
           mergePrMissing: "Слияние PR недоступно: PR ещё не создан.",
           mergePrDraft: "Слияние PR недоступно: PR всё ещё является черновиком.",
@@ -1548,7 +1544,7 @@ export const ru: TranslationResources = {
       discord: "Discord",
       github: "Создать issue на GitHub",
       whatsNew: "Что нового",
-      appName: "Oh My Paseo",
+      appName: "Paseo",
     },
     sections: {
       search: "Поиск",
@@ -1574,7 +1570,7 @@ export const ru: TranslationResources = {
       confirmations: {
         removeTitle: "Удалить проект?",
         removeMessage:
-          "Удалить проект «{{projectName}}»?\n\nПроект будет удалён из Oh My Paseo. Файлы на диске не будут изменены.",
+          "Удалить проект «{{projectName}}»?\n\nПроект будет удалён из Paseo. Файлы на диске не будут изменены.",
         removeMessageWithWorkspaces:
           "Удалить проект «{{projectName}}»?\n\nБудут архивированы {{workspaces}} и закрыты терминалы. Файлы на диске не будут изменены.",
         removeMessageWithAgents:
@@ -1582,9 +1578,9 @@ export const ru: TranslationResources = {
         removeMessageWithRunningAgents:
           "Удалить проект «{{projectName}}»?\n\nБудут архивированы {{workspaces}} и остановлено: {{runningAgents}} (с архивацией {{agents}} и закрытием терминалов). Файлы на диске не будут изменены.",
         removeMessageDisposingWorktrees:
-          "Удалить проект «{{projectName}}»?\n\nБудут архивированы {{workspaces}}, закрыты терминалы и удалены worktree Oh My Paseo. Папка проекта не будет изменена.",
+          "Удалить проект «{{projectName}}»?\n\nБудут архивированы {{workspaces}}, закрыты терминалы и удалены worktree Paseo. Папка проекта не будет изменена.",
         removeMessageDisposingWorktreesWithAgents:
-          "Удалить проект «{{projectName}}»?\n\nБудут архивированы {{workspaces}} и {{agents}}, закрыты терминалы и удалены worktree Oh My Paseo. Папка проекта не будет изменена.",
+          "Удалить проект «{{projectName}}»?\n\nБудут архивированы {{workspaces}} и {{agents}}, закрыты терминалы и удалены worktree Paseo. Папка проекта не будет изменена.",
         removeMessageWithWarnings: "Удалить проект «{{projectName}}»?\n\n{{warnings}}",
         workspaceCount_one: "{{count}} рабочее пространство",
         workspaceCount_few: "{{count}} рабочих пространства",
@@ -1696,7 +1692,7 @@ export const ru: TranslationResources = {
       host: "Хост",
       noProject: "Без проекта",
     },
-    titlePlaceholder: "Название рабочего пространства (необязательно)",
+    titlePlaceholder: "Заголовок (необязательно)",
     errors: {
       hostDisconnected: "Хост не подключён",
       createWorktreeFailed: "Не удалось создать worktree.",
@@ -1766,7 +1762,7 @@ export const ru: TranslationResources = {
       close: "Закрыть окно",
     },
     quitting: {
-      title: "Завершение работы Oh My Paseo...",
+      title: "Завершение работы Paseo...",
       detail: "Остановка локального демона.",
     },
     daemon: {
@@ -1781,20 +1777,20 @@ export const ru: TranslationResources = {
       },
       management: {
         title: "Управление встроенным демоном",
-        hint: "Разрешить Oh My Paseo запускать и останавливать встроенный демон",
+        hint: "Разрешить Paseo запускать и останавливать встроенный демон",
         pauseTitle: "Приостановить встроенный демон",
         pauseMessage:
           "Это немедленно остановит встроенный демон. Запущенные агенты и терминалы, подключенные к встроенному демону, будут остановлены.",
         pauseAndStop: "Приостановить управление и остановить демон",
         registrationFailed:
-          "Встроенный демон запущен, но Oh My Paseo не удалось сохранить подключение к localhost. Выключите и снова включите управление демоном или добавьте localhost вручную.",
+          "Встроенный демон запущен, но Paseo не удалось сохранить подключение к localhost. Выключите и снова включите управление демоном или добавьте localhost вручную.",
         pausedStopFailed:
-          "Встроенное управление демоном было приостановлено, но Oh My Paseo не смог остановить демон.",
+          "Встроенное управление демоном было приостановлено, но Paseo не смог остановить демон.",
         updateFailed: "Не удалось изменить настройки управления встроенным демоном.",
       },
       keepRunning: {
         title: "Продолжать работу демона после выхода",
-        hint: "Демон продолжит работать после выхода из Oh My Paseo",
+        hint: "Демон продолжит работать после выхода из Paseo",
       },
       logs: {
         title: "Файл журнала",
@@ -1883,7 +1879,7 @@ export const ru: TranslationResources = {
     },
     rosetta: {
       title: "Загрузите сборку Apple Silicon",
-      runningIntel: "Вы используете сборку Oh My Paseo для Intel через Rosetta на Apple Silicon.",
+      runningIntel: "Вы используете сборку Paseo для Intel через Rosetta на Apple Silicon.",
       highCpu:
         "Из-за этого процессор сильно загружен. Чтобы устранить проблему, скачайте сборку для Apple Silicon.",
       download: "Скачать",
@@ -1928,7 +1924,7 @@ export const ru: TranslationResources = {
         microphone: "Состояние микрофона ещё не проверялось.",
       },
       testNotification: {
-        title: "Тест уведомлений Oh My Paseo",
+        title: "Тест уведомлений Paseo",
         body: "Если вы это видите, уведомления на рабочем столе работают.",
         notDelivered:
           "Уведомление не доставлено. Проверьте раздел «Уведомления» в системных настройках.",
@@ -1938,15 +1934,15 @@ export const ru: TranslationResources = {
     integrations: {
       cli: {
         statusFailed: "Не удалось проверить состояние установки CLI.",
-        installFailed: "Не удалось установить Oh My Paseo CLI.",
-        uninstallFailed: "Не удалось удалить Oh My Paseo CLI.",
+        installFailed: "Не удалось установить Paseo CLI.",
+        uninstallFailed: "Не удалось удалить Paseo CLI.",
         keptForeign:
-          "Команда paseo, установленная не Oh My Paseo, оставлена. Чтобы удалить её, сделайте это вручную.",
+          "Команда paseo, установленная не Paseo, оставлена. Чтобы удалить её, сделайте это вручную.",
       },
     },
   },
   rootError: {
-    title: "В Oh My Paseo возникла проблема.",
+    title: "В Paseo возникла проблема.",
     body: "Попробуйте перезагрузить приложение. Если ошибка повторится, приложите приведённые ниже сведения к отчёту.",
     details: "Подробности",
   },
@@ -2030,7 +2026,7 @@ export const ru: TranslationResources = {
   },
   onboarding: {
     setup: {
-      title: "Oh My Paseo",
+      title: "Paseo",
       stepCounter: "Шаг {{current}} из {{total}}",
       skip: "Пропустить настройку",
       continue: "Продолжить",
@@ -2038,13 +2034,13 @@ export const ru: TranslationResources = {
       steps: {
         appearance: {
           label: "Оформление",
-          title: "Добро пожаловать в Oh My Paseo",
+          title: "Добро пожаловать в Paseo",
           description: "Начнём с выбора оформления",
         },
         providers: {
           label: "Провайдеры",
           title: "Ваши провайдеры",
-          description: "Oh My Paseo использует CLI агентов, уже установленные на этом компьютере",
+          description: "Paseo использует CLI агентов, уже установленные на этом компьютере",
         },
         projects: {
           label: "Проекты",
@@ -2066,7 +2062,7 @@ export const ru: TranslationResources = {
         },
         orchestration: {
           label: "Оркестрация",
-          title: "Дайте агентам доступ к Oh My Paseo",
+          title: "Дайте агентам доступ к Paseo",
           description:
             "Разрешите агентам создавать рабочие пространства и общаться с другими агентами",
         },
@@ -2074,13 +2070,13 @@ export const ru: TranslationResources = {
           label: "Мобильный",
           title: "Агенты всегда под рукой",
           description:
-            "Полнофункциональное нативное мобильное приложение позволяет управлять любым компьютером с Oh My Paseo с телефона",
+            "Полнофункциональное нативное мобильное приложение позволяет управлять любым компьютером с Paseo с телефона",
           appStore: "App Store",
           googlePlay: "Google Play",
         },
       },
     },
-    title: "Добро пожаловать в Oh My Paseo",
+    title: "Добро пожаловать в Paseo",
     subtitle: "Подключите компьютер, чтобы начать",
     actions: {
       settings: "Настройки",
@@ -2329,10 +2325,10 @@ export const ru: TranslationResources = {
       description: "Сохранённый пароль был отклонён этим хостом.",
     },
     updateRequired: {
-      title: "Обновите Oh My Paseo для подключения",
-      incompatibleDescription: "Для этого хоста требуется более новая версия Oh My Paseo.",
+      title: "Обновите Paseo для подключения",
+      incompatibleDescription: "Для этого хоста требуется более новая версия Paseo.",
       unsupportedAuthDescription:
-        "Этот хост требует способ входа, который не поддерживается этой версией Oh My Paseo.",
+        "Этот хост требует способ входа, который не поддерживается этой версией Paseo.",
     },
     pairingRequired: {
       title: "Требуется сопряжение",
@@ -2383,7 +2379,7 @@ export const ru: TranslationResources = {
       keyChanged: {
         title: "Идентификатор хоста изменился",
         description:
-          "Эта ссылка использует тот же ID хоста, что и «{{label}}», но другой ключ шифрования. Так бывает, если вы сбросили Oh My Paseo на этой машине, или если кто-то пытается выдать себя за ваш хост.",
+          "Эта ссылка использует тот же ID хоста, что и «{{label}}», но другой ключ шифрования. Так бывает, если вы сбросили Paseo на этой машине, или если кто-то пытается выдать себя за ваш хост.",
         passwordNote:
           "Замена удалит сохранённый пароль этого хоста. Продолжайте, только если вы сами сбросили этот хост.",
         savedKeyLabel: "Сохранённый ключ",
@@ -2454,7 +2450,7 @@ export const ru: TranslationResources = {
     },
     remoteSsh: {
       title: "Удалённый SSH",
-      helper: "Подключитесь к демону Oh My Paseo на удалённом хосте.",
+      helper: "Подключитесь к демону Paseo на удалённом хосте.",
       fields: {
         target: "Хост SSH",
         password: "Пароль демона",
@@ -2518,7 +2514,7 @@ export const ru: TranslationResources = {
       enableDescription:
         "Ретранслятор позволяет этому устройству подключаться откуда угодно. Трафик сопряжения защищён сквозным шифрованием.",
       relayDocs: "Как работает ретранслятор",
-      relayDocsAccessibility: "Узнать, как работает ретранслятор Oh My Paseo",
+      relayDocsAccessibility: "Узнать, как работает ретранслятор Paseo",
       enableRelay: "Включить ретранслятор",
       enablingRelay: "Включение ретранслятора...",
       notNow: "Не сейчас",
@@ -2526,9 +2522,9 @@ export const ru: TranslationResources = {
         "Без ретранслятора подключайтесь напрямую через TCP, Tailscale или другую VPN. QR-код создаваться не будет.",
       tailscaleDocs: "Настроить Tailscale",
       tailscaleDocsAccessibility: "Узнать, как подключиться через Tailscale",
-      updateRequired: "Обновите хост, чтобы включить ретранслятор из Oh My Paseo Desktop.",
+      updateRequired: "Обновите хост, чтобы включить ретранслятор из Paseo Desktop.",
       unavailable: "Данные для сопряжения недоступны.",
-      hint: "Отсканируйте этот QR-код с помощью Oh My Paseo на телефоне или скопируйте ссылку ниже.",
+      hint: "Отсканируйте этот QR-код с помощью Paseo на телефоне или скопируйте ссылку ниже.",
       securityWarning:
         "Обращайтесь с этой ссылкой для сопряжения как с паролем. Любой, у кого она есть, может получить доступ к этому демону.",
       passwordProtected:
@@ -2566,7 +2562,7 @@ export const ru: TranslationResources = {
   serviceUrl: {
     title: "Открыть URL сервиса",
     message: "Открыть {{url}}?",
-    inPaseo: "В Oh My Paseo",
+    inPaseo: "В Paseo",
     externalBrowser: "Внешний браузер",
     dontAskAgain: "Больше не спрашивать",
   },
@@ -2624,7 +2620,7 @@ export const ru: TranslationResources = {
         alwaysUseFilename: "Всегда использовать для {{filename}}",
         option: "{{title}} — {{owner}}",
         builtin: {
-          owner: "Oh My Paseo",
+          owner: "Paseo",
           markdown: "Markdown",
           html: "HTML",
           image: "Изображение",
@@ -2694,9 +2690,6 @@ export const ru: TranslationResources = {
     output: "Выходные данные",
   },
   turnSummary: {
-    operations: "Операций · {{count}}",
-    failedSteps: "Ошибок на этапах · {{count}}",
-
     details: "Показать подробности хода",
     sentBy: "Отправлено агентом {{name}}",
     showMore: "Показать больше",
@@ -2725,8 +2718,8 @@ export const ru: TranslationResources = {
       other: "использованы другие инструменты ({{count}})",
     },
     paseoCalls: {
-      one: "выполнен {{count}} вызов Oh My Paseo",
-      other: "выполнены вызовы Oh My Paseo ({{count}})",
+      one: "выполнен {{count}} вызов Paseo",
+      other: "выполнены вызовы Paseo ({{count}})",
     },
     and: "и",
   },
@@ -2771,12 +2764,6 @@ export const ru: TranslationResources = {
     },
   },
   providerUsage: {
-    antigravityAfterTurn: "Обновлять Antigravity после ответа",
-    antigravityAfterTurnHint:
-      "После ответа запрашивает квоту у Google, не чаще раза в 30 минут для каждого аккаунта.",
-    antigravityNotFetched: "Квота Antigravity ещё не проверена. Обновите данные для проверки.",
-    quotaExpired: "Данные устарели. Обновите их.",
-
     checkUsage: "Проверять использование",
     checkUsageHint: "Применяется к {{host}} на всех устройствах",
     off: "Проверка использования отключена на {{host}}.",
@@ -2827,9 +2814,6 @@ export const ru: TranslationResources = {
       remaining: "Осталось: {{amount}}",
     },
     labels: {
-      weekShort: "нед.",
-      monthShort: "мес.",
-
       session: "Сессия",
       weekly: "Еженедельно",
       monthly: "Ежемесячно",
@@ -2909,7 +2893,7 @@ export const ru: TranslationResources = {
       backToHosts: "Назад к хостам",
       routesTitle: "Как подключается это устройство",
       routesInfo:
-        "Сохранённые маршруты, по которым это устройство подключается к хосту. Oh My Paseo выбирает самый быстрый.",
+        "Сохранённые маршруты, по которым это устройство подключается к хосту. Paseo выбирает самый быстрый.",
       addRoute: "Добавить маршрут",
       activeRoute: "Активный",
     },
@@ -3020,7 +3004,7 @@ export const ru: TranslationResources = {
       send: "Отправить",
       sending: "Отправка...",
       sentTitle: "Тестовое уведомление отправлено",
-      sentDescription: "Oh My Paseo передал уведомление операционной системе.",
+      sentDescription: "Paseo передал уведомление операционной системе.",
       sendFailedTitle: "Не удалось отправить тестовое уведомление",
     },
     hostSections: {
@@ -3043,15 +3027,15 @@ export const ru: TranslationResources = {
     metadataGeneration: {
       title: "Генерация метаданных",
       description:
-        "Выберите модель и инструкции, которые Oh My Paseo будет использовать для названий рабочих пространств и веток, сообщений коммитов и черновиков PR",
+        "Выберите модель и инструкции, которые Paseo будет использовать для названий рабочих пространств и веток, сообщений коммитов и черновиков PR",
       selection: "Выбор модели",
       automatic: "Автоматически",
       preferred: "Вручную",
-      automaticHint: "Oh My Paseo выбирает быструю доступную модель",
-      preferredHint: "Выберите модель, которую использует Oh My Paseo",
+      automaticHint: "Paseo выбирает быструю доступную модель",
+      preferredHint: "Выберите модель, которую использует Paseo",
       model: "Модель",
       modelHint:
-        "Используется только эта модель. Если она не сработает, Oh My Paseo не будет пробовать другую модель",
+        "Используется только эта модель. Если она не сработает, Paseo не будет пробовать другую модель",
       instructions: "Инструкции",
       instructionsHint: "Применяются ко всем метаданным, создаваемым на этом хосте",
       instructionsPlaceholder:
@@ -3134,10 +3118,10 @@ export const ru: TranslationResources = {
       pluginExecutionBypass: {
         label: "Запускать плагины без запроса",
         description:
-          "Любой подключённый хост может выполнять код плагинов в Oh My Paseo и обращаться к другим вашим хостам",
+          "Любой подключённый хост может выполнять код плагинов в Paseo и обращаться к другим вашим хостам",
         confirmTitle: "Запускать плагины без запроса?",
         confirmMessage:
-          "Любой подключённый хост может выполнять код плагинов в Oh My Paseo и обращаться к другим подключённым хостам. Включайте эту настройку, только если доверяете каждому хосту, к которому подключаетесь.",
+          "Любой подключённый хост может выполнять код плагинов в Paseo и обращаться к другим подключённым хостам. Включайте эту настройку, только если доверяете каждому хосту, к которому подключаетесь.",
         confirmAction: "Включить",
       },
       externalAppLinks: {
@@ -3216,7 +3200,7 @@ export const ru: TranslationResources = {
       serviceUrls: {
         options: {
           ask: "Спрашивать",
-          inApp: "В Oh My Paseo",
+          inApp: "В Paseo",
           external: "Внешний браузер",
         },
       },
@@ -3290,8 +3274,7 @@ export const ru: TranslationResources = {
       versionDiffers: "Версия отличается от версии на этом устройстве",
       releaseChannel: {
         label: "Канал выпуска",
-        description:
-          "Переключитесь на бета-канал, чтобы раньше получать обновления и помогать развивать Oh My Paseo.",
+        description: "Сборки Nightly выходят в дни, когда меняется main",
         nightlyDescription: "Собирается из main в дни, когда он меняется. Что-то может сломаться.",
         leavingNightly: "Эта сборка Nightly останется, пока стабильный канал её не догонит",
         stable: "Стабильный",
@@ -3300,7 +3283,7 @@ export const ru: TranslationResources = {
         viewChanges: "Посмотреть изменения",
         confirmTitle: "Переключиться на Nightly?",
         confirmMessage:
-          "Новая сборка Nightly собирается из main в дни, когда он меняется. Что-то может сломаться. Выберите стабильный канал, если вы используете Oh My Paseo в повседневной работе.",
+          "Новая сборка Nightly собирается из main в дни, когда он меняется. Что-то может сломаться. Выберите стабильный канал, если вы используете Paseo в повседневной работе.",
         confirmLabel: "Использовать Nightly",
       },
       autoUpdate: {
@@ -3320,13 +3303,13 @@ export const ru: TranslationResources = {
         label: "Обновления приложения",
         readyToInstall: "Версия {{version}} готова к установке",
         downloadTitle: "Загрузить обновление настольного приложения",
-        downloadMessage: "Это загрузит и установит обновление Oh My Paseo на этом компьютере.",
+        downloadMessage: "Это загрузит и установит обновление Paseo на этом компьютере.",
         downloadConfirm: "Загрузить и установить",
         download: "Загрузить",
         downloadTo: "Загрузить {{version}}",
         downloading: "Загрузка...",
         installTitle: "Установить обновление настольного приложения",
-        installMessage: "Это обновит Oh My Paseo на этом компьютере.",
+        installMessage: "Это обновит Paseo на этом компьютере.",
         installConfirm: "Установить обновление",
         update: "Обновить",
         updateTo: "Обновить до {{version}}",
@@ -3339,10 +3322,6 @@ export const ru: TranslationResources = {
     },
     appearance: {
       theme: {
-        composerSnow: "Снег и иней в поле ввода",
-        composerSnowWhenReduced: "Анимировать снег даже при уменьшении движения",
-        chooseForDevice: "Выберите тему для этого устройства",
-
         title: "Тема",
         accessibilityLabel: "Тема: {{value}}",
         options: {
@@ -3431,8 +3410,6 @@ export const ru: TranslationResources = {
       },
     },
     shortcuts: {
-      windowShortcutUnavailable: "Сочетание недоступно. Выберите комбинацию с Ctrl или Alt.",
-
       dialogTitle: "Сочетания клавиш",
       searchPlaceholder: "Поиск сочетаний клавиш",
       unavailableOnMobile: "Сочетания клавиш доступны только на рабочем столе.",
@@ -3460,8 +3437,6 @@ export const ru: TranslationResources = {
         agentInput: "Ввод для агента",
       },
       help: {
-        toggleWindow: "Показать или скрыть окно (глобально)",
-
         openProject: "Открыть проект",
         newWorkspace: "Новое рабочее пространство",
         newWorktree: "Новый worktree",
@@ -3524,7 +3499,7 @@ export const ru: TranslationResources = {
       commandLine: {
         title: "Командная строка",
         description: "Управляйте агентами и автоматизируйте их работу из терминала",
-        accessibilityLabel: "Установить Oh My Paseo CLI",
+        accessibilityLabel: "Установить Paseo CLI",
       },
     },
     permissions: {
@@ -3628,17 +3603,17 @@ export const ru: TranslationResources = {
       },
       skills: {
         sectionTitle: "Навыки",
-        title: "Навыки Oh My Paseo",
+        title: "Навыки Paseo",
         description: "Установить встроенные навыки справки, плагинов и оркестрации",
         docs: "Навыки",
         openDocs: "Открыть документацию по навыкам",
         unavailable: "Подключитесь к этому хосту, чтобы управлять навыками оркестрации",
         unsupported: "Обновите этот хост, чтобы управлять навыками оркестрации",
         updateAvailable: "Доступно обновление",
-        updateTitle: "Обновить навыки Oh My Paseo?",
-        uninstallTitle: "Удалить навыки Oh My Paseo?",
+        updateTitle: "Обновить навыки Paseo?",
+        uninstallTitle: "Удалить навыки Paseo?",
         uninstallMessage:
-          "Удаляет все навыки оркестрации Oh My Paseo из ~/.agents, ~/.claude, ~/.codex и ~/.gemini/config на этом хосте.",
+          "Удаляет все навыки оркестрации Paseo из ~/.agents, ~/.claude, ~/.codex и ~/.gemini/config на этом хосте.",
         choose: "Выбрать навыки",
         chooseAll: "Все навыки",
         chooseAllHint: "Устанавливать все встроенные навыки, включая добавленные позже.",
@@ -3687,7 +3662,7 @@ export const ru: TranslationResources = {
           },
           browser: {
             title: "Браузер",
-            hint: "Управление вкладками браузера Oh My Paseo, включая авторизованные сессии. Включайте только для доверенных агентов.",
+            hint: "Управление вкладками браузера Paseo, включая авторизованные сессии. Включайте только для доверенных агентов.",
           },
         },
       },
@@ -3696,7 +3671,7 @@ export const ru: TranslationResources = {
         unavailable: "Подключитесь к этому хосту, чтобы управлять оркестрацией.",
         enableTools: {
           title: "Включить инструменты",
-          hint: "Позволяет Oh My Paseo и плагинам предоставлять агентам инструменты.",
+          hint: "Позволяет Paseo и плагинам предоставлять агентам инструменты.",
           accessibilityLabel: "Включить инструменты",
           updateFailed: "Не удалось обновить инструменты.",
         },
@@ -3732,7 +3707,7 @@ export const ru: TranslationResources = {
         archiveAfterMerge: {
           label: "Архивировать рабочие пространства после слияния PR",
           description:
-            "Автоматически архивировать рабочие пространства Oh My Paseo без незафиксированных изменений после слияния их pull request",
+            "Автоматически архивировать рабочие пространства Paseo без незафиксированных изменений после слияния их pull request",
         },
         unavailable: "Подключитесь к этому хосту, чтобы управлять рабочими пространствами",
       },
@@ -3860,10 +3835,10 @@ export const ru: TranslationResources = {
             "Этот хост не подключён. Дождитесь его появления в сети перед перезапуском.",
           offlineTitle: "Хост не в сети",
           offlineMessage:
-            "Этот хост не в сети. Oh My Paseo переподключится автоматически. Дождитесь подключения перед перезапуском.",
+            "Этот хост не в сети. Paseo переподключится автоматически. Дождитесь подключения перед перезапуском.",
           requestFailedTitle: "Ошибка",
           requestFailedMessage:
-            "Не удалось отправить запрос на перезапуск. Oh My Paseo переподключается автоматически. Повторите попытку, когда хост появится в сети.",
+            "Не удалось отправить запрос на перезапуск. Paseo переподключается автоматически. Повторите попытку, когда хост появится в сети.",
           closeTerminals: "Перезапустить и закрыть терминалы",
           closeTerminalsHint: "Перезапускает демон и закрывает все терминалы на этом хосте.",
           closeTerminalsConfirmMessage:
@@ -3872,7 +3847,7 @@ export const ru: TranslationResources = {
         },
         update: {
           desktopManagedHint:
-            "Этот демон управляется Oh My Paseo Desktop. Обновите Oh My Paseo Desktop на хосте.",
+            "Этот демон управляется Paseo Desktop. Обновите Paseo Desktop на хосте.",
           title: "Обновить демон",
           hint: "Обновить демон до последней версии и перезапустить его",
           confirm: "Обновить",
@@ -3989,18 +3964,6 @@ export const ru: TranslationResources = {
         updated: "Обновлено {{time}}",
       },
       installation: {
-        installLocally: "Установить на этот ПК",
-        installing: "Установка…",
-        loginHint: "Если требуется вход, выполните команду в PowerShell\n{{command}}",
-        installFailed: "Не удалось установить. Повторите попытку или откройте инструкцию.",
-        downloadFailed: "Не удалось скачать файл. Проверьте подключение и повторите попытку.",
-        integrityFailed:
-          "Контрольная сумма не совпадает с указанной издателем. Установка остановлена.",
-        packageFailed: "Не удалось установить пакет npm. Проверьте доступ к registry.npmjs.org.",
-        verifyFailed: "Не удалось проверить версию CLI. Установка остановлена.",
-        detectionFailed:
-          "Установка завершена, но хост не нашёл CLI. Проверьте команду запуска и обновите данные.",
-
         title: "Установка",
         version: "Версия",
         installed: "Установлено",
@@ -4093,8 +4056,7 @@ export const ru: TranslationResources = {
         newScript: "Новый скрипт",
         editScript: "Изменить {{name}}",
         runAsService: "Запускать как сервис",
-        serviceHint:
-          "Oh My Paseo управляет процессом и назначает порт через переменную $PASEO_PORT.",
+        serviceHint: "Paseo управляет процессом и назначает порт через переменную $PASEO_PORT.",
         actions: {
           add: "Добавить скрипт",
           edit: "Редактировать",
@@ -4103,7 +4065,7 @@ export const ru: TranslationResources = {
       },
       metadata: {
         title: "Генерация метаданных",
-        info: "Инструкции для этого проекта, добавляемые в промпты ИИ, с помощью которых Oh My Paseo генерирует метаданные. Используйте их, чтобы соблюдать принятые в команде правила именования веток, оформления коммитов и формата PR.",
+        info: "Инструкции для этого проекта, добавляемые в промпты ИИ, с помощью которых Paseo генерирует метаданные. Используйте их, чтобы соблюдать принятые в команде правила именования веток, оформления коммитов и формата PR.",
         branchName: "Названия веток",
         branchNamePlaceholder:
           "Добавляйте к веткам префиксы feat/ или fix/, а к личным веткам — mb/",
@@ -4128,7 +4090,7 @@ export const ru: TranslationResources = {
         cancel: "Отмена",
       },
       dangerZone: "Опасная зона",
-      removeHint: "Удаляет проект из Oh My Paseo, не затрагивая файлы на диске",
+      removeHint: "Удаляет проект из Paseo, не затрагивая файлы на диске",
     },
   },
   externalProtocolPrompt: {

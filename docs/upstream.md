@@ -21,13 +21,36 @@
 | 文档         |       15 |         11 | 本仓操作说明、上游原有署名                     |
 | 构建         |       13 |          6 | 原生和 Web 入口、打包配置                      |
 
-### 增加功能时的边界
+## 新功能放在哪里
 
-- 基座维护连接、鉴权、传输、Agent 生命周期及工作区目录。保持上游 API 的参数和响应契约。需要扩展时，先通过主机能力协商，在协议、客户端、服务端三处一起加兼容测试。
-- 接力由 `packages/app/src/relay-desk/` 管理来源、目标、预览与草稿。只从现有会话目录读取数据。侧栏与消息组件只提供入口。主机 ID 和工作区 ID 一起确定目标。离线主机不出现在可发送列表中。
-- 归档交互在 `src/archive-bin/` 和 `src/workspace/`。上游批量预览读取 warnings，单工作区归档检查 impact 和 revision。清理受管工作树另行确认。
-- 品牌、应用 ID、图标、更新权限和 Android 构建号集中到 `packages/app/plugins/oh-my-paseo-config.js`。原版 Expo 配置只在 `APP_VARIANT=oh-my-paseo` 时调用它。工作台独有的四组文案放在 `packages/app/src/oh-my-paseo/locales/`，每份语言资源只引入对应语言。
-- 安装、更新、插件和发布逻辑分别维护在 `scripts/oh-my-paseo/`、`oh-my-paseo/` 和本仓工作流。后续拆分优先处理工作区和协议中共同修改的路径，变更前先补复现用例。
+优先在本仓 [Paseo 插件接口](../public-docs/reference/plugins.md) 中寻找已有注册点。主机提供的设置、面板、侧栏项、工具和会话钩子可以随插件安装或卸载。插件仅使用公开 SDK，避免导入应用内部模块。
+
+| 需求             | 接入位置                                                                                                                 | 约定                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 单主机扩展       | [插件示例](../plugin-examples/) 和 [侧栏视图](../public-docs/plugins/sidebar-views.md)                                   | 优先使用现有注册接口，按主机维护权限和生命周期                                 |
+| 客户端跨主机功能 | [客户端注册](../packages/app/src/oh-my-paseo/client.tsx) 与 [接入组件](../packages/app/src/oh-my-paseo/client-slots.tsx) | 在一个位置组合侧栏、会话、回复动作和通用设置。在没有注册的环境下保留原有子树   |
+| 本机偏好与翻译   | [偏好](../packages/app/src/oh-my-paseo/preferences.ts) 和 [文案](../packages/app/src/oh-my-paseo/locales/)               | 保留原存储键，定制文案只声明差异。新增上游文案随原版字典加载                   |
+| 工作区外观       | [侧栏适配器](../packages/app/src/oh-my-paseo/sidebar/)                                                                   | 复用原版选择框、快捷键、操作区和导航。字号相关的上游接口变化由 metrics.ts 处理 |
+| 移动端通知       | [通知入口](../packages/app/src/oh-my-paseo/notifications.tsx) 与 [订阅](../packages/app/src/oh-my-paseo/push.ts)         | 本地构建不请求没有配置的远程推送权限，其余构建调用原版实现                     |
+| Windows 启动     | [Claude 启动适配器](../packages/server/src/oh-my-paseo/claude-launch.ts)                                                 | 版本探测与实际启动遵循同一条可执行文件解析规则，保留显式包装命令               |
+| 分发             | [构建配置](../packages/app/plugins/oh-my-paseo-config.js)、[构建脚本](../scripts/oh-my-paseo/)                           | 产品名、应用 ID、图标与版本在分发层处理。保留 CLI 的 ompaseo 和 paseo 两个入口 |
+
+以接力为例，单主机插件无法负责所有主机的回复操作。客户端在根节点挂载 WorkbenchClient，功能实现放在 [relay-desk](../packages/app/src/relay-desk/) 内。主机 ID 和工作区 ID 一起确定目标，离线主机不出现在可发送列表中。关闭接力不影响原来会话。
+
+连接、鉴权、传输、Agent 生命周期和工作区目录沿用上游契约。协议扩展应先通过主机能力协商，并补充协议、客户端、服务端兼容测试。归档仍有历史差异，单工作区的 impact、revision 和上游批量预览的 warnings 需要分别验证，清理受管工作树仍需确认。
+
+## 防止基座改动继续扩散
+
+[基座改动清单](../scripts/oh-my-paseo/base-edits.txt) 按 Git 路径记录已修改的原版文件（M）和已删除的原版文件（D）。新增的独立插件、适配器和测试无需登记。可在仓库根目录运行以下检查。
+
+```sh
+node scripts/oh-my-paseo/boundaries.mjs
+node scripts/oh-my-paseo/upstream.mjs stable
+```
+
+第一条命令按固定提交比对 Git 索引，包含工作区中已跟踪文件的本地修改。文件恢复上游原状时，同步移除清单里的对应行。确需增加接入位置时，先审查能否复用插件或已有适配器，再把检查输出中的单条差异加入清单。检查不能判断已登记文件内的逻辑是否扩大，这部分仍需代码审查。
+
+CI 和定时巡检都会检查清单。浅克隆仅在临时裸仓库读取固定提交的树信息。升级基座时同时更新 pin 与清单。第二条命令预演文本合并，随后仍需检查类型、关键交互及跨版本协议。
 
 ## 自动检查
 

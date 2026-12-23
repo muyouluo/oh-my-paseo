@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { area } from "./inventory.mjs";
+import { verifyBoundaries } from "./boundaries.mjs";
 
 const pin = JSON.parse(readFileSync(new URL("./upstream.json", import.meta.url)));
 const repository = "getpaseo/paseo";
@@ -127,7 +128,10 @@ function report(label, plan) {
 async function run() {
   const [channel = "verify", option] = process.argv.slice(2);
   verifyBase();
-  if (channel === "verify") return;
+  if (channel === "verify") {
+    verifyBoundaries();
+    return;
+  }
   const label = await upstream(channel);
   const ref = label === "main" ? "refs/heads/main" : "refs/tags/" + label;
   git([

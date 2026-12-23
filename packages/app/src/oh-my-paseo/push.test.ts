@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { startPushNotifications, revokePushNotifications } from "./index.native";
-import { startSubscription, revokeSubscription } from "./internal/subscriptions";
-import type { PushNotificationClient } from "./internal/types";
+import { startPushNotifications, revokePushNotifications } from "./push";
+import {
+  startPushNotifications as startSubscription,
+  revokePushNotifications as revokeSubscription,
+} from "@/push-notifications";
+import type { PushNotificationClient } from "@/push-notifications/internal/types";
 
 vi.mock("@/constants/build-profile", () => ({ isOhMyPaseoBuild: true }));
-vi.mock("./internal/subscriptions", () => ({
-  startSubscription: vi.fn(),
-  revokeSubscription: vi.fn(),
+vi.mock("@/push-notifications", () => ({
+  startPushNotifications: vi.fn(),
+  revokePushNotifications: vi.fn(),
 }));
 
 describe("local mobile build", () => {

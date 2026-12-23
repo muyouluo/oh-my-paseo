@@ -28,14 +28,14 @@ const foregroundMutedColorMapping = (theme: Theme) => ({ color: theme.colors.for
 /**
  * The shape both groupings share, so a project and a status group read as the same level.
  *
- * Give projects and status groups the same weight above their child rows.
+ * A group header starts on the same left edge as the rows under it and is told apart by being
+ * shorter and by its muted, heavier name, not by an indent.
  */
 export const sidebarGroupStyles = StyleSheet.create((theme) => ({
+  // Every group block ends with the same space, open or folded, so the gap between two groups,
+  // and between the last group and the next section's rule, is this plus a row's own 2pt: 16.
   block: {
-    paddingBottom: theme.spacing[2],
-  },
-  children: {
-    marginLeft: theme.spacing[4] + theme.spacing[1],
+    paddingBottom: theme.spacing[3.5],
   },
   header: {
     minHeight: SIDEBAR_GROUP_HEADER_HEIGHT,
@@ -54,11 +54,13 @@ export const sidebarGroupStyles = StyleSheet.create((theme) => ({
   headerPressed: {
     backgroundColor: theme.colors.surfaceSidebarSelected,
   },
+  // Between the row title's 14 and the section title's 12; there is no token at 13. The section
+  // titles' muted colour, never brighter than a row title: the rows are what the list is for.
   name: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-    lineHeight: 19,
-    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.foregroundMuted,
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: theme.fontWeight.medium,
     minWidth: 0,
     flexShrink: 1,
   },

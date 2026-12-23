@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
 import test from "node:test";
 
+import { baseEdits, verifyBoundaries } from "./oh-my-paseo/boundaries.mjs";
 import { PUBLISH_WORKSPACES } from "./publish-release-packages.mjs";
 
 const repoRoot = new URL("../", import.meta.url);
@@ -91,6 +92,18 @@ test("Oh My Paseo release is explicit and calls the public check after publicati
   assert.deepEqual(verify.on.release.types, ["published"]);
   assert.ok("workflow_call" in verify.on && "workflow_dispatch" in verify.on);
 });
+test("the fork only edits reviewed Paseo paths", () => {
+  verifyBoundaries();
+});
+
+test("the boundary notices mode changes, removals and edits but ignores new adapters", () => {
+  const original = ["100644 blob x\ta.ts", "100644 blob x\tb.ts", "100644 blob x\tc.ts"].join("\0");
+  const index = ["100755 x 0\ta.ts", "100644 x 0\tc.ts", "100644 y 0\tadapter.ts"].join("\0");
+  assert.deepEqual(baseEdits(original, index), ["D\tb.ts", "M\ta.ts"]);
+  assert.deepEqual(baseEdits(original, index, ["c.ts"]), ["D\tb.ts", "M\ta.ts", "M\tc.ts"]);
+  assert.throws(() => baseEdits(original, "100644 x 1\ta.ts\0"), /Unmerged/);
+});
+
 test("upstream pin and both Relay Desk layouts ship with the fork", () => {
   const pin = JSON.parse(readFileSync(new URL("scripts/oh-my-paseo/upstream.json", repoRoot)));
   assert.match(pin.commit, /^[a-f0-9]{40}$/);

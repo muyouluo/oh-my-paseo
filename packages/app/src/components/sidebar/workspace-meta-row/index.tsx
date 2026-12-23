@@ -177,6 +177,7 @@ function MetaItemNode({
   return <ServiceItem summary={item.summary} />;
 }
 
+const projectIconSize = { width: META_ICON_SIZE, height: META_ICON_SIZE };
 const folderIcon = <ThemedFolder size={META_ICON_SIZE} uniProps={mutedMapping} />;
 const branchIcon = <ThemedGitBranch size={META_ICON_SIZE} uniProps={mutedMapping} />;
 
@@ -189,7 +190,7 @@ function IdentityItem(item: Extract<MetaRowItem, { kind: "branch" | "project" }>
         {item.kind === "project" && item.iconDataUri ? (
           <ProjectIconImage
             dataUri={item.iconDataUri}
-            style={styles.projectIcon}
+            style={projectIconSize}
             fallback={folderIcon}
           />
         ) : (
@@ -397,7 +398,6 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
     flexShrink: 1,
   },
-  projectIcon: { width: META_ICON_SIZE, height: META_ICON_SIZE },
   identityIcon: {
     flexShrink: 0,
   },

@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import { WorkbenchClient } from "@/oh-my-paseo/client";
 import { LeftSidebar } from "@/components/left-sidebar";
 import { AddHostProvider } from "@/hosts/add-host";
 import { SidebarCalloutProvider } from "@/contexts/sidebar-callout-context";
@@ -484,6 +485,7 @@ function AppProviders({
   pointerSource: PointerCapabilitiesSource;
   children: ReactNode;
 }) {
+  const client = <WorkbenchClient>{children}</WorkbenchClient>;
   return (
     <PointerCapabilitiesProvider value={pointerSource}>
       <GestureHandlerRootView style={FILL}>
@@ -491,7 +493,7 @@ function AppProviders({
           <QueryClientProvider client={queryClient}>
             <I18nextProvider i18n={i18n}>
               <CoreActionsProvider>
-                <ToastProvider>{children}</ToastProvider>
+                <ToastProvider>{client}</ToastProvider>
               </CoreActionsProvider>
             </I18nextProvider>
           </QueryClientProvider>
@@ -822,6 +824,24 @@ async function mountDesktopSidebar(): Promise<HTMLDivElement> {
     .toBe(true);
   return container;
 }
+
+describe("Workbench phone actions", () => {
+  it("places the archive action between search and settings without breaking the capsule", async () => {
+    pointerControl.setPointerMode("touch");
+    const container = await mountCompactSidebar();
+    const buttons = ["sidebar-search", "sidebar-archive-bin", "sidebar-settings", "sidebar-more"];
+    const rects = buttons.map((testID) => {
+      const button = container.querySelector<HTMLElement>('[data-testid="' + testID + '"]');
+      expect(button).not.toBeNull();
+      return button!.getBoundingClientRect();
+    });
+    for (const [index, rect] of rects.entries()) {
+      expect(rect.width).toBeCloseTo(40, 2);
+      expect(rect.height).toBeCloseTo(40, 2);
+      if (index > 0) expect(rect.left).toBeCloseTo(rects[index - 1]!.right, 2);
+    }
+  });
+});
 
 describe("Phone sidebar plugin view bottom inset", () => {
   it("constrains scrolling plugin lists above floating controls and keeps the last row tappable", async () => {

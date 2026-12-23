@@ -1,3 +1,4 @@
+import { WorkbenchClient } from "@/oh-my-paseo/client";
 import { useHardwareKeyboardPresent } from "@/keyboard";
 import { LaunchScreen, useNativeSplashLaunchCommit } from "@/native-splash";
 import {
@@ -1003,7 +1004,11 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  return <RootAppTree />;
+  return (
+    <WorkbenchClient>
+      <RootAppTree />
+    </WorkbenchClient>
+  );
 }
 
 const layoutStyles = StyleSheet.create((theme) => ({

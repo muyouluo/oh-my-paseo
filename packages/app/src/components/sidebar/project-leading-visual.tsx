@@ -8,6 +8,8 @@ import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-ma
 import { projectIconInitial, ProjectIconView } from "@/components/project-icon-view";
 import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
 
+import { densityIconBox } from "@/styles/density";
+import { PROJECT_ICON_SIZE, sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
 import type { Theme } from "@/styles/theme";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import {
@@ -27,7 +29,9 @@ import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 
 // Every surfaced status shares one badge shell, so the badge never changes size or position
 // between states. Only the thing inside it changes.
-const LEADING_SLOT_HEIGHT = 24;
+// Matches the workspace title's lineHeight (sidebar-workspace-row-content's
+// workspaceBranchText) so the icon centers on the title rather than floating above it.
+const LEADING_SLOT_HEIGHT = 20;
 const STATUS_BADGE_SIZE = 12;
 // How far the badge overhangs the icon's bottom-right corner. Well short of half the badge:
 // centered on the corner it reads as hanging off the icon rather than sitting on it, and the
@@ -75,7 +79,10 @@ export function ProjectLeadingVisual({
 }) {
   if (isArchiving) {
     return (
-      <View style={styles.projectLeadingVisualSlot} testID="project-status-indicator-archiving">
+      <View
+        style={[styles.projectLeadingVisualSlot, sidebarAppearance.project]}
+        testID="project-status-indicator-archiving"
+      >
         <ThemedActivityIndicator size={8} uniProps={foregroundMutedColorMapping} />
       </View>
     );
@@ -127,7 +134,7 @@ export function ProjectStatusIndicator({
 
   return (
     <View
-      style={styles.projectLeadingVisualSlot}
+      style={[styles.projectLeadingVisualSlot, sidebarAppearance.project]}
       testID={
         testID ??
         (statusBucket && statusBucket !== "done"
@@ -239,7 +246,13 @@ function ProjectIcon({
   projectViewKey: string;
 }) {
   if (!iconDataUri) {
-    return <ThemedFolder size={24} strokeWidth={1.6} uniProps={foregroundMutedColorMapping} />;
+    return (
+      <ThemedFolder
+        size={PROJECT_ICON_SIZE}
+        strokeWidth={1.6}
+        uniProps={foregroundMutedColorMapping}
+      />
+    );
   }
   return (
     <ProjectIconView
@@ -247,7 +260,7 @@ function ProjectIcon({
       initial={placeholderInitial}
       projectViewKey={projectViewKey}
       textStyle={styles.projectIconFallbackText}
-      size={24}
+      size={PROJECT_ICON_SIZE}
     />
   );
 }
@@ -277,7 +290,7 @@ const styles = StyleSheet.create((theme) => {
     // only as tall as the icon puts it above the title and the kebab — which is why the
     // workspace status indicator is as tall as `LEADING_SLOT_HEIGHT`.
     projectLeadingVisualSlot: {
-      width: 24,
+      width: densityIconBox("md"),
       height: LEADING_SLOT_HEIGHT,
       flexShrink: 0,
       alignItems: "center",
@@ -286,8 +299,8 @@ const styles = StyleSheet.create((theme) => {
     // Anchors the corner badge to the icon rather than to the taller slot.
     projectIconBox: {
       position: "relative",
-      width: 24,
-      height: 24,
+      width: PROJECT_ICON_SIZE,
+      height: PROJECT_ICON_SIZE,
     },
     projectIconFallbackText: {
       fontSize: 9,

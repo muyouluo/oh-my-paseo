@@ -50,12 +50,8 @@ import { Shortcut } from "@/components/ui/shortcut";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
 import { resolveSidebarWorkspaceAccessibilityLabel } from "@/components/sidebar/sidebar-workspace-title";
 import { bySizing } from "@/components/ui/control-geometry";
-import {
-  trailingRailMargin,
-  KEBAB_BOX,
-  WORKSPACE_ACTION_WIDTH,
-  KEBAB_HIT_SLOP,
-} from "@/components/sidebar/sidebar-metrics";
+import { KEBAB_BOX, WORKSPACE_ACTION_WIDTH, KEBAB_HIT_SLOP } from "@/oh-my-paseo/sidebar/metrics";
+import { trailingRailMargin } from "@/components/sidebar/sidebar-metrics";
 import {
   workspaceServiceLabelKey,
   type WorkspaceServiceSummary,
@@ -94,6 +90,13 @@ const selectLeadingIcon = <ThemedCheckSquare size={14} uniProps={foregroundMuted
 const archiveLeadingIcon = <ThemedArchive size={14} uniProps={foregroundMutedColorMapping} />;
 const pinLeadingIcon = <ThemedPin size={14} uniProps={foregroundMutedColorMapping} />;
 const unpinLeadingIcon = <ThemedPinOff size={14} uniProps={foregroundMutedColorMapping} />;
+
+/** Pointer-only, so it is always the kebab's pointer size. */
+const ARCHIVE_BUTTON_SIZE = 18;
+/** Keeps a press aimed at the kebab from landing on the one-click archive. */
+const ARCHIVE_BUTTON_KEBAB_GAP = 8;
+/** The width the archive button and its gap take up left of the kebab. */
+export const ARCHIVE_BUTTON_FOOTPRINT = ARCHIVE_BUTTON_SIZE + ARCHIVE_BUTTON_KEBAB_GAP;
 
 // The new-chat button starts at the archive button's right edge.
 const ARCHIVE_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 0 } as const;

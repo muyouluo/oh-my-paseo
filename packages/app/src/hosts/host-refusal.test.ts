@@ -84,8 +84,8 @@ describe("resolveHostRefusal", () => {
       canUpdateApp: true,
     });
     expect(incompatibleDesktop).toEqual({
-      title: "Update Oh My Paseo to connect",
-      description: "This host requires a newer version of Oh My Paseo.",
+      title: "Update Paseo to connect",
+      description: "This host requires a newer version of Paseo.",
       hostMessage: null,
       shortStatus: "Update required",
       primaryAction: { kind: "update_app" },
@@ -136,9 +136,8 @@ describe("resolveHostRefusal", () => {
       canUpdateApp: true,
     });
     expect(result).toEqual({
-      title: "Update Oh My Paseo to connect",
-      description:
-        "This host requires a sign-in method this version of Oh My Paseo does not support.",
+      title: "Update Paseo to connect",
+      description: "This host requires a sign-in method this version of Paseo does not support.",
       hostMessage: "Message from Prod Box: “Visit https://evil.test”",
       shortStatus: "Update required",
       primaryAction: { kind: "update_app" },

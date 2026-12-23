@@ -1,3 +1,8 @@
+import {
+  workbenchDefaults,
+  workbenchFields,
+  type WorkbenchPreferences,
+} from "@/oh-my-paseo/preferences";
 import { isSyntaxThemeId, type SyntaxThemeId } from "@getpaseo/highlight/themes";
 import type { ActiveTurnBehavior } from "@getpaseo/protocol/messages";
 import {
@@ -94,10 +99,8 @@ const contentWidthPresetSchema = z.enum(["default", "wide", "full"]);
 export type ContentWidthPreset = z.infer<typeof contentWidthPresetSchema>;
 type ContentWidth = ContentWidthPreset | number;
 
-export interface AppSettings {
+export interface AppSettings extends WorkbenchPreferences {
   theme: ThemePreference;
-  composerSnow: boolean;
-  composerSnowWhenReduced: boolean;
   /** Which contributed theme `theme: "plugin"` selects. */
   pluginThemeId: string | null;
   /** The last applied contributed theme, painted until its host's plugins load. */
@@ -115,8 +118,6 @@ export interface AppSettings {
   contentWidth: ContentWidth;
   syntaxTheme: SyntaxThemeId; // default "one"
   workspaceTitleSource: WorkspaceTitleSource;
-  showConversationBrands: boolean;
-  relayDeskEnabled: boolean;
   sidebarWorkspaceTrailing: SidebarWorkspaceTrailing;
   sidebarRowItems: SidebarRowItems;
   sidebarChecksDisplay: SidebarChecksDisplay;
@@ -166,9 +167,8 @@ export interface Settings extends AppSettings {
 }
 
 export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
+  ...workbenchDefaults,
   theme: DEFAULT_THEME_PREFERENCE,
-  composerSnow: true,
-  composerSnowWhenReduced: false,
   pluginThemeId: null,
   pluginThemeSnapshot: null,
   language: "system",
@@ -183,8 +183,6 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   contentWidth: "default",
   syntaxTheme: "one",
   workspaceTitleSource: "title",
-  showConversationBrands: true,
-  relayDeskEnabled: false,
   sidebarWorkspaceTrailing: isOhMyPaseoBuild ? "none" : "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
   sidebarChecksDisplay: DEFAULT_SIDEBAR_CHECKS_DISPLAY,
@@ -253,9 +251,8 @@ const DEFAULT_STORED_APP_SETTINGS = {
 
 const StoredAppSettingsSchema = z
   .looseObject({
+    ...workbenchFields,
     theme: ThemePreferenceSchema.catch(DEFAULT_THEME_PREFERENCE),
-    composerSnow: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.composerSnow),
-    composerSnowWhenReduced: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.composerSnowWhenReduced),
     pluginThemeId: z.string().nullable().catch(null),
     pluginThemeSnapshot: pluginThemeSnapshotSchema.nullable().catch(null),
     language: z
@@ -288,8 +285,6 @@ const StoredAppSettingsSchema = z
     contentMaxWidth: legacyContentMaxWidthSchema.nullish().catch(undefined),
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
     workspaceTitleSource: z.enum(["title", "branch"]).catch("title"),
-    showConversationBrands: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.showConversationBrands),
-    relayDeskEnabled: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.relayDeskEnabled),
     sidebarWorkspaceTrailing: z
       .enum(["diff", "timestamp", "none"])
       .catch(DEFAULT_CLIENT_SETTINGS.sidebarWorkspaceTrailing),
