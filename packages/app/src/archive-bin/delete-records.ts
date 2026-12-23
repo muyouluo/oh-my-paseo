@@ -11,7 +11,6 @@ import { useSessionStore } from "@/stores/session-store";
 import { collectAllTabs, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { redirectIfArchivingActiveWorkspace } from "@/utils/sidebar-workspace-archive-redirect";
-import { refreshArchivedWorkspaces } from "@/archived-workspaces";
 
 type DeleteInput = Pick<WorkspaceRecordsDeleteRequest, "target" | "workspaceId"> & {
   serverId: string;
@@ -19,7 +18,6 @@ type DeleteInput = Pick<WorkspaceRecordsDeleteRequest, "target" | "workspaceId">
 };
 
 export function refreshArchives(serverId: string) {
-  refreshArchivedWorkspaces(serverId);
   for (const queryKey of [
     ["archiveBin", serverId],
     ["archivedAgents", serverId],

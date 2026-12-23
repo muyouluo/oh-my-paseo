@@ -1,3 +1,4 @@
+import { scheduleKeywords } from "./schedules";
 import { useMemo } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -37,7 +38,6 @@ import {
   buildSettingsRoute,
 } from "@/utils/host-routes";
 import type { CommandCenterContribution, CommandCenterIconProps } from "./contributions";
-import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID } from "./sublist";
 import { getCommandCenterIcon } from "./icon";
 import { useCommandCenterActionRunner, useCommandCenterActions } from "./provider";
 import { buildGroupingContribution, buildThemeSublistContribution } from "./root-contributions";
@@ -119,7 +119,7 @@ function SwitchWorkspaceIcon({ size }: CommandCenterIconProps) {
 export function CommandCenterRootActions() {
   const actionRegistry = useCommandCenterActionRunner();
   const bindings = useKeybindings();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const browserHostLabel = getDesktopHost()?.browserHostLabel;
   const shortcutsAvailable = useHardwareKeyboardPresent();
@@ -183,7 +183,7 @@ export function CommandCenterRootActions() {
         },
       },
       {
-        id: COMMAND_CENTER_ARCHIVED_SUBLIST_ID,
+        id: "archived-workspaces",
         group: "actions",
         groupRank: 0,
         rank: 4,
@@ -196,12 +196,7 @@ export function CommandCenterRootActions() {
           icon: ArchiveIcon,
           testId: "command-center-archived-workspaces",
         },
-        sublist: {
-          kind: "archived-workspaces",
-          id: COMMAND_CENTER_ARCHIVED_SUBLIST_ID,
-          title: t("shell.commandCenter.archivedWorkspaces"),
-          placeholder: t("shell.commandCenter.archivedPlaceholder"),
-        },
+        run: () => useKeyboardShortcutsStore.getState().showCommandCenterTab("archived"),
       },
       {
         id: "switch-recent-workspace",
@@ -263,7 +258,7 @@ export function CommandCenterRootActions() {
         group: "actions",
         groupRank: 0,
         rank: 5,
-        keywords: ["schedules", "scheduled", "automation", "recurring"],
+        keywords: scheduleKeywords(i18n.language),
         visibility: "always",
         run: () => {
           clearCommandCenterFocusRestoreElement();
@@ -420,6 +415,7 @@ export function CommandCenterRootActions() {
     settingsRoute,
     shortcutsAvailable,
     t,
+    i18n.language,
     themeOptions,
     toast,
     toggleAgentList,

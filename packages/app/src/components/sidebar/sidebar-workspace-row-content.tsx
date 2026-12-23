@@ -187,6 +187,7 @@ export type SidebarWorkspaceRowSubject = Pick<
   | "name"
   | "currentBranch"
   | "conversations"
+  | "symbol"
   | "statusBucket"
   | "workspaceKind"
   | "labels"
@@ -245,6 +246,10 @@ function statusForRow(
 ) {
   return loading ? "running" : (bucket ?? workspace.statusBucket);
 }
+function archivedProjectKey(workspace: SidebarWorkspaceRowSubject, archived: boolean) {
+  return archived ? workspace.projectViewKey : null;
+}
+
 export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowContent({
   workspace,
   hostBadge,
@@ -307,16 +312,17 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
   });
 
   let leadingVisual: ReactNode;
+  const archivedProject = archivedProjectKey(workspace, isArchived);
   if (isSelectionMode) {
     leadingVisual = (
       <WorkspaceSelectionCheckbox checked={isBulkSelected} workspaceKey={workspace.workspaceKey} />
     );
-  } else if (leadingProjectName && isArchived) {
+  } else if (leadingProjectName && archivedProject !== null) {
     leadingVisual = (
       <ProjectStatusIndicator
         iconDataUri={leadingProjectIconDataUri}
         displayName={leadingProjectName}
-        projectViewKey={workspace.projectViewKey}
+        projectViewKey={archivedProject}
         statusBucket={workspace.statusBucket}
         backdrop={backdrop}
         loading={isLoading}
@@ -330,7 +336,11 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
         style={styles.workspaceStatusDot}
         testID={`workspace-status-indicator-${statusForRow(isLoading, rowBucket, workspace)}`}
       >
-        <WorkspaceGlyph serverId={workspace.serverId} workspaceId={workspace.workspaceId} />
+        <WorkspaceGlyph
+          serverId={workspace.serverId}
+          workspaceId={workspace.workspaceId}
+          symbol={workspace.symbol}
+        />
         <CornerStatus bucket={statusForRow(isLoading, rowBucket, workspace)} backdrop={backdrop} />
       </View>
     );

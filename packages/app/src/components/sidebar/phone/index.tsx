@@ -11,7 +11,7 @@ import {
   SidebarListBottomInsetsProvider,
   type SidebarListBottomInsets,
 } from "@/components/sidebar/sidebar-list-scroll";
-import { leadingLineGap } from "@/components/sidebar/sidebar-metrics";
+import { leadingLineGap, SIDEBAR_ITEM_GAP } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSectionRule } from "@/components/sidebar/sidebar-section-header";
 import { iconSizeFor } from "@/components/ui/control-geometry";
 import { FloatingCapsule } from "@/components/ui/floating-action-button";
@@ -22,7 +22,7 @@ import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { useIsDefaultSidebarViewShown } from "@/plugins/sidebar-view";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
 import { shownSidebarItems, useSidebarArrangement, type PluginSidebarNavItem } from "@/sidebar-nav";
-import { UsageSidebarRoot } from "@/usage";
+import { UsageSidebarItem, UsageSidebarRoot, useUsageInSidebar } from "@/usage";
 import {
   PhoneFloatingControls,
   phoneFloatingControlsInsets,
@@ -57,6 +57,7 @@ export const PhoneSidebarChrome = memo(function PhoneSidebarChrome({
 }) {
   const { safeArea } = useViewportSnapshot();
   const { arrangement } = useSidebarArrangement("compact");
+  const isDefaultSidebarView = useIsDefaultSidebarViewShown();
   const plugins = useMemo(() => shownSidebarItems(arrangement.plugins), [arrangement.plugins]);
   const bottomInsets = useMemo<SidebarListBottomInsets>(
     () => (enabled ? phoneFloatingControlsInsets(safeArea.bottom) : NO_BOTTOM_INSETS),
@@ -84,6 +85,7 @@ export const PhoneSidebarChrome = memo(function PhoneSidebarChrome({
           more={arrangement.more}
           actions={actions}
           bottomSafeArea={safeArea.bottom}
+          scrimOverhang={isDefaultSidebarView ? undefined : 0}
         />
       ) : null}
     </UsageSidebarRoot>
@@ -136,8 +138,8 @@ function PhoneHostsButton({
 /**
  * The top line (Paseo lockup on the 16pt left rail and the non-floating display/hosts capsule —
  * plus pointer close button inside the capsule when `showCloseButton` is set — on the right rail),
- * then the Plugins group, then the rule above the list. The first section bar follows the line as
- * it follows a section.
+ * then the Usage summary strip when enabled in the sidebar, then the Plugins group, then the rule
+ * above the list. The first section bar follows the line as it follows a section.
  */
 export const PhoneListTopView = memo(function PhoneListTopView({
   plugins,
@@ -153,6 +155,7 @@ export const PhoneListTopView = memo(function PhoneListTopView({
   const { t } = useTranslation();
   const glyphSize = useIconButtonChromeGlyphSize("floating", true);
   const showDisplayMenu = useIsDefaultSidebarViewShown();
+  const { inSidebar: showUsage } = useUsageInSidebar();
   const hasPlugins = plugins.length > 0;
   return (
     <View>
@@ -187,6 +190,11 @@ export const PhoneListTopView = memo(function PhoneListTopView({
           </FloatingCapsule>
         </View>
       </View>
+      {showUsage ? (
+        <View style={styles.usageStrip}>
+          <UsageSidebarItem />
+        </View>
+      ) : null}
       {hasPlugins ? (
         <PhonePluginsGroup items={plugins} ruled={false} onBeforeNavigate={actions.closeSidebar} />
       ) : null}
@@ -218,5 +226,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   topCapsule: {
     flexShrink: 0,
+  },
+  usageStrip: {
+    paddingHorizontal: theme.spacing[2],
+    paddingTop: theme.spacing[1],
+    paddingBottom: SIDEBAR_ITEM_GAP,
   },
 }));

@@ -32,8 +32,7 @@ import {
   type PluginSidebarNavItem,
   type SidebarPlace,
 } from "@/sidebar-nav";
-
-import { UsageMoreMenuItem, useOpenSidebarUsage, useUsageInSidebar } from "@/usage";
+import { useOpenSidebarUsage, useUsageInSidebar } from "@/usage";
 import { buildSchedulesRoute } from "@/utils/host-routes";
 
 /** What the More sheet's rows do. The sidebar owns these. */
@@ -61,9 +60,9 @@ const helpLeading = <DensityIcon icon={CircleHelp} size="sm" color="foregroundMu
 const HELP_PAGE_ID = "help";
 
 /**
- * The More button and the sheet it opens: live Usage summary (or plain Usage row when summary is
- * off) at the top, followed by Archived and Schedules, the footer plugin items its place shows,
- * then Add project and Help.
+ * The More button and the sheet it opens: plain Usage row at the top when Usage is not shown in
+ * the sidebar, followed by Archived and Schedules, the footer plugin items its place shows, then
+ * Add project and Help.
  */
 export function PhoneMoreSheet({
   place,
@@ -72,7 +71,7 @@ export function PhoneMoreSheet({
   triggerHitSlop = iconButtonChromeHitSlop("floating"),
   glyphSize,
 }: {
-  place: SidebarPlace<PluginSidebarNavItem>;
+  place: SidebarPlace<PluginSidebarNavItem<"footer">>;
   actions: PhoneMoreActions;
   triggerStyle: (state: IconButtonChromeState) => StyleProp<ViewStyle>;
   triggerHitSlop?: Insets;
@@ -82,7 +81,7 @@ export function PhoneMoreSheet({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<View | null>(null);
   const openUsage = useOpenSidebarUsage();
-  const { inSidebar: usageInList } = useUsageInSidebar();
+  const { inSidebar: usageInSidebar } = useUsageInSidebar();
 
   const { closeSidebar, onAddProject } = actions;
   const helpLabel = t("sidebar.help.trigger");
@@ -123,14 +122,18 @@ export function PhoneMoreSheet({
         scrollable
         testID="sidebar-more-sheet"
       >
-        {usageInList ? (
-          <UsageMoreMenuItem onSelect={openUsage} />
-        ) : (
-          <DropdownMenuItem testID="sidebar-usage-icon" leading={usageLeading} onSelect={openUsage}>
-            {t(builtinSidebarNavLabelKey("usage"))}
-          </DropdownMenuItem>
+        {usageInSidebar ? null : (
+          <>
+            <DropdownMenuItem
+              testID="sidebar-usage-icon"
+              leading={usageLeading}
+              onSelect={openUsage}
+            >
+              {t(builtinSidebarNavLabelKey("usage"))}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
         )}
-        <DropdownMenuSeparator />
         <DropdownMenuItem
           testID="sidebar-more-archived"
           leading={archivedLeading}

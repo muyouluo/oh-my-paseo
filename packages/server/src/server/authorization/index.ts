@@ -52,7 +52,7 @@ export class SessionAuthorization {
   }
 
   allowsInbound(message: Pick<SessionInboundMessage, "type">): boolean {
-    return this.allows(requiredPermissionForInbound(message.type));
+    return this.allows(requiredPermissionForInbound(message));
   }
 
   allowsOutbound(message: SessionOutboundMessage): boolean {

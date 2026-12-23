@@ -3,6 +3,8 @@ import { useDraftStore } from "@/stores/draft-store";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
+import { useBrowserStore } from "@/desktop/browser/store";
 import { setPanelInstanceAttributes } from "@/panels/panel-instance-attributes";
 import { buildTerminalsQueryKey } from "@/screens/workspace/terminals/state";
 import { useSessionStore, type Agent } from "@/stores/session-store";
@@ -14,11 +16,13 @@ import {
 import { seedSessionHosts } from "@/test/seed-session";
 import type { ConfirmDialogInput } from "@/utils/confirm-dialog";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
+import { workspaceRef } from "@/workspace/ref";
 import { createWorkspaceTabClose } from "./command";
 
 const SERVER_ID = "server-close";
 const WORKSPACE_ID = "workspace-1";
-const WORKSPACE_KEY = `${SERVER_ID}:${WORKSPACE_ID}`;
+const WORKSPACE = workspaceRef(SERVER_ID, WORKSPACE_ID);
+const WORKSPACE_KEY = WORKSPACE.key;
 const TERMINALS_KEY = buildTerminalsQueryKey(SERVER_ID, "/repo", WORKSPACE_ID);
 
 /** An in-memory daemon that records the requests a close makes. */
@@ -65,7 +69,7 @@ function createFakeDialog() {
 }
 
 function setup() {
-  const daemon = createFakeDaemon();
+  let daemon = createFakeDaemon();
   const dialog = createFakeDialog();
   const errors: string[] = [];
   const queryClient = new QueryClient();
@@ -83,6 +87,10 @@ function setup() {
     dialog,
     errors,
     queryClient,
+    switchDaemon: () => {
+      daemon = createFakeDaemon();
+      return daemon;
+    },
     disconnect: () => {
       connected = false;
     },
@@ -103,6 +111,7 @@ function openTabIds(): string[] {
 }
 
 function seedAgent(id: string, overrides: Partial<Agent> = {}): void {
+  const parentAgentId = overrides.parentAgentId ?? null;
   const agent: Agent = {
     serverId: SERVER_ID,
     id,
@@ -126,12 +135,24 @@ function seedAgent(id: string, overrides: Partial<Agent> = {}): void {
     persistence: null,
     title: id,
     cwd: "/repo",
+    workspaceId: WORKSPACE_ID,
     model: null,
-    parentAgentId: null,
-    labels: {},
+    parentAgentId,
+    labels: {
+      ...(parentAgentId ? { [PARENT_AGENT_ID_LABEL]: parentAgentId } : {}),
+      ...overrides.labels,
+    },
     archivedAt: null,
     turn: { phase: "idle", cancellationRequestId: null },
     ...overrides,
+    ...(overrides.labels || parentAgentId
+      ? {
+          labels: {
+            ...(parentAgentId ? { [PARENT_AGENT_ID_LABEL]: parentAgentId } : {}),
+            ...overrides.labels,
+          },
+        }
+      : {}),
   };
   useSessionStore
     .getState()
@@ -140,7 +161,7 @@ function seedAgent(id: string, overrides: Partial<Agent> = {}): void {
 
 function setModified(tabId: string, suspendPendingSave?: () => () => void): void {
   setPanelInstanceAttributes(
-    { serverId: SERVER_ID, workspaceId: WORKSPACE_ID, tabId },
+    { workspace: WORKSPACE, tabId },
     { modified: true, suspendPendingSave },
   );
 }
@@ -162,10 +183,7 @@ beforeEach(() => {
 afterEach(() => {
   const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
   for (const tab of layout ? collectAllTabs(layout.root) : []) {
-    setPanelInstanceAttributes(
-      { serverId: SERVER_ID, workspaceId: WORKSPACE_ID, tabId: tab.tabId },
-      { modified: false },
-    );
+    setPanelInstanceAttributes({ workspace: WORKSPACE, tabId: tab.tabId }, { modified: false });
   }
   seedSessionHosts([]);
   useDraftStore.setState({ drafts: {} });
@@ -358,6 +376,96 @@ describe("closing a terminal tab", () => {
   });
 });
 
+describe("closing one tab concurrently", () => {
+  it("closes a simple tab once when two closes race and still reopens it", async () => {
+    const { closeTab, closedTabs, reopenClosedTab } = setup();
+    const tabId = open({ kind: "file", path: "src/a.ts" });
+
+    const first = closeTab(WORKSPACE_KEY, tabId);
+    const second = closeTab(WORKSPACE_KEY, tabId);
+
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(false);
+    expect(openTabIds()).not.toContain(tabId);
+    expect(closedTabs.getState()[WORKSPACE_KEY]).toHaveLength(1);
+
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(openTabIds()).toContain(tabId);
+  });
+
+  it("runs browser cleanup once when two closes race", async () => {
+    const { closeTab } = setup();
+    const browserId = "browser-race";
+    const tabId = open({ kind: "browser", browserId });
+    const browserState = useBrowserStore.getState();
+    const removeBrowser = vi.spyOn(browserState, "removeBrowser");
+
+    try {
+      const first = closeTab(WORKSPACE_KEY, tabId);
+      const second = closeTab(WORKSPACE_KEY, tabId);
+
+      await expect(Promise.all([first, second])).resolves.toEqual([true, false]);
+      expect(removeBrowser).toHaveBeenCalledTimes(1);
+      expect(removeBrowser).toHaveBeenCalledWith(browserId);
+      expect(openTabIds()).not.toContain(tabId);
+    } finally {
+      removeBrowser.mockRestore();
+    }
+  });
+
+  it("guards a modified tab before the discard prompt so only one prompt opens", async () => {
+    const { closeTab, closing, dialog } = setup();
+    const tabId = open({ kind: "file", path: "src/a.ts" });
+    setModified(tabId);
+    const answer = Promise.withResolvers<boolean>();
+    dialog.answer(answer.promise);
+
+    const first = closeTab(WORKSPACE_KEY, tabId);
+    await vi.waitFor(() => expect(dialog.prompts).toHaveLength(1));
+    expect(closing.getState()[WORKSPACE_KEY]?.has(tabId)).toBe(true);
+
+    await expect(closeTab(WORKSPACE_KEY, tabId)).resolves.toBe(false);
+    expect(dialog.prompts).toHaveLength(1);
+
+    answer.resolve(true);
+    await expect(first).resolves.toBe(true);
+    expect(openTabIds()).not.toContain(tabId);
+    expect(closing.getState()[WORKSPACE_KEY]?.has(tabId)).toBe(false);
+  });
+
+  it("dismisses a sheet once when two closes race", async () => {
+    const { closeTab } = setup();
+    open({ kind: "file", path: "src/stays.ts" });
+    useWorkspaceLayoutStore.getState().setLayoutMode("compact");
+    seedAgent("parent");
+    seedAgent("a-sheet", { parentAgentId: "parent" });
+    const tabId = open({ kind: "agent", agentId: "a-sheet" });
+    const sheetTabIds = () =>
+      useWorkspaceLayoutStore
+        .getState()
+        .sheetsByWorkspace[WORKSPACE_KEY]?.map((sheet) => sheet.tab.tabId) ?? [];
+    expect(sheetTabIds()).toEqual([tabId]);
+
+    const first = closeTab(WORKSPACE_KEY, tabId);
+    const second = closeTab(WORKSPACE_KEY, tabId);
+
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(false);
+    expect(sheetTabIds()).toEqual([]);
+  });
+
+  it("hides an agent once when two closes race", async () => {
+    const { closeTab, daemon, closedTabs } = setup();
+    seedAgent("a-race");
+    const tabId = open({ kind: "agent", agentId: "a-race" });
+    expect(
+      await Promise.all([closeTab(WORKSPACE_KEY, tabId), closeTab(WORKSPACE_KEY, tabId)]),
+    ).toEqual([true, false]);
+    expect(daemon.requests).toEqual([]);
+    expect(closedTabs.getState()[WORKSPACE_KEY]).toHaveLength(1);
+  });
+});
+
 describe("closing an agent tab", () => {
   it.each(["idle", "running"] as const)(
     "closes a %s root locally, even offline",
@@ -482,5 +590,200 @@ describe("closing a pane", () => {
     expect(daemon.requests).toEqual([]);
     expect(paneIds()).toContain(paneId);
     expect(openTabIds()).toEqual(expect.arrayContaining(tabIds));
+  });
+
+  it("still closes terminalIds when another client archived all batch agents while confirming", async () => {
+    const { closeTabs, dialog, daemon } = setup();
+    seedAgent("a-race-1", {});
+    const stayTab = open({ kind: "file", path: "src/stays.ts" });
+    const agentTab = open({ kind: "agent", agentId: "a-race-1" });
+    const terminalTab = open({ kind: "terminal", terminalId: "t-race-1" });
+
+    let resolveDialog!: (confirmed: boolean) => void;
+    dialog.answer(
+      new Promise<boolean>((resolve) => {
+        resolveDialog = resolve;
+      }),
+    );
+
+    const closePromise = closeTabs(WORKSPACE_KEY, [agentTab, terminalTab], "others");
+    await vi.waitFor(() => expect(dialog.prompts).toHaveLength(1));
+
+    // Another client archives a-race-1 before the user confirms the dialog.
+    seedAgent("a-race-1", { archivedAt: new Date("2026-11-01T00:00:00.000Z") });
+    resolveDialog(true);
+    await expect(closePromise).resolves.toBe(true);
+
+    await vi.waitFor(() => {
+      expect(daemon.requests).toContainEqual([
+        "closeItems",
+        { agentIds: [], terminalIds: ["t-race-1"] },
+      ]);
+    });
+    expect(mainTabIds()).toEqual([stayTab]);
+  });
+
+  it("reads the current client after confirmation when connections switch during bulk close", async () => {
+    const { closeTabs, dialog, daemon, switchDaemon } = setup();
+    seedAgent("a-switch-1", {});
+    const stayTab = open({ kind: "file", path: "src/stays.ts" });
+    const agentTab = open({ kind: "agent", agentId: "a-switch-1" });
+    const terminalTab = open({ kind: "terminal", terminalId: "t-switch-1" });
+
+    let resolveDialog!: (confirmed: boolean) => void;
+    dialog.answer(
+      new Promise<boolean>((resolve) => {
+        resolveDialog = resolve;
+      }),
+    );
+
+    const closePromise = closeTabs(WORKSPACE_KEY, [agentTab, terminalTab], "others");
+    await vi.waitFor(() => expect(dialog.prompts).toHaveLength(1));
+
+    const switchedDaemon = switchDaemon();
+    resolveDialog(true);
+    await expect(closePromise).resolves.toBe(true);
+
+    await vi.waitFor(() => {
+      expect(switchedDaemon.requests).toEqual([
+        ["closeItems", { agentIds: [], terminalIds: ["t-switch-1"] }],
+      ]);
+    });
+    expect(daemon.requests).toEqual([]);
+    expect(mainTabIds()).toEqual([stayTab]);
+  });
+});
+
+function mainTabIds(): string[] {
+  const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+  return [...(collectAllPanes(layout.root)[0]?.tabIds ?? [])];
+}
+
+describe("closed-tab recovery", () => {
+  it("records closed agent and utility tabs, skips terminals/drafts/new_tab/browser, and isolates stacks per workspace", async () => {
+    const OTHER_WORKSPACE_KEY = `${SERVER_ID}:workspace-2`;
+    const { closeTab, closedTabs, reopenClosedTab, dialog } = setup();
+    dialog.answer(true);
+    seedAgent("a-rec");
+
+    const fileTab = open({ kind: "file", path: "src/index.ts" });
+    const diffTab = open({ kind: "working_diff" });
+    const changesTab = open({ kind: "changes_tree" });
+    const prTab = open({ kind: "pull_request" });
+    const pluginTab = open({
+      kind: "plugin",
+      pluginId: "plug-a",
+      panelId: "panel-a",
+      context: "workspace",
+    });
+    const agentTab = open({ kind: "agent", agentId: "a-rec" });
+    const terminalTab = open({ kind: "terminal", terminalId: "t-skip" });
+    const draftTab = open({ kind: "draft", draftId: "d-skip" });
+    const browserTab = open({ kind: "browser", browserId: "b-skip" });
+    const newTab = useWorkspaceLayoutStore
+      .getState()
+      .openTab({ workspaceKey: WORKSPACE_KEY, target: { kind: "new_tab" }, intent: "new" })!;
+
+    for (const id of [
+      fileTab,
+      diffTab,
+      changesTab,
+      prTab,
+      pluginTab,
+      agentTab,
+      terminalTab,
+      draftTab,
+      browserTab,
+      newTab,
+    ]) {
+      await expect(closeTab(WORKSPACE_KEY, id)).resolves.toBe(true);
+    }
+
+    expect(closedTabs.getState()[WORKSPACE_KEY]?.map((entry) => entry.target.kind)).toEqual([
+      "agent",
+      "plugin",
+      "pull_request",
+      "changes_tree",
+      "working_diff",
+      "file",
+    ]);
+    expect(closedTabs.getState()[OTHER_WORKSPACE_KEY]).toBeUndefined();
+    expect(reopenClosedTab(OTHER_WORKSPACE_KEY)).toBe(false);
+
+    // Reopen in LIFO order: agent first, then plugin, PR, changes, working_diff, file.
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(closedTabs.getState()[WORKSPACE_KEY]).toBeUndefined();
+  });
+
+  it("caps closed-tab stack at 10 entries per workspace", async () => {
+    const { closeTab, closedTabs } = setup();
+    const tabIds = Array.from({ length: 12 }, (_, index) =>
+      open({ kind: "file", path: `src/file-${index}.ts` }),
+    );
+    for (const tabId of tabIds) {
+      await expect(closeTab(WORKSPACE_KEY, tabId)).resolves.toBe(true);
+    }
+    const stack = closedTabs.getState()[WORKSPACE_KEY] ?? [];
+    expect(stack).toHaveLength(10);
+    expect(stack[0]?.target).toEqual({ kind: "file", path: "src/file-11.ts" });
+    expect(stack[9]?.target).toEqual({ kind: "file", path: "src/file-2.ts" });
+  });
+
+  it("reopening a closed agent tab leaves the daemon alone and focuses it at its original position", async () => {
+    const { closeTab, reopenClosedTab, daemon } = setup();
+    seedAgent("a-first");
+    seedAgent("a-mid");
+    seedAgent("a-last");
+    const firstTab = open({ kind: "agent", agentId: "a-first" });
+    const midTab = open({ kind: "agent", agentId: "a-mid" });
+    const lastTab = open({ kind: "agent", agentId: "a-last" });
+
+    await expect(closeTab(WORKSPACE_KEY, midTab)).resolves.toBe(true);
+    expect(mainTabIds()).toEqual([firstTab, lastTab]);
+
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+    expect(daemon.requests).toEqual([]);
+    expect(
+      useWorkspaceLayoutStore.getState().hiddenAgentIdsByWorkspace[WORKSPACE_KEY]?.has("a-mid"),
+    ).toBeFalsy();
+    expect(mainTabIds()).toEqual([firstTab, midTab, lastTab]);
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+    const pane = collectAllPanes(layout.root)[0];
+    expect(pane?.focusedTabId).toBe(midTab);
+  });
+
+  it("preserves saved tab state when closing and reopening utility tabs", async () => {
+    const { closeTab, reopenClosedTab } = setup();
+    open({ kind: "file", path: "src/stay.ts" });
+    const diffTab = open({ kind: "working_diff" });
+    const savedState = { treeVisible: true, treeWidth: 280, collapsed: ["packages/app"] };
+    useWorkspaceLayoutStore.getState().setTabState(WORKSPACE_KEY, diffTab, savedState);
+
+    await expect(closeTab(WORKSPACE_KEY, diffTab)).resolves.toBe(true);
+    expect(reopenClosedTab(WORKSPACE_KEY)).toBe(true);
+
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+    const reopened = collectAllTabs(layout.root).find(
+      (candidate) => candidate.target.kind === "working_diff",
+    );
+    expect(reopened?.state).toEqual(savedState);
+  });
+
+  it("caps utility-only bulk closes to the 10-entry stack", async () => {
+    const { closeTabs, dialog, closedTabs } = setup();
+    open({ kind: "file", path: "src/stay.ts" });
+    const utilityTabs = Array.from({ length: 12 }, (_, index) =>
+      open({ kind: "file", path: `src/util-${index}.ts` }),
+    );
+    dialog.answer(true);
+
+    await expect(closeTabs(WORKSPACE_KEY, utilityTabs, "others")).resolves.toBe(true);
+    const stack = closedTabs.getState()[WORKSPACE_KEY] ?? [];
+    expect(stack).toHaveLength(10);
   });
 });

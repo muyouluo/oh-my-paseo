@@ -106,7 +106,7 @@ test.describe("More sheet on a phone narrower than the footer line", () => {
     await openPhoneMoreSheet(page);
     await expectPhoneMoreRows(page, [
       "Usage",
-      "Archived",
+      "Archive",
       "Schedules",
       "Add project",
       "Help and support",

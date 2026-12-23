@@ -1,5 +1,5 @@
 import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
-import type { Agent, SessionState } from "@/stores/session-store";
+import type { Agent, SessionState, WorkspaceDescriptor } from "@/stores/session-store";
 import { isWorkspaceRootAgent } from "@/subagents/policies";
 import {
   deriveSidebarStateBucket,
@@ -46,6 +46,22 @@ interface Directory {
   workspaces: SessionState["workspaces"];
 }
 
+function destinationForWorkspace(
+  serverId: string,
+  label: string,
+  workspace: WorkspaceDescriptor,
+): Destination {
+  return {
+    key: JSON.stringify([serverId, workspace.id]),
+    serverId,
+    host: label,
+    workspaceId: workspace.id,
+    name: workspace.title || workspace.name,
+    project: workspace.projectCustomName || workspace.projectDisplayName || workspace.name,
+    directory: workspace.workspaceDirectory,
+  };
+}
+
 export function buildDesk(directories: Directory[]) {
   const conversations: Conversation[] = [];
   const destinations: Destination[] = [];
@@ -53,15 +69,7 @@ export function buildDesk(directories: Directory[]) {
     const targets = new Map<string, Destination>();
     for (const workspace of workspaces.values()) {
       if (workspace.background || workspace.archivingAt) continue;
-      const target = {
-        key: JSON.stringify([serverId, workspace.id]),
-        serverId,
-        host: label,
-        workspaceId: workspace.id,
-        name: workspace.title || workspace.name,
-        project: workspace.projectCustomName || workspace.projectDisplayName,
-        directory: workspace.workspaceDirectory,
-      };
+      const target = destinationForWorkspace(serverId, label, workspace);
       targets.set(workspace.id, target);
       if (online) destinations.push(target);
     }

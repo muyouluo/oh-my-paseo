@@ -33,7 +33,6 @@ import { TitlebarDragRegion } from "@/components/desktop/titlebar-drag-region";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
-import { draftCreationKey } from "@/composer/draft/creation-key";
 import { useAgentInputDraft } from "@/composer/draft/input-draft";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
 import { getForgePresentation } from "@/git/forge";
@@ -61,7 +60,11 @@ import {
   navigateToWorkspace,
   useLastWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
-import { normalizeWorkspaceDescriptor, type WorkspaceDescriptor } from "@/stores/session-store";
+import {
+  normalizeWorkspaceDescriptor,
+  useSessionStore,
+  type WorkspaceDescriptor,
+} from "@/stores/session-store";
 import { useWorkspace } from "@/stores/session-store-hooks";
 import { buildNewWorkspaceDraftKey, generateDraftId } from "@/stores/draft-keys";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
@@ -80,9 +83,10 @@ import {
   hostProjectFromRoute,
   hostProjectFromWorkspace,
   resolveHostProjectCandidate,
-  useHostProjects,
   type HostProjectListItem,
 } from "@/projects/host-projects";
+import { useWorkspaceStructure } from "@/stores/session-store-hooks";
+import type { SidebarPlacementStructure } from "@/hooks/sidebar-workspaces-view-model";
 import { useProjectIcons } from "@/projects/icons";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useDraftWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
@@ -90,7 +94,7 @@ import type { MessagePayload } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
 import type { AgentAttachment, ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { AgentProvider, JsonValue } from "@getpaseo/protocol/agent-types";
+import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { WorkspaceDraftTabSetup, WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { isEmptyWorkspaceSubmission, runCreateEmptyWorkspace } from "./new-workspace-empty";
 import {
@@ -101,7 +105,6 @@ import {
   buildPickerOptionData,
   defaultBasePickerItem,
   pickerItemLabel,
-  startsNewBranch,
   type BranchPickerDetail,
   type PickerCheckoutRequest,
   type PickerItem,
@@ -122,6 +125,7 @@ import {
   useNewWorkspaceSetupState,
   type NewWorkspaceSetup,
   type SetupInputs,
+  type SetupPlacement,
 } from "./new-workspace/setup-model";
 import type { IsolationChoice } from "./new-workspace/form";
 import { shortenPath } from "@/utils/shorten-path";
@@ -130,7 +134,11 @@ import {
   resolveNewWorkspaceInitialServerId,
 } from "./new-workspace-initial-context";
 import { buildNewWorkspaceProjectIconTargets } from "./new-workspace/project-icon-targets";
-import { useNewWorkspaceProjectPicker } from "./new-workspace/project-picker";
+import {
+  type NewWorkspaceProjectChoice,
+  useNewWorkspaceProjectPicker,
+} from "./new-workspace/project-picker";
+import { createNewWorkspace, type WorkspaceCreationResult } from "./new-workspace/create-workspace";
 import {
   useExistingWorktrees,
   useProjectWorktrees,
@@ -152,6 +160,11 @@ import {
   captureWorkspaceDraftCleanup,
   handOffDraftMetadata,
 } from "./new-workspace/background-handoff";
+import {
+  buildSubmissionSlot,
+  runSlotSubmission,
+  useIsSlotSubmissionInFlight,
+} from "./new-workspace/in-flight-submissions";
 import { useNewWorkspaceScreenPresence } from "./new-workspace/screen-presence";
 
 function useIsNewWorkspaceDraftHandoffActive(input: {
@@ -185,27 +198,14 @@ function isNewWorkspacePending(input: {
   return input.pendingAction !== null || input.isDraftHandoffActive;
 }
 
-function buildFirstAgentContext(input: {
-  prompt: string;
-  attachments: AgentAttachment[];
-}): { prompt?: string; attachments?: AgentAttachment[] } | undefined {
-  const trimmedPrompt = input.prompt.trim();
-  if (!trimmedPrompt && input.attachments.length === 0) {
-    return undefined;
-  }
-
-  return {
-    ...(trimmedPrompt ? { prompt: trimmedPrompt } : {}),
-    attachments: input.attachments,
-  };
-}
-
 interface NewWorkspaceScreenProps {
   serverId: string;
   sourceDirectory?: string;
   projectId?: string;
   displayName?: string;
   draftId?: string;
+  /** Start with no project, when the host supports it. */
+  noProject?: boolean;
 }
 
 // A terminal launch sends argv, not a message: there is nothing to attach and
@@ -344,85 +344,6 @@ interface WorkspaceDraftSubmissionConfig {
   target: WorkspaceTabTarget;
 }
 
-interface WorkspaceCreationResult {
-  workspace: ReturnType<typeof normalizeWorkspaceDescriptor>;
-  agent?: AgentSnapshotPayload;
-}
-
-async function createMultiplicityWorkspace(input: {
-  idempotencyKey: string;
-  title: string;
-  launchTarget: LaunchTarget;
-  worktreeSlug: string;
-  client: NonNullable<ReturnType<typeof useHostRuntimeClient>>;
-  isolation: "local" | "worktree";
-  project: HostProjectListItem;
-  sourceDirectory: string;
-  checkoutRequest: PickerCheckoutRequest | undefined;
-  /** Names the new branch of a worktree cut from a branch. */
-  branchName: string | null;
-  /** Stored on the created workspace. */
-  metadata: Readonly<Record<string, JsonValue>>;
-  withInitialAgent: boolean;
-  agent?: CreateWorkspaceRequestOptions["agent"];
-  onEvent?: (snapshot: CreationSnapshot) => void;
-  prompt: string;
-  attachments: AgentAttachment[];
-  mergeWorkspaces: (
-    serverId: string,
-    workspaces: ReturnType<typeof normalizeWorkspaceDescriptor>[],
-  ) => void;
-  serverId: string;
-  createFailedMessage: string;
-}): Promise<WorkspaceCreationResult> {
-  const projectId = getHostProjectId(input.project, input.serverId);
-  if (!projectId) throw new Error("Project is not available on the selected host");
-  const isWorktree = input.isolation === "worktree";
-  const firstAgentContext = buildFirstAgentContext({
-    prompt: input.prompt,
-    attachments: input.attachments,
-  });
-  const request: Omit<CreateWorkspaceRequestOptions, "idempotencyKey" | "onEvent"> = {
-    agent: input.agent,
-    ...(input.title ? { title: input.title } : {}),
-    source: isWorktree
-      ? {
-          kind: "worktree",
-          cwd: input.sourceDirectory,
-          projectId,
-          worktreeSlug: input.worktreeSlug,
-          ...input.checkoutRequest,
-          ...(input.branchName && startsNewBranch(input.checkoutRequest)
-            ? { branchName: input.branchName }
-            : {}),
-        }
-      : {
-          kind: "directory",
-          path: input.sourceDirectory,
-          projectId,
-        },
-    ...(firstAgentContext ? { firstAgentContext } : {}),
-    ...(Object.keys(input.metadata).length > 0 ? { metadata: { ...input.metadata } } : {}),
-  };
-  const payload = await input.client.createWorkspace({
-    ...request,
-    idempotencyKey: draftCreationKey(input.idempotencyKey, {
-      request,
-      launchTarget: input.launchTarget,
-    }),
-    onEvent: input.onEvent,
-  });
-  if (payload.error || !payload.workspace) {
-    throw new Error(payload.error ?? input.createFailedMessage);
-  }
-  const normalizedWorkspace = normalizeWorkspaceDescriptor(payload.workspace);
-  const workspaceForInitialMerge = input.withInitialAgent
-    ? { ...normalizedWorkspace, status: "running" as const, statusEnteredAt: new Date() }
-    : normalizedWorkspace;
-  input.mergeWorkspaces(input.serverId, [workspaceForInitialMerge]);
-  return { workspace: normalizedWorkspace, agent: payload.agent };
-}
-
 interface CreateChatAgentInput {
   payload: MessagePayload;
   composerState: ReturnType<typeof useAgentInputDraft>["composerState"];
@@ -502,15 +423,8 @@ function buildComposerInitialValues(input: {
   return undefined;
 }
 
-const pendingWorkspaceSubmissions = new Map<string, Promise<SubmitOutcome>>();
 function runCreateChatAgent(input: CreateChatAgentInput): Promise<SubmitOutcome> {
-  const key = JSON.stringify([input.serverId, input.draftId]);
-  const pending = pendingWorkspaceSubmissions.get(key);
-  if (pending) return pending;
-  const submission = Promise.resolve().then(() => createWorkspaceChatAgent(input));
-  pendingWorkspaceSubmissions.set(key, submission);
-  void submission.finally(() => pendingWorkspaceSubmissions.delete(key)).catch(() => undefined);
-  return submission;
+  return runSlotSubmission(buildSubmissionSlot(input), () => createWorkspaceChatAgent(input));
 }
 
 async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<SubmitOutcome> {
@@ -868,6 +782,7 @@ interface NewWorkspaceInitialContextState {
   handleHostPickerOpenChange: (open: boolean) => void;
   openHostPicker: () => void;
   projects: HostProjectListItem[];
+  activityStructure: SidebarPlacementStructure;
   routeProject: HostProjectListItem | null;
   routeProjectContextViewKey: string | null;
   lastActiveProject: HostProjectListItem | null;
@@ -881,7 +796,12 @@ function useNewWorkspaceInitialContext({
 }: NewWorkspaceScreenProps): NewWorkspaceInitialContextState {
   const allHosts = useHosts();
   const allServerIds = useMemo(() => allHosts.map((h) => h.serverId), [allHosts]);
-  const projects = useHostProjects(allServerIds);
+  const structure = useWorkspaceStructure(allServerIds);
+  const { projects } = structure;
+  const activityStructure = useMemo(
+    () => ({ ...structure, serverIds: allServerIds }),
+    [structure, allServerIds],
+  );
   const routeDisplayName = displayNameProp?.trim() ?? "";
   const routePlacement = useMemo(
     () =>
@@ -945,9 +865,23 @@ function useNewWorkspaceInitialContext({
     handleHostPickerOpenChange,
     openHostPicker,
     projects,
+    activityStructure,
     routeProject,
     routeProjectContextViewKey: routePlacement?.viewKey ?? null,
     lastActiveProject,
+  };
+}
+
+// Resuming an existing workspace or starting outside a project does not
+// require choosing a project directory.
+function workspaceLaunchDestination(
+  existing: boolean,
+  choice: NewWorkspaceProjectChoice["kind"],
+  directorySelected: boolean,
+) {
+  return {
+    hasProject: existing || choice !== "unset",
+    hasDirectory: existing || choice === "no-project" || directorySelected,
   };
 }
 
@@ -1007,6 +941,7 @@ export function NewWorkspaceScreen({
   projectId,
   displayName: displayNameProp,
   draftId,
+  noProject: routeNoProject = false,
 }: NewWorkspaceScreenProps) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -1028,6 +963,7 @@ export function NewWorkspaceScreen({
     handleHostPickerOpenChange,
     openHostPicker,
     projects,
+    activityStructure,
     routeProject,
     routeProjectContextViewKey,
     lastActiveProject,
@@ -1040,6 +976,11 @@ export function NewWorkspaceScreen({
   // COMPAT(workspaceMultiplicity): added in v0.1.97, drop the gate when floor >= v0.1.97
   const supportsWorkspaceMultiplicity = useHostFeature(selectedServerId, "workspaceMultiplicity");
   const supportsForgeSearch = useHostFeature(selectedServerId, "forgeSearch");
+  // COMPAT(projectlessWorkspaces): added in v0.22.0, remove gate after 2027-06-10.
+  const supportsNoProject = useHostFeature(selectedServerId, "projectlessWorkspaces");
+  const hostProjectsLoaded = useSessionStore(
+    (state) => state.sessions[selectedServerId]?.hasHydratedWorkspaces ?? false,
+  );
   const [creationIdentity] = useState(() => ({
     draftId: draftId ?? generateDraftId(),
     worktreeSlug: createNameId(),
@@ -1061,6 +1002,12 @@ export function NewWorkspaceScreen({
   const isolationPickerAnchorRef = useRef<View>(null);
   const hostPickerAnchorRef = useRef<View | null>(null);
   const isDraftHandoffActive = useIsNewWorkspaceDraftHandoffActive({ draftId, selectedServerId });
+  const isSubmissionInFlight = useIsSlotSubmissionInFlight(
+    buildSubmissionSlot({
+      serverId: selectedServerId,
+      draftKey: buildNewWorkspaceDraftKey(draftId),
+    }),
+  );
   const isStillOnCreateScreen = useNewWorkspaceScreenPresence();
   const isScreenFocused = useIsFocused();
   // The first route after pairing can be this form, before any workspace exists.
@@ -1123,12 +1070,12 @@ export function NewWorkspaceScreen({
   const client = useHostRuntimeClient(selectedServerId);
   const isConnected = useHostRuntimeIsConnected(selectedServerId);
   const {
+    choice: projectChoice,
     selectedProject,
     selectedSourceDirectory,
     projectPickerOptions,
     projectByOptionId,
     selectedProjectOptionId,
-    projectTriggerLabel,
     handleSelectProjectOption: selectProjectOption,
   } = useNewWorkspaceProjectPicker({
     selectedServerId,
@@ -1137,6 +1084,12 @@ export function NewWorkspaceScreen({
     routeProjectContextViewKey,
     lastActiveProject,
     allowAllProjects: supportsWorkspaceMultiplicity,
+    noProject: {
+      supported: supportsNoProject,
+      requested: routeNoProject,
+      projectsLoaded: hostProjectsLoaded,
+      label: t("newWorkspace.fields.noProject"),
+    },
   });
   const projectIconTargets = useMemo(
     () => buildNewWorkspaceProjectIconTargets(projects, selectedServerId),
@@ -1173,6 +1126,7 @@ export function NewWorkspaceScreen({
   const { setup, pluginProject, canCreateWorktree, isPending } = usePluginSetup({
     serverId: selectedServerId,
     project: selectedProject,
+    choice: projectChoice.kind,
     worktrees: projectWorktrees,
     supportsMultiplicity: supportsWorkspaceMultiplicity,
     pendingAction,
@@ -1395,6 +1349,33 @@ export function NewWorkspaceScreen({
       if (creationResult.workspace) {
         return creationResult;
       }
+      const creation = {
+        idempotencyKey: creationIdentity.draftId,
+        title: workspaceTitle.trim(),
+        launchTarget,
+        metadata: setup.getSnapshot().metadata,
+        withInitialAgent: input.withInitialAgent,
+        prompt: input.prompt,
+        attachments: input.attachments,
+        agent: input.agent,
+        onEvent: input.onEvent,
+        mergeWorkspaces,
+        serverId: selectedServerId,
+        resolveClient: withConnectedClient,
+        messages: {
+          createFailed: t("newWorkspace.errors.createWorktreeFailed"),
+          hostCannotCreateWithNoProject: t("newWorkspace.errors.noProjectUnsupported"),
+          chooseProject: "Choose a project",
+        },
+      };
+      if (projectChoice.kind !== "project") {
+        const normalizedWorkspace = await createNewWorkspace({
+          ...creation,
+          placement: { kind: projectChoice.kind },
+        });
+        setCreationResult(normalizedWorkspace);
+        return normalizedWorkspace;
+      }
       if (!selectedProject) {
         throw new Error("Choose a project");
       }
@@ -1421,26 +1402,17 @@ export function NewWorkspaceScreen({
             t,
           )
         : undefined;
-      const normalizedWorkspace = await createMultiplicityWorkspace({
-        idempotencyKey: creationIdentity.draftId,
-        title: workspaceTitle.trim(),
-        launchTarget,
-        worktreeSlug: creationIdentity.worktreeSlug,
-        client: connectedClient,
-        isolation: createsWorktree ? "worktree" : "local",
-        project: selectedProject,
-        sourceDirectory: workingDirectory,
-        checkoutRequest,
-        branchName: setup.getSnapshot().branch,
-        metadata: setup.getSnapshot().metadata,
-        withInitialAgent: input.withInitialAgent,
-        prompt: input.prompt,
-        attachments: input.attachments,
-        agent: input.agent,
-        onEvent: input.onEvent,
-        mergeWorkspaces,
-        serverId: selectedServerId,
-        createFailedMessage: t("newWorkspace.errors.createWorktreeFailed"),
+      const normalizedWorkspace = await createNewWorkspace({
+        ...creation,
+        placement: {
+          kind: "project",
+          project: selectedProject,
+          isolation: createsWorktree ? "worktree" : "local",
+          sourceDirectory: workingDirectory,
+          worktreeSlug: creationIdentity.worktreeSlug,
+          checkoutRequest,
+          branchName: setup.getSnapshot().branch,
+        },
       });
       setCreationResult(normalizedWorkspace);
       return normalizedWorkspace;
@@ -1452,6 +1424,7 @@ export function NewWorkspaceScreen({
       missingWorktree,
       launchTarget,
       mergeWorkspaces,
+      projectChoice.kind,
       queryClient,
       selectedItem,
       selectedProject,
@@ -1670,9 +1643,8 @@ export function NewWorkspaceScreen({
       options: projectPickerOptions,
       projectByOptionId,
       iconDataByProjectViewKey: projectIconDataByProjectViewKey,
-      selectedProject,
+      choice: projectChoice,
       selectedOptionId: selectedProjectOptionId,
-      triggerLabel: projectTriggerLabel,
       selectedServerId,
       supportsWorkspaceMultiplicity,
       onSelect: handleSelectProjectOption,
@@ -1737,8 +1709,11 @@ export function NewWorkspaceScreen({
 
   const launchAction = useWorkspaceLaunchAction({
     draft: chatDraft,
-    hasProject: Boolean(workspace || selectedProject),
-    hasDirectory: Boolean(workspace || selectedSourceDirectory),
+    ...workspaceLaunchDestination(
+      Boolean(workspace),
+      projectChoice.kind,
+      Boolean(selectedSourceDirectory),
+    ),
     openProjectPicker,
     openHostPicker,
     leaveFullscreen,
@@ -1792,6 +1767,7 @@ export function NewWorkspaceScreen({
       submitButtonTestID="workspace-create-submit"
       submitIcon="arrow"
       isSubmitLoading={isPending}
+      isSubmitBlocked={isSubmissionInFlight}
       waitForForgeAutoAttachOnSubmit
       submitBehavior="preserve-and-lock"
       blurOnSubmit={true}
@@ -1817,14 +1793,18 @@ export function NewWorkspaceScreen({
   const activity = useMemo(
     () =>
       isScreenFocused && !isPending && !forkDraftSetup
-        ? { serverId: selectedServerId, projects, draft: isTerminalLaunch ? null : chatDraft }
+        ? {
+            serverId: selectedServerId,
+            structure: activityStructure,
+            draft: isTerminalLaunch ? null : chatDraft,
+          }
         : null,
     [
       isScreenFocused,
       isPending,
       forkDraftSetup,
       selectedServerId,
-      projects,
+      activityStructure,
       isTerminalLaunch,
       chatDraft,
     ],
@@ -1853,6 +1833,7 @@ export function NewWorkspaceScreen({
 function usePluginSetup(input: {
   serverId: string;
   project: Parameters<typeof getHostProjectId>[0] | null;
+  choice: NewWorkspaceProjectChoice["kind"];
   worktrees: SetupInputs["worktrees"];
   supportsMultiplicity: boolean;
   pendingAction: Parameters<typeof isNewWorkspacePending>[0]["pendingAction"];
@@ -1863,6 +1844,7 @@ function usePluginSetup(input: {
   const {
     serverId,
     project,
+    choice,
     worktrees,
     supportsMultiplicity,
     pendingAction,
@@ -1886,7 +1868,7 @@ function usePluginSetup(input: {
   const inputs: SetupInputs = {
     serverId,
     locked,
-    project: pluginProject,
+    placement: setupPlacementOf(choice, pluginProject),
     canCreateWorktree,
     supportsMetadata,
     supportsRefActions,
@@ -1903,6 +1885,15 @@ function usePluginSetup(input: {
   );
   useLayoutEffect(() => setup.syncInputs(inputs));
   return { setup, pluginProject, canCreateWorktree, isPending: locked };
+}
+
+function setupPlacementOf(
+  choice: NewWorkspaceProjectChoice["kind"],
+  project: { id: string; name: string } | null,
+): SetupPlacement {
+  if (project) return { kind: "project", ...project };
+  if (choice === "no-project") return { kind: "no-project" };
+  return { kind: "unset" };
 }
 
 /** Terminal and chat launches edit in separate sessions; the screen follows the mounted one. */
@@ -1941,7 +1932,7 @@ function NewWorkspaceLayout({
   title: string;
   activity: Pick<
     React.ComponentProps<typeof WorkspaceActivity>,
-    "projects" | "serverId" | "draft"
+    "structure" | "serverId" | "draft"
   > | null;
   formStack: ReactNode;
   onImportSession: () => void;

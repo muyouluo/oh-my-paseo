@@ -2207,6 +2207,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   browserRowContent: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
@@ -2261,10 +2262,12 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
   },
   browserRowDescription: {
-    minWidth: 0,
     fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
-    flexShrink: 1,
+    // Zero flex-basis lets the label keep its exact natural width whenever it fits while the
+    // description fills (and ellipsizes in) the remaining space; only an overlong label shrinks.
+    flex: 1,
+    minWidth: 0,
   },
   browserRowTrailing: {
     flexDirection: "row",

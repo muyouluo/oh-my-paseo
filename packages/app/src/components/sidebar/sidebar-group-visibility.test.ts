@@ -1,105 +1,228 @@
 import { describe, expect, it } from "vitest";
 import type { SidebarStateBucket } from "@/hooks/sidebar-workspaces-view-model";
 import {
-  createWorkspaceVisibilityPolicy,
-  selectSidebarGroupVisibility,
+  partitionSidebarGroupRows,
+  resolveSidebarGroupVisibility,
+  type SidebarGroupVisibilityPolicy,
 } from "./sidebar-group-visibility";
 
-function rows(count: number) {
-  return Array.from({ length: count }, (_, index) => ({ workspaceKey: "host:" + index }));
+interface Item {
+  id: number;
+  key: string;
+  serverId: string;
+  workspaceId: string;
+  statusBucket: SidebarStateBucket;
 }
 
-const workspaces = createWorkspaceVisibilityPolicy(new Map());
+const serverId = "host-a";
 
-describe("selectSidebarGroupVisibility", () => {
-  it.each([0, 1, 7, 8, 12])(
-    "counts every row beyond seven among %i finished workspaces",
-    (count) => {
-      const items = rows(count);
-      const limited = selectSidebarGroupVisibility({
-        items,
-        expanded: false,
-        collapsed: false,
-        policy: workspaces,
-      });
-      expect(limited).toEqual({
-        visibleItems: items.slice(0, 7),
-        canToggle: count > 7,
-        hiddenCount: Math.max(0, count - 7),
-      });
-    },
-  );
+function rows(statuses: readonly SidebarStateBucket[], rowServerId = serverId): Item[] {
+  return statuses.map((statusBucket, index) => ({
+    id: index + 1,
+    key: `${rowServerId}:workspace-${index + 1}`,
+    serverId: rowServerId,
+    workspaceId: `workspace-${index + 1}`,
+    statusBucket,
+  }));
+}
 
-  it("keeps unfinished overflow in order and restores the exact list on expansion", () => {
-    const items = rows(14);
-    const states: SidebarStateBucket[] = [
-      "waiting",
-      "failed",
-      "running",
-      "needs_input",
-      "attention",
-    ];
-    const entries = new Map(
-      states.map((statusBucket, index) => [items[8 + index]!.workspaceKey, { statusBucket }]),
-    );
-    const policy = createWorkspaceVisibilityPolicy(entries);
-    const limited = selectSidebarGroupVisibility({
+const workspacePolicy: SidebarGroupVisibilityPolicy<Item> = {
+  kind: "workspaces",
+  getStatusBucket: (item) => item.statusBucket,
+};
+
+function selectVisibility(input: {
+  items: readonly Item[];
+  expanded: boolean;
+  collapsed: boolean;
+  policy: SidebarGroupVisibilityPolicy<Item>;
+  activeSelectionKey: string | null;
+}) {
+  const partitioned = partitionSidebarGroupRows({
+    items: input.items,
+    collapsed: input.collapsed,
+    expanded: input.expanded,
+    policy: input.policy,
+    toRow: (item) => item,
+    order: null,
+    listTestID: "list",
+    moreTestID: "more",
+  });
+  return resolveSidebarGroupVisibility(partitioned, input.activeSelectionKey);
+}
+
+describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
+  it("keeps a hidden open row behind the Show more toggle", () => {
+    const items = rows(Array(9).fill("done"));
+    const result = selectVisibility({
       items,
       expanded: false,
       collapsed: false,
-      policy,
+      policy: workspacePolicy,
+      activeSelectionKey: items[8]!.key,
     });
-    expect(limited.visibleItems).toEqual([...items.slice(0, 7), ...items.slice(8, 13)]);
-    expect(limited.hiddenCount).toBe(2);
-    expect(limited.canToggle).toBe(true);
-    const expanded = selectSidebarGroupVisibility({
+
+    expect(result.leading).toBeNull();
+    expect(result.items).toEqual(items.slice(0, 7));
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
+  });
+
+  it("leaves selected rows in place when they are already in the baseline", () => {
+    const items = rows([...Array(8).fill("done"), "running", "done"]);
+    const expected = [...items.slice(0, 7), items[8]];
+
+    for (const selectedIndex of [2, 8]) {
+      const result = selectVisibility({
+        items,
+        expanded: false,
+        collapsed: false,
+        policy: workspacePolicy,
+        activeSelectionKey: items[selectedIndex]!.key,
+      });
+
+      expect(result.leading).toBeNull();
+      expect(result.items).toEqual(expected);
+      expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
+    }
+  });
+
+  it("keeps the toggle when the open row is the only hidden row", () => {
+    const items = rows(Array(8).fill("done"));
+    const result = selectVisibility({
+      items,
+      expanded: false,
+      collapsed: false,
+      policy: workspacePolicy,
+      activeSelectionKey: items[7]!.key,
+    });
+
+    expect(result.leading).toBeNull();
+    expect(result.items).toEqual(items.slice(0, 7));
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 1, testID: "more" });
+  });
+
+  it("keeps expanded groups in their original order", () => {
+    const items = rows(Array(9).fill("done"));
+    const result = selectVisibility({
       items,
       expanded: true,
       collapsed: false,
-      policy,
+      policy: workspacePolicy,
+      activeSelectionKey: items[8]!.key,
     });
-    expect(expanded.visibleItems).toEqual(items);
-    expect(expanded.canToggle).toBe(true);
-    expect(expanded.hiddenCount).toBe(2);
+
+    expect(result.leading).toBeNull();
+    expect(result.items).toEqual(items);
+    expect(result.more).toEqual({ expanded: true, hiddenCount: 2, testID: "more" });
   });
 
-  it("does not offer Show more when all overflow is unfinished", () => {
-    const items = rows(8);
-    const policy = createWorkspaceVisibilityPolicy(
-      new Map([[items[7]!.workspaceKey, { statusBucket: "running" as const }]]),
-    );
+  it("applies the twenty-row limit to pinned groups", () => {
+    const items = rows(Array(22).fill("done"));
+    const result = selectVisibility({
+      items,
+      expanded: false,
+      collapsed: false,
+      policy: { kind: "pinned" },
+      activeSelectionKey: items[21]!.key,
+    });
+
+    expect(result.leading).toBeNull();
+    expect(result.items).toEqual(items.slice(0, 20));
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
+  });
+
+  it("preserves the current limit when selection is null", () => {
+    const items = rows(Array(8).fill("done"));
+    const result = selectVisibility({
+      items,
+      expanded: false,
+      collapsed: false,
+      policy: workspacePolicy,
+      activeSelectionKey: null,
+    });
+
+    expect(result.leading).toBeNull();
+    expect(result.items).toEqual(items.slice(0, 7));
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 1, testID: "more" });
+  });
+
+  it("matches the open row by server and workspace key identity", () => {
+    const items = rows(Array(9).fill("done"), "host-b");
+    const result = selectVisibility({
+      items,
+      expanded: false,
+      collapsed: false,
+      policy: workspacePolicy,
+      activeSelectionKey: `${serverId}:${items[8]!.workspaceId}`,
+    });
+
+    expect(result.leading).toBeNull();
+    expect(result.items).toEqual(items.slice(0, 7));
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
+  });
+
+  it("keeps every row hidden in a collapsed group", () => {
+    const items = rows(Array(9).fill("done"));
+
+    for (const selectedIndex of [0, 8]) {
+      const result = selectVisibility({
+        items,
+        expanded: true,
+        collapsed: true,
+        policy: workspacePolicy,
+        activeSelectionKey: items[selectedIndex]!.key,
+      });
+
+      expect(result).toEqual({
+        leading: null,
+        items: [],
+        order: null,
+        listTestID: null,
+        leadingListTestID: undefined,
+        more: null,
+      });
+    }
+  });
+
+  it("folds a collapsed group to nothing when the open workspace is elsewhere", () => {
+    const items = rows(Array(3).fill("running"));
+    const result = selectVisibility({
+      items,
+      expanded: false,
+      collapsed: true,
+      policy: { kind: "pinned" },
+      activeSelectionKey: `${serverId}:somewhere-else`,
+    });
+
+    expect(result).toEqual({
+      leading: null,
+      items: [],
+      order: null,
+      listTestID: null,
+      leadingListTestID: undefined,
+      more: null,
+    });
+  });
+
+  it("peeks nothing when collapsed without an open workspace or when the open one is on another host", () => {
+    const items = rows(["running"], "host-b");
     expect(
-      selectSidebarGroupVisibility({ items, expanded: false, collapsed: false, policy }),
-    ).toEqual({ visibleItems: items, canToggle: false, hiddenCount: 0 });
+      selectVisibility({
+        items,
+        expanded: false,
+        collapsed: true,
+        policy: workspacePolicy,
+        activeSelectionKey: null,
+      }).leading,
+    ).toBeNull();
+    expect(
+      selectVisibility({
+        items,
+        expanded: false,
+        collapsed: true,
+        policy: workspacePolicy,
+        activeSelectionKey: `${serverId}:${items[0]!.workspaceId}`,
+      }).leading,
+    ).toBeNull();
   });
-
-  it("limits pinned rows to twenty and never promotes a row over the saved order", () => {
-    const items = rows(22);
-    const input = { items, collapsed: false, policy: { kind: "pinned" } as const };
-    expect(selectSidebarGroupVisibility({ ...input, expanded: true }).visibleItems).toEqual(items);
-    expect(selectSidebarGroupVisibility({ ...input, expanded: false })).toEqual({
-      visibleItems: items.slice(0, 20),
-      canToggle: true,
-      hiddenCount: 2,
-    });
-  });
-
-  it.each([true, false])(
-    "folding hides all rows and links regardless of expansion (%s)",
-    (expanded) => {
-      const items = rows(25);
-      for (const policy of [
-        { kind: "pinned" } as const,
-        createWorkspaceVisibilityPolicy(
-          new Map(items.map((item) => [item.workspaceKey, { statusBucket: "waiting" as const }])),
-        ),
-      ]) {
-        expect(selectSidebarGroupVisibility({ items, expanded, collapsed: true, policy })).toEqual({
-          visibleItems: [],
-          canToggle: false,
-          hiddenCount: 0,
-        });
-      }
-    },
-  );
 });

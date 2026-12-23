@@ -1,12 +1,7 @@
 import { useEffect, type ReactElement } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
-import {
-  useSessionStore,
-  type Agent,
-  type SessionState,
-  type WorkspaceDescriptor,
-} from "@/stores/session-store";
+import { useSessionStore, type Agent, type SessionState } from "@/stores/session-store";
 import { workspaceAutoOpenAgentIds } from "@/workspace-tabs/agent-visibility";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useProviderIcon } from "@/components/provider-icons";
@@ -15,11 +10,11 @@ import {
   allocateSymbols,
   assignedKey,
   chooseSymbol,
-  isTheme,
   optionsFor,
   storedSymbol,
   type IconTheme,
 } from "./catalog";
+import { selectWorkspaceSymbol, workspaceSymbolSettings, type WorkspaceSymbol } from "./workspace";
 import { SymbolArt } from "./art";
 
 export interface Identity {
@@ -30,40 +25,6 @@ export interface Identity {
 const batches = new WeakMap<Map<string, Agent>, Map<string, Map<string, string>>>();
 const saving = new Set<string>();
 const empty = new Set<string>();
-// Build the sibling index once per workspace snapshot. Rendering N new sidebar rows
-// must not scan all N workspaces for each row.
-const workspaceBatches = new WeakMap<
-  SessionState["workspaces"],
-  Map<string, { entries: WorkspaceDescriptor[]; theme?: IconTheme; icons?: Map<string, string> }>
->();
-function initialWorkspace(
-  workspaces: SessionState["workspaces"],
-  workspace: WorkspaceDescriptor,
-  theme: IconTheme,
-) {
-  let projects = workspaceBatches.get(workspaces);
-  if (!projects) {
-    projects = new Map();
-    for (const entry of workspaces.values()) {
-      const group = projects.get(entry.projectId);
-      if (group) group.entries.push(entry);
-      else projects.set(entry.projectId, { entries: [entry] });
-    }
-    workspaceBatches.set(workspaces, projects);
-  }
-  const group = projects.get(workspace.projectId)!;
-  if (!group.icons || group.theme !== theme) {
-    // Clients may receive the same workspaces in different orders.
-    group.entries.sort((a, b) => {
-      if (a.id === b.id) return 0;
-      return a.id < b.id ? -1 : 1;
-    });
-    group.icons = allocateSymbols(group.entries, theme, true);
-    group.theme = theme;
-  }
-  return group.icons.get(workspace.id)!;
-}
-
 function initialChat(
   session: SessionState,
   workspaceId: string,
@@ -88,25 +49,8 @@ function initialChat(
   return assigned.get(agentId) ?? chooseSymbol(optionsFor(theme), empty, agentId);
 }
 function selectIdentity(session: SessionState | undefined, workspaceId: string, agentId?: string) {
-  const workspace = session?.workspaces.get(workspaceId);
-  const project = workspace ? session?.projects.get(workspace.projectId) : undefined;
-  const appearance = project?.projectAppearance;
-  const theme = isTheme(appearance?.theme) ? appearance.theme : "mixed";
-  const writable = Boolean(
-    appearance && session?.serverInfo?.features?.entityMetadata && session.hasHydratedAgents,
-  );
-  if (!agentId) {
-    const existing = storedSymbol(workspace?.metadata, true);
-    return {
-      theme,
-      save: writable && !existing,
-      name:
-        existing ??
-        (workspace && session
-          ? initialWorkspace(session.workspaces, workspace, theme)
-          : chooseSymbol(optionsFor(theme), empty, workspaceId)),
-    };
-  }
+  if (!agentId) return selectWorkspaceSymbol(session, workspaceId);
+  const { theme, writable } = workspaceSymbolSettings(session, workspaceId);
   return chatIdentity(session, workspaceId, agentId, theme, writable);
 }
 function chatIdentity(
@@ -125,12 +69,18 @@ function chatIdentity(
       : chooseSymbol(optionsFor(theme), empty, agentId));
   return { theme, save: Boolean(writable && !existing && agent && !agent.archivedAt), name };
 }
-export function useIdentity({ serverId, workspaceId, agentId }: Identity) {
-  const client = useHostRuntimeClient(serverId);
-  const online = useHostRuntimeIsConnected(serverId);
+export function useIdentity(props: Identity) {
+  const { serverId, workspaceId, agentId } = props;
   const { name, theme, save } = useSessionStore(
     useShallow((state) => selectIdentity(state.sessions[serverId], workspaceId, agentId)),
   );
+  useSaveSymbol(props, name, save);
+  return { name, theme };
+}
+
+function useSaveSymbol({ serverId, workspaceId, agentId }: Identity, name: string, save: boolean) {
+  const client = useHostRuntimeClient(serverId);
+  const online = useHostRuntimeIsConnected(serverId);
   useEffect(() => {
     if (!client || !save || !online) return;
     // A delayed initial assignment must never overwrite a manual edit on another device.
@@ -147,11 +97,14 @@ export function useIdentity({ serverId, workspaceId, agentId }: Identity) {
       })
       .finally(() => saving.delete(key));
   }, [serverId, workspaceId, agentId, client, name, save, online]);
-  return { name, theme };
 }
-export function WorkspaceGlyph(props: Identity) {
-  const { name } = useIdentity(props);
-  return <SymbolArt name={name} size={18} />;
+
+// Rows are retained when a compact sidebar closes. Their displayed icon must
+// follow the same snapshot as the rest of the row, without a live store subscription.
+export function WorkspaceGlyph(props: Identity & { symbol?: WorkspaceSymbol }) {
+  const symbol = props.symbol ?? selectWorkspaceSymbol(undefined, props.workspaceId);
+  useSaveSymbol(props, symbol.name, symbol.save);
+  return <SymbolArt name={symbol.name} size={18} />;
 }
 
 function ConversationSymbol(props: Identity) {

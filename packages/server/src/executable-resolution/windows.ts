@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { extname, isAbsolute, join } from "node:path";
 
 interface WindowsFindExecutableOptions {
@@ -8,10 +8,12 @@ interface WindowsFindExecutableOptions {
     timeoutMs: number,
     multiple: boolean,
   ) => Promise<boolean>;
-  exists: (path: string) => boolean;
+  exists: (path: string) => boolean | Promise<boolean>;
   localAppData?: string;
   appData?: string;
   userProfile?: string;
+  fallbackDirs?: readonly string[];
+  compareInstallations?: boolean;
   probeTimeoutMs: number;
 }
 
@@ -30,10 +32,10 @@ function enumerateLiteralPathCandidates(executablePath: string): string[] {
   return [executablePath, `${executablePath}.exe`, `${executablePath}.cmd`];
 }
 
-function enumerateWingetPackageCandidates(
+async function enumerateWingetPackageCandidates(
   name: string,
   localAppData: string | undefined,
-): string[] {
+): Promise<string[]> {
   if (!localAppData || !isAbsolute(localAppData)) {
     return [];
   }
@@ -41,9 +43,8 @@ function enumerateWingetPackageCandidates(
   const wingetPackages = join(localAppData, "Microsoft", "WinGet", "Packages");
   let packageDirs: string[];
   try {
-    packageDirs = readdirSync(wingetPackages, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
+    const entries = await readdir(wingetPackages, { withFileTypes: true });
+    packageDirs = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
   } catch {
     return [];
   }
@@ -123,9 +124,19 @@ async function find(input: string, options: WindowsFindExecutableOptions): Promi
   }
 
   const pathCandidates = await options.enumeratePathCandidates(input);
-  const wingetCandidates = enumerateWingetPackageCandidates(
+  // A single PATH result may still be a broken shim in front of a real installation.
+  // Only the conditional probe needs to compare all locations before choosing.
+  if (!options.compareInstallations) {
+    const pathMatch = await findFirstProbeable(pathCandidates, options);
+    if (pathMatch) return pathMatch;
+  }
+
+  const wingetCandidates = await enumerateWingetPackageCandidates(
     input,
     options.localAppData ?? process.env.LOCALAPPDATA,
+  );
+  const fallbackCandidates = (options.fallbackDirs ?? []).flatMap((dir) =>
+    enumerateLiteralPathCandidates(join(dir, input)),
   );
 
   const fallback = perUserCandidates(
@@ -134,7 +145,15 @@ async function find(input: string, options: WindowsFindExecutableOptions): Promi
     options.appData ?? process.env.APPDATA,
     options.userProfile ?? process.env.USERPROFILE,
   );
-  return findFirstProbeable([...pathCandidates, ...wingetCandidates, ...fallback], options);
+  return findFirstProbeable(
+    [
+      ...(options.compareInstallations ? pathCandidates : []),
+      ...wingetCandidates,
+      ...fallbackCandidates,
+      ...fallback,
+    ],
+    options,
+  );
 }
 
 async function findFirstProbeable(
@@ -144,8 +163,16 @@ async function findFirstProbeable(
   const existing = new Map<string, string>();
   for (const candidate of candidates) {
     const key = candidate.toLowerCase();
-    if (!existing.has(key) && options.exists(candidate)) existing.set(key, candidate);
+    if (existing.has(key) || !(await options.exists(candidate))) continue;
+    existing.set(key, candidate);
+    if (
+      !options.compareInstallations &&
+      (await options.probeExecutable(candidate, options.probeTimeoutMs, false))
+    ) {
+      return candidate;
+    }
   }
+  if (!options.compareInstallations) return null;
   for (const candidate of existing.values()) {
     if (await options.probeExecutable(candidate, options.probeTimeoutMs, existing.size > 1)) {
       return candidate;

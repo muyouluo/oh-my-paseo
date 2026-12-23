@@ -26,9 +26,11 @@ import { StarterPrompts } from "@/composer/draft/prompt-suggestions";
 import type { AgentInputDraft } from "@/composer/draft/input-draft";
 import { useDirectoryDemand } from "@/hooks/use-directory-demand";
 import { useSidebarWorkspaceEntries } from "@/hooks/use-sidebar-workspace-entries";
-import { buildSidebarWorkspacePlacementModel } from "@/hooks/sidebar-workspaces-view-model";
+import {
+  buildSidebarWorkspacePlacementModel,
+  type SidebarPlacementStructure,
+} from "@/hooks/sidebar-workspaces-view-model";
 import { useCompactTimeAgo } from "@/hooks/use-time-ago";
-import type { HostProjectListItem } from "@/projects/host-project-model";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { type ActivityRowData, activityTime, matchActivity, workspaceActivity } from "./activity";
@@ -53,7 +55,7 @@ const states = {
 type Filter = "recent" | "active" | "review";
 interface ActivityProps {
   serverId: string | null;
-  projects: HostProjectListItem[];
+  structure: SidebarPlacementStructure;
   limit: number;
   compact: boolean;
   draft: AgentInputDraft | null;
@@ -71,7 +73,7 @@ function openActivity(row: ActivityRowData) {
   return navigateToWorkspace({ serverId, workspaceId, target: { kind: "agent", agentId } });
 }
 function activityLabels(row: ActivityRowData, fallback: string) {
-  const workspaceTitle = row.name || row.projectName;
+  const workspaceTitle = row.name || row.projectName || fallback;
   const title = row.reviewChat ? row.reviewChat.title?.trim() || fallback : workspaceTitle;
   const subtitle = row.reviewChat ? workspaceTitle : row.projectName;
   const branch = row.reviewChat ? null : distinctBranch(row.currentBranch, title);
@@ -327,17 +329,17 @@ function useActivitySearch(
   return { update, toggle, jump, handleKey, activeIndex };
 }
 
-export function WorkspaceActivity({ serverId, projects, limit, compact, draft }: ActivityProps) {
+export function WorkspaceActivity({ serverId, structure, limit, compact, draft }: ActivityProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Filter>("recent");
   const [query, setQuery] = useState<string | null>(null);
   useDirectoryDemand(serverId);
   const placements = useMemo(
     () =>
-      buildSidebarWorkspacePlacementModel({ projects }).workspaces.filter(
+      buildSidebarWorkspacePlacementModel(structure).workspaces.filter(
         (item) => item.serverId === serverId,
       ),
-    [projects, serverId],
+    [structure, serverId],
   );
   const entries = useSidebarWorkspaceEntries(placements);
   const activity = useMemo(() => workspaceActivity(entries.values()), [entries]);

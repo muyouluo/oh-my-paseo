@@ -25,22 +25,29 @@ export function deriveWorkspaceAgentVisibility(input: {
   }
 
   const activeAgentIds = new Set<string>();
-  const autoOpenAgentIds = new Set<string>();
+  const autoOpenCandidates: Agent[] = [];
   const foreignAgentIds = new Set<string>();
-  // Only the current workspace needs tab order. Other ids are checked for membership only.
-  const owned: Agent[] = [];
   for (const agent of sessionAgents?.values() ?? []) {
     const ownerId = normalizeWorkspaceOpaqueId(agent.workspaceId);
-    if (ownerId === workspaceId) {
-      if (!agent.archivedAt) owned.push(agent);
-    } else if (ownerId) {
-      foreignAgentIds.add(agent.id);
+    if (ownerId !== workspaceId) {
+      if (ownerId) {
+        foreignAgentIds.add(agent.id);
+      }
+      continue;
+    }
+    if (!agent.archivedAt) {
+      // A background agent stays active so a tab opened by id isn't pruned, but never auto-opens.
+      activeAgentIds.add(agent.id);
+      if (shouldAutoOpenAgent({ agent, sessionAgents, agentDetails })) {
+        autoOpenCandidates.push(agent);
+      }
     }
   }
-  for (const agent of owned.sort(compareCreation)) {
-    // A background agent stays active so a tab opened by id isn't pruned, but never auto-opens.
-    activeAgentIds.add(agent.id);
-    if (shouldAutoOpenAgent({ agent, sessionAgents, agentDetails })) autoOpenAgentIds.add(agent.id);
+  // Tabs open in the order their agents were created, so a workspace's first agent stays first.
+  autoOpenCandidates.sort(compareAgentsByCreation);
+  const autoOpenAgentIds = new Set<string>();
+  for (const agent of autoOpenCandidates) {
+    autoOpenAgentIds.add(agent.id);
   }
   for (const agent of agentDetails?.values() ?? []) {
     if (sessionAgents?.has(agent.id)) {
@@ -54,8 +61,7 @@ export function deriveWorkspaceAgentVisibility(input: {
   return { activeAgentIds, autoOpenAgentIds, foreignAgentIds };
 }
 
-// Tabs open in the order their agents were created, so a workspace's first agent stays first.
-function compareCreation(a: Agent, b: Agent) {
+function compareAgentsByCreation(a: Agent, b: Agent): number {
   return a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
 }
 
@@ -93,7 +99,7 @@ export function workspaceAutoOpenAgentIds(
   let index = autoOpenIndex.get(agents);
   if (!index || index.details !== agentDetails) {
     const byWorkspace = new Map<string, string[]>();
-    for (const agent of [...agents.values()].sort(compareCreation)) {
+    for (const agent of [...agents.values()].sort(compareAgentsByCreation)) {
       const owner = normalizeWorkspaceOpaqueId(agent.workspaceId);
       if (
         !owner ||
@@ -155,6 +161,7 @@ export function buildWorkspaceTabSnapshot(input: {
   agentVisibility: WorkspaceAgentVisibility;
   agentsHydrated: boolean;
   terminalsHydrated: boolean;
+  terminalsSettled?: boolean;
   knownTerminalIds: Iterable<string>;
   standaloneTerminalIds: Iterable<string>;
   hasActivePendingTerminalCreate: boolean;
@@ -163,6 +170,7 @@ export function buildWorkspaceTabSnapshot(input: {
   return {
     agentsHydrated: input.agentsHydrated,
     terminalsHydrated: input.terminalsHydrated,
+    ...(input.terminalsSettled !== undefined ? { terminalsSettled: input.terminalsSettled } : {}),
     activeAgentIds: input.agentVisibility.activeAgentIds,
     autoOpenAgentIds: input.agentVisibility.autoOpenAgentIds,
     foreignAgentIds: input.agentVisibility.foreignAgentIds,

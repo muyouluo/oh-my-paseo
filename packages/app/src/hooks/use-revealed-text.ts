@@ -87,7 +87,11 @@ export function useRevealedText(text: string, phase: MarkdownPhase): string {
   }, [text, pacingSupported, phase]);
 
   if (pacingSupported) {
-    return visibleRevealedText(stateRef.current, { streaming: phase === "streaming", filterFence });
+    if (phase !== "streaming") {
+      stateRef.current = completeTextReveal(stateRef.current);
+      return text;
+    }
+    return visibleRevealedText(stateRef.current, { streaming: true, filterFence });
   }
   // Painted whole as it arrives, an arrival can still end inside a closing fence.
   return filterFence ? filterFence(text) : text;

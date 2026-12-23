@@ -1,24 +1,54 @@
 import type { SidebarStateBucket } from "@/hooks/sidebar-workspaces-view-model";
 
-export interface SidebarGroupVisibilityInput<T> {
-  items: readonly T[];
-  /** "Show more" revealed the rows past the limit. */
-  expanded: boolean;
-  /** The container is folded to its header. */
-  collapsed: boolean;
-  policy: SidebarGroupVisibilityPolicy<T>;
-}
-
-export interface SidebarGroupVisibility<T> {
-  visibleItems: T[];
-  canToggle: boolean;
-  /** How many rows "Show more" reveals. */
-  hiddenCount: number;
-}
-
 export type SidebarGroupVisibilityPolicy<T> =
   | { kind: "pinned" }
   | { kind: "workspaces"; getStatusBucket: (item: T) => SidebarStateBucket };
+
+export type SidebarRowVisibility<Row, Order = unknown> =
+  | {
+      kind: "all";
+      items: readonly Row[];
+      order: Order | null;
+      listTestID: string;
+    }
+  | {
+      kind: "collapsed";
+      /** Rows hidden under this collapsed header; if active, the matching row peeks as leading. */
+      hiddenItems: readonly Row[];
+      leadingListTestID?: string;
+    }
+  | {
+      kind: "truncated";
+      expanded: boolean;
+      /** Full ordered rows in this section (shown when expanded or sole overflow is active). */
+      allItems: readonly Row[];
+      /** Baseline rows always visible above "Show more". */
+      baselineItems: readonly Row[];
+      /** Overflow rows hidden behind "Show more" unless expanded or active. Non-empty. */
+      overflowItems: readonly Row[];
+      order: Order | null;
+      listTestID: string;
+      moreTestID: string;
+    };
+
+export interface ResolvedSidebarRowVisibility<Row, Order = unknown> {
+  leading: Row | null;
+  items: readonly Row[];
+  order: Order | null;
+  listTestID: string | null;
+  leadingListTestID?: string;
+  more: { expanded: boolean; hiddenCount: number; testID: string } | null;
+}
+
+const EMPTY_ROWS: readonly never[] = [];
+
+const EMPTY_RESOLVED_VISIBILITY: ResolvedSidebarRowVisibility<never, never> = {
+  leading: null,
+  items: EMPTY_ROWS,
+  order: null,
+  listTestID: null,
+  more: null,
+};
 
 // A placement can outrun its entry: a retained sidebar that is inactive (compact layout with the
 // sidebar closed) or still waiting for sessions keeps an empty entry map. A missing entry renders
@@ -32,24 +62,111 @@ export function createWorkspaceVisibilityPolicy<T extends { workspaceKey: string
   };
 }
 
-// Navigation does not change the visible order. A selected workspace follows the same
-// fold and row limit as its siblings, including after the user chooses Show less.
-export function selectSidebarGroupVisibility<T>({
-  items,
-  expanded,
-  collapsed,
-  policy,
-}: SidebarGroupVisibilityInput<T>): SidebarGroupVisibility<T> {
-  if (collapsed) return { visibleItems: [], canToggle: false, hiddenCount: 0 };
+/**
+ * Partitions a section's items once at projection time using the pinned (20) / workspace (7)
+ * baseline cap and the non-`"done"` baseline exception, keeping selection independent so
+ * highlight changes never force re-partitioning.
+ */
+export function partitionSidebarGroupRows<Item, Row, Order>(args: {
+  items: readonly Item[];
+  collapsed: boolean;
+  expanded: boolean;
+  policy: SidebarGroupVisibilityPolicy<Item>;
+  toRow: (item: Item) => Row | null;
+  order: Order | null;
+  listTestID: string;
+  moreTestID: string;
+  leadingListTestID?: string;
+}): SidebarRowVisibility<Row, Order> {
+  const {
+    items,
+    collapsed,
+    expanded,
+    policy,
+    toRow,
+    order,
+    listTestID,
+    moreTestID,
+    leadingListTestID,
+  } = args;
 
-  const baseline =
-    policy.kind === "pinned"
-      ? items.slice(0, 20)
-      : items.filter((item, index) => index < 7 || policy.getStatusBucket(item) !== "done");
-  const hiddenCount = items.length - baseline.length;
+  if (collapsed) {
+    const hiddenItems: Row[] = [];
+    for (const item of items) {
+      const row = toRow(item);
+      if (row) hiddenItems.push(row);
+    }
+    return {
+      kind: "collapsed",
+      hiddenItems: hiddenItems.length > 0 ? hiddenItems : EMPTY_ROWS,
+      leadingListTestID,
+    };
+  }
+
+  const limit = policy.kind === "pinned" ? 20 : 7;
+  const allItems: Row[] = [];
+  const baselineItems: Row[] = [];
+  const overflowItems: Row[] = [];
+
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index]!;
+    const inBaseline =
+      index < limit || (policy.kind === "workspaces" && policy.getStatusBucket(item) !== "done");
+    const row = toRow(item);
+    if (!row) continue;
+    allItems.push(row);
+    if (inBaseline) {
+      baselineItems.push(row);
+    } else {
+      overflowItems.push(row);
+    }
+  }
+
+  if (overflowItems.length === 0) {
+    return {
+      kind: "all",
+      items: allItems.length > 0 ? allItems : EMPTY_ROWS,
+      order,
+      listTestID,
+    };
+  }
+
   return {
-    visibleItems: expanded && hiddenCount > 0 ? items.slice() : baseline,
-    canToggle: hiddenCount > 0,
-    hiddenCount,
+    kind: "truncated",
+    expanded,
+    allItems,
+    baselineItems,
+    overflowItems,
+    order,
+    listTestID,
+    moreTestID,
+  };
+}
+
+/** Navigation never changes the saved order or opens a folded group. */
+export function resolveSidebarGroupVisibility<Row extends { key: string }, Order>(
+  rows: SidebarRowVisibility<Row, Order> | null,
+  _activeSelectionKey?: string | null,
+): ResolvedSidebarRowVisibility<Row, Order> {
+  if (!rows || rows.kind === "collapsed") return EMPTY_RESOLVED_VISIBILITY;
+  if (rows.kind === "all") {
+    return {
+      leading: null,
+      items: rows.items,
+      order: rows.order,
+      listTestID: rows.listTestID,
+      more: null,
+    };
+  }
+  return {
+    leading: null,
+    items: rows.expanded ? rows.allItems : rows.baselineItems,
+    order: rows.order,
+    listTestID: rows.listTestID,
+    more: {
+      expanded: rows.expanded,
+      hiddenCount: rows.overflowItems.length,
+      testID: rows.moreTestID,
+    },
   };
 }

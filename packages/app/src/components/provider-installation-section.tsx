@@ -128,7 +128,7 @@ function MissingInstallationRow({
   guide,
 }: {
   install?: ProviderInstallAction;
-  guide?: { href: string; label: string; testID: string };
+  guide?: { href: string; label: string; testID: string }[];
 }) {
   const { t } = useTranslation();
   if (install?.busy) {
@@ -142,7 +142,7 @@ function MissingInstallationRow({
     <SettingsRow
       label={t("settings.providers.installation.notInstalled")}
       hint={install?.error ?? undefined}
-      link={!install || install.error ? guide : undefined}
+      links={!install || install.error ? guide : undefined}
     >
       {install ? (
         <Button variant="outline" onPress={install.start}>
@@ -168,14 +168,16 @@ function InstallationRow({
     () => (installUrl ? <InstallInstructionsLink installUrl={installUrl} /> : undefined),
     [installUrl],
   );
-  const errorLink = useMemo(
+  const errorLinks = useMemo(
     () =>
       installUrl
-        ? {
-            href: installUrl,
-            label: t("settings.providers.installation.installInstructions"),
-            testID: "provider-installation-install-instructions",
-          }
+        ? [
+            {
+              href: installUrl,
+              label: t("settings.providers.installation.installInstructions"),
+              testID: "provider-installation-install-instructions",
+            },
+          ]
         : undefined,
     [installUrl, t],
   );
@@ -192,7 +194,7 @@ function InstallationRow({
   }
   const inspection = installation?.inspection;
   if (inspection?.status === "not_installed") {
-    return <MissingInstallationRow install={install} guide={errorLink} />;
+    return <MissingInstallationRow install={install} guide={errorLinks} />;
   }
   if (inspection?.status === "installed") {
     return (
@@ -224,7 +226,7 @@ function InstallationRow({
     <SettingsRow
       label={t("settings.providers.installation.failed")}
       hint={message}
-      link={errorLink}
+      links={errorLinks}
     />
   );
 }

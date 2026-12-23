@@ -8,6 +8,7 @@ import { CompactViewportContext } from "@/shell-layout/viewport-context";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { WorkspaceActivity } from "./workspace-activity";
 
+const structure = { projects: [], unownedWorkspaceKeys: [], serverIds: ["s"] };
 const { navigate, rows } = vi.hoisted(() => ({ navigate: vi.fn(), rows: new Map() }));
 vi.mock("@/stores/navigation-active-workspace-store", () => ({ navigateToWorkspace: navigate }));
 vi.mock("@/hooks/use-sidebar-workspace-entries", () => ({
@@ -59,7 +60,7 @@ it.each([false, true])(
             <SafeAreaProvider>
               <CompactViewportContext.Provider value={compact}>
                 <WorkspaceActivity
-                  projects={[]}
+                  structure={structure}
                   serverId="s"
                   limit={5}
                   compact={compact}

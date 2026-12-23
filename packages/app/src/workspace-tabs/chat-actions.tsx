@@ -8,7 +8,7 @@ import type { WorkspaceTabMenuEntry } from "@/screens/workspace/workspace-tab-me
 import { useToast } from "@/contexts/toast-api-context";
 import { useDeleteRecords } from "@/archive-bin/delete-records";
 import { useArchiveAgent } from "@/hooks/use-archive-agent";
-import { runAgentUnarchive } from "@/hooks/use-unarchive-agent";
+import { unarchiveAgent } from "@/hooks/use-unarchive-agent";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { resolveCloseAgentTabPolicy } from "@/subagents/policies";
@@ -27,12 +27,7 @@ function useArchiveChat({ agentId, serverId, workspaceId }: Identity) {
     if (!agentId) return;
     try {
       const client = getHostRuntimeStore().getClient(serverId);
-      const restored = await runAgentUnarchive({
-        serverId,
-        agentId,
-        client,
-        isConnected: !!client,
-      });
+      const restored = client && (await unarchiveAgent({ serverId, agentId }));
       if (!restored) throw Error();
       navigateToWorkspace({ serverId, workspaceId, target: { kind: "agent", agentId } });
     } catch {

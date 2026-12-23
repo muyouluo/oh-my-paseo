@@ -14,16 +14,21 @@ import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useToast } from "@/contexts/toast-api-context";
 import { useFetchQueries } from "@/data/query";
-import { runAgentUnarchive } from "@/hooks/use-unarchive-agent";
+import { unarchiveAgent } from "@/hooks/use-unarchive-agent";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { getHostRuntimeStore, useHosts } from "@/runtime/host-runtime";
+import { selectHostFeature } from "@/runtime/host-features";
+import {
+  getHostRuntimeStore,
+  useHosts,
+  useHostRuntimeConnectionStatuses,
+} from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { openArchivedAgent, type ArchivedAgent } from "@/archived-agents";
 import {
   openArchivedWorkspace,
   unarchiveWorkspace,
-  useArchiveHosts,
-  useArchivedWorkspaces,
+  fromArchivedWorkspacePayload,
+  latestArchiveFirst,
   type ArchivedWorkspace,
 } from "@/archived-workspaces";
 import { refreshArchives, useDeleteRecords } from "./delete-records";
@@ -88,17 +93,65 @@ export function ArchiveBin() {
   );
 }
 
+function useArchiveHosts() {
+  const configured = useHosts();
+  const ids = useSessionStore(
+    useShallow((state) =>
+      configured
+        .map(({ serverId }) => serverId)
+        .filter((id) => selectHostFeature(state, id, "workspaceArchiveList")),
+    ),
+  );
+  const statuses = useHostRuntimeConnectionStatuses(ids);
+  return useMemo(
+    () =>
+      ids.flatMap((serverId) => {
+        const client = getHostRuntimeStore().getClient(serverId);
+        return client && statuses.get(serverId) === "online" ? [{ serverId, client }] : [];
+      }),
+    [ids, statuses],
+  );
+}
+
+// The bin also manages deleted records and worktrees. Refetch their current
+// revision after each mutation, even for archives outside the synced head.
+function useArchivedWorkspaces(hosts: ReturnType<typeof useArchiveHosts>, term: string) {
+  const results = useFetchQueries(
+    hosts.map(({ client, serverId }) => ({
+      queryKey: ["archiveBin", serverId, "workspaces", term],
+      queryFn: async () => {
+        const page = await client.listArchivedWorkspaces({
+          limit: DISPLAY_LIMIT,
+          includeBackground: true,
+          ...(term ? { query: term } : {}),
+        });
+        return {
+          workspaces: page.workspaces.map((row) => fromArchivedWorkspacePayload(serverId, row)),
+          hasMore: page.hasMore,
+        };
+      },
+      dataShape: "list" as const,
+      staleTimeMs: 0,
+    })),
+  );
+  const rows = results.flatMap((result) => result.data?.workspaces ?? []).sort(latestArchiveFirst);
+  return {
+    workspaces: rows.slice(0, DISPLAY_LIMIT),
+    hasMore: rows.length > DISPLAY_LIMIT || results.some((result) => result.data?.hasMore),
+    pending: results.some((result) => result.isLoading),
+    error: results.find((result) => result.error)?.error,
+  };
+}
+
 // A workspace archive owns its conversations until it is restored. List only
 // individually archived conversations from workspaces still in the directory.
-function useChats(query: string) {
-  const hosts = useArchiveHosts();
-  const term = useDebouncedValue(query.trim(), 200);
+function useChats(hosts: ReturnType<typeof useArchiveHosts>, term: string) {
   const directories = useSessionStore(
     useShallow((state) => hosts.map(({ serverId }) => state.sessions[serverId]?.workspaces)),
   );
   const results = useFetchQueries(
     hosts.map(({ client, serverId }) => ({
-      queryKey: ["archiveBin", serverId, term],
+      queryKey: ["archiveBin", serverId, "chats", term],
       queryFn: async () => {
         const rows: ArchivedAgent[] = [];
         let cursor: string | undefined;
@@ -112,6 +165,7 @@ function useChats(query: string) {
           for (const { agent } of page.entries) {
             if (agent.workspaceId && agent.archivedAt)
               rows.push({
+                kind: "archived-agent",
                 serverId,
                 workspaceId: agent.workspaceId,
                 id: agent.id,
@@ -139,7 +193,7 @@ function useChats(query: string) {
   return {
     rows: rows.slice(0, DISPLAY_LIMIT),
     hasMore: rows.length > DISPLAY_LIMIT,
-    pending: term !== query.trim() || results.some((r) => r.isLoading),
+    pending: results.some((r) => r.isLoading),
     error: results.find((r) => r.error)?.error,
     offline: !hosts.length,
   };
@@ -148,19 +202,16 @@ function useChats(query: string) {
 function Contents({ query, close }: { query: string; close: () => void }) {
   const { t } = useTranslation();
   const [workspaces, setWorkspaces] = useState(false);
-  const chats = useChats(query);
-  const archived = useArchivedWorkspaces({
-    limit: DISPLAY_LIMIT,
-    includeBackground: true,
-    query,
-    enabled: true,
-  });
+  const online = useArchiveHosts();
+  const term = useDebouncedValue(query.trim(), 200);
+  const chats = useChats(online, term);
+  const archived = useArchivedWorkspaces(online, term);
   const hosts = useHosts();
   const hostLabel = (id: string) =>
     hosts.length > 1 ? (hosts.find((h) => h.serverId === id)?.label ?? id) : undefined;
   const showChats = useCallback(() => setWorkspaces(false), []);
   const showWorkspaces = useCallback(() => setWorkspaces(true), []);
-  const pending = workspaces ? archived.pending : chats.pending;
+  const pending = term !== query.trim() || (workspaces ? archived.pending : chats.pending);
   const error = workspaces ? archived.error : chats.error;
   const cut = workspaces ? archived.hasMore : chats.hasMore;
   const count = workspaces ? archived.workspaces.length : chats.rows.length;
@@ -256,9 +307,7 @@ function RecordRow({ item, host, close }: { item: Entry; host?: string; close: (
     try {
       if ("id" in item) {
         const client = getHostRuntimeStore().getClient(serverId);
-        if (
-          !(await runAgentUnarchive({ client, serverId, agentId: item.id, isConnected: !!client }))
-        )
+        if (!client || !(await unarchiveAgent({ serverId, agentId: item.id })))
           throw Error(t("sidebar.workspace.toasts.hostDisconnected"));
         close();
         openArchivedAgent(item);

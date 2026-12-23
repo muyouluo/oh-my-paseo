@@ -2,7 +2,7 @@
 
 **一个纯粹、优雅、易用的多 Agent 工作台。**
 
-在电脑上启动编程任务，出门后从手机查看进度、处理授权、继续对话。Oh My Paseo 基于 [Paseo 0.21.1](https://github.com/getpaseo/paseo/tree/cfdc734f2bf8a4468138ed1ac9d90510ab872b80) 独立维护，保留原有的主机连接、工作区、插件和通信协议。
+在电脑上启动编程任务，出门后从手机查看进度、处理授权、继续对话。Oh My Paseo 基于 [Paseo 0.22.3](https://github.com/getpaseo/paseo/tree/065d94f59e1d684b2290a5cd95860081164ada4e) 独立维护，保留原有的主机连接、工作区、插件和通信协议。
 
 一个助手就能开始工作，多个助手可以随时切换。专用工具和工作流交给插件扩展。详见[产品原则](docs/product.md)。
 
@@ -45,8 +45,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\oh-my-paseo\bu
 
 保持 `main` 可构建，每个需求从它创建一条短分支，在独立的开发副本中修改与测试。先验收候选包，再合并和标记版本。推送不会自动替换本机软件。旧版本和后台的切换分开操作，保留可从 Windows 直接启动的上一版。
 
-使用 `origin` 保存本仓库，使用 `upstream` 获取 [Paseo](https://github.com/getpaseo/paseo) 的更新。上游版本升级在单独分支验证。原有 `@getpaseo/*` 依赖、`PASEO_*` 设置和 `paseo` 命令保留兼容性。安装依赖和构建 CLI 后，可运行 `npx.cmd --no-install ompaseo --help`。
+使用 `origin` 保存本仓库，使用 `upstream` 获取 [Paseo](https://github.com/getpaseo/paseo) 的更新。[同步与回归指南](docs/upstream.md)说明了定时试合并、工作台模块边界和视觉验收流程。原有 `@getpaseo/*` 依赖、`PASEO_*` 设置和 `paseo` 命令保留兼容性。安装依赖和构建 CLI 后，可运行 `npx.cmd --no-install ompaseo --help`。
 
 ## 来源
 
-Paseo 由 Mohamed Boudra 和贡献者开发。本项目沿用 [Apache-2.0 许可证](LICENSE)，第三方组件遵循各自的许可证。参见[修改说明](scripts/oh-my-paseo/NOTICE.txt)和[上游文档](https://github.com/getpaseo/paseo/tree/v0.21.1)。
+Paseo 由 Mohamed Boudra 和贡献者开发。本项目沿用 [Apache-2.0 许可证](LICENSE)，第三方组件遵循各自的许可证。参见[修改说明](scripts/oh-my-paseo/NOTICE.txt)和[上游文档](https://github.com/getpaseo/paseo/tree/v0.22.3)。

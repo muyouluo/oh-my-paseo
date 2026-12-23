@@ -295,6 +295,9 @@ export function visibleRevealedText(
   state: TextRevealState,
   options?: { streaming?: boolean; filterFence?: (text: string) => string },
 ): string {
+  if (options?.streaming === false) {
+    return state.target;
+  }
   const filterFence = options?.filterFence ?? withholdPartialClosingFence;
   if (state.revealed >= state.target.length) {
     return options?.streaming

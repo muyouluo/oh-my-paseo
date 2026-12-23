@@ -1,5 +1,5 @@
 Oh My Paseo
-Local customization of Paseo 0.21.1, 13 December 2026
+Local customization of Paseo 0.22.3, 23 December 2026
 
 Based on Paseo by Mohamed Boudra and contributors.
 https://github.com/getpaseo/paseo

@@ -1,3 +1,4 @@
+import { workspaceRef } from "@/workspace/ref";
 import type { WorkspaceCompactHeaderTabs } from "../adaptive-workspace-chrome";
 import { WorkspaceTabPresentationResolver } from "../workspace-tab-presentation";
 
@@ -13,7 +14,7 @@ export function SessionTitle({ pane, serverId, workspaceId, fallback }: SessionT
   const active = pane.tabs.find((tab) => tab.key === pane.activeTabKey);
   if (!active) return fallback;
   return (
-    <WorkspaceTabPresentationResolver tab={active} serverId={serverId} workspaceId={workspaceId}>
+    <WorkspaceTabPresentationResolver tab={active} workspace={workspaceRef(serverId, workspaceId)}>
       {(presentation) =>
         presentation.titleState === "loading" ? fallback : presentation.label || fallback
       }

@@ -16,11 +16,13 @@ import { ModelProviderGlyph, useSelectedModelLabels } from "@/components/model-b
 import { DesktopModelPicker, type ModelPickerActions } from "@/components/model-browser-panes";
 import {
   getSheetSearchFooterStyle,
+  handleMobileModelPageKeyDown,
   MobileModelPageView,
   SheetSearchDock,
   useMobileModelPage,
   useModelSheetSnapPoints,
 } from "@/components/mobile-model-page";
+import { MOBILE_MODEL_PAGE_KEYBOARD_KEYS } from "@/components/mobile-model-page-view";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import type { ProviderSelectorProvider } from "@/provider-selection/provider-selection";
 import { ICON_SIZE } from "@/styles/theme";
@@ -37,7 +39,7 @@ import {
 } from "@/hooks/use-keyboard-toggle";
 
 const DEFAULT_TRIGGER_DECORATION = { showCaret: true, tooltip: undefined };
-const ESCAPE_KEYS = ["Escape"] as const;
+const COMPACT_SHEET_KEYS = ["Escape", ...MOBILE_MODEL_PAGE_KEYBOARD_KEYS] as const;
 
 interface CombinedModelSelectorProps {
   providers: ProviderSelectorProvider[];
@@ -271,18 +273,21 @@ function CompactCombinedModelSelector({
     [actions, isRetryingProvider, onCreateProfile, onEditProfile, onEditProfiles, onRetryProvider],
   );
 
-  // Escape clears the search first, then closes the sheet.
+  // Escape clears the search first, then closes the sheet; arrows and Enter pick rows.
   const query = page.query;
   const keyboard = useMemo<SheetKeyboard>(
     () => ({
-      keys: ESCAPE_KEYS,
+      keys: COMPACT_SHEET_KEYS,
       onKeyDown: (event) => {
-        if (event.key !== "Escape" || query.trim().length === 0) return false;
+        if (event.key !== "Escape") {
+          return handleMobileModelPageKeyDown(page, event, pickerActions);
+        }
+        if (query.trim().length === 0) return false;
         clearQuery();
         return true;
       },
     }),
-    [clearQuery, query],
+    [clearQuery, page, pickerActions, query],
   );
   const header = useMemo<SheetHeader>(() => ({ title: t("modelSelector.selectModel") }), [t]);
   const footer = useMemo(() => {
@@ -323,6 +328,7 @@ function CompactCombinedModelSelector({
         onClose={handleClose}
         snapPoints={snapPoints}
         panFromHeaderOnly
+        desktopHeight="80%"
         scrollable={false}
         footer={footer}
         footerContainerStyle={getSheetSearchFooterStyle()}

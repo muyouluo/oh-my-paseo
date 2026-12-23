@@ -47,36 +47,60 @@ export async function forgetArchivedWorkspaces(client: SeedDaemonClient): Promis
 }
 
 interface RequestFrame {
-  message?: { type?: string; requestId?: string; query?: string; workspaceId?: string };
+  message?: {
+    type?: string;
+    requestId?: string;
+    query?: string;
+    workspaceId?: string;
+    filter?: { archivedOnly?: boolean };
+  };
 }
 
 type HostRequest = NonNullable<RequestFrame["message"]>;
 
 type HostAnswer = "answer" | "refuse" | "hold";
 
-/**
- * The host answers each request as `decide` says: as usual, with `error`, or only once the
- * returned function is called.
- */
-async function routeHostRequests(
-  page: Page,
-  decide: (request: HostRequest) => HostAnswer,
-  error: string,
-): Promise<() => void> {
-  const held: (() => void)[] = [];
-  let released = false;
+interface HostRouteRule {
+  decide: (request: HostRequest) => HostAnswer | null;
+  error: string;
+  /** Requests this rule holds, sent on when it releases them. */
+  held: (() => void)[];
+}
+
+interface HostRouteRouter {
+  rules: HostRouteRule[];
+}
+
+const pageRouters = new WeakMap<Page, HostRouteRouter>();
+
+async function getOrInstallRouter(page: Page): Promise<HostRouteRouter> {
+  const existing = pageRouters.get(page);
+  if (existing) return existing;
+
+  const router: HostRouteRouter = { rules: [] };
+  pageRouters.set(page, router);
+
   await page.routeWebSocket(daemonWsRoutePattern(), (ws) => {
     const server = ws.connectToServer();
     server.onMessage((message) => ws.send(message));
     ws.onMessage((message) => {
       const request = parseWsJsonFrame<RequestFrame>(message)?.message;
-      const answer = request ? decide(request) : "answer";
-      if (answer === "answer" || (answer === "hold" && released) || !request) {
+      let match: { answer: HostAnswer; rule: HostRouteRule } | null = null;
+      if (request) {
+        for (const rule of router.rules) {
+          const answer = rule.decide(request);
+          if (answer && answer !== "answer") {
+            match = { answer, rule };
+            break;
+          }
+        }
+      }
+      if (!match || !request || match.answer === "answer") {
         server.send(message);
         return;
       }
-      if (answer === "hold") {
-        held.push(() => server.send(message));
+      if (match.answer === "hold") {
+        match.rule.held.push(() => server.send(message));
         return;
       }
       ws.send(
@@ -87,7 +111,7 @@ async function routeHostRequests(
             payload: {
               requestId: request.requestId,
               requestType: request.type,
-              error,
+              error: match.rule.error,
               code: "transport",
             },
           },
@@ -95,10 +119,24 @@ async function routeHostRequests(
       );
     });
   });
+
+  return router;
+}
+
+/**
+ * Installs or appends a rule answering host requests as `decide` says (`null` / `"answer"`
+ * passes through, `"refuse"` replies with `error`, `"hold"` buffers until the returned function).
+ */
+async function routeHostRequests(
+  page: Page,
+  decide: (request: HostRequest) => HostAnswer | null,
+  error: string,
+): Promise<() => void> {
+  const router = await getOrInstallRouter(page);
+  const rule: HostRouteRule = { decide, error, held: [] };
+  router.rules.push(rule);
   return () => {
-    // The pending UI can paint before Playwright receives the outgoing request.
-    released = true;
-    for (const send of held.splice(0)) send();
+    for (const send of rule.held.splice(0)) send();
   };
 }
 
@@ -147,6 +185,47 @@ export async function refuseFirstUnarchiveAndHoldSecond(page: Page): Promise<() 
   );
 }
 
+export interface HeldArchiveAnswers {
+  /** Holds every following request until `release`. */
+  hold(): void;
+  /** Sends the held requests on, and answers the rest at once again. */
+  release(): void;
+}
+
+/**
+ * Holds the host's answers to the Archived tab's unqueried lists: the open workspace's archived
+ * agents, or the archived workspaces. That is the synced head and the list request a client sends
+ * while it has no head. Each answers late on its own, as a slow host would.
+ */
+export async function holdArchivedListAnswers(
+  page: Page,
+  list: "archived-agents" | "archived-workspaces",
+): Promise<HeldArchiveAnswers> {
+  let holding = false;
+  const asks = (request: HostRequest) =>
+    list === "archived-agents"
+      ? request.type === "agent.archive.sync.request" ||
+        (request.type === "fetch_agent_history_request" && request.filter?.archivedOnly === true)
+      : request.type === "workspace.archive.sync.request" ||
+        (request.type === "workspace.archive.list.request" &&
+          !request.query &&
+          !request.workspaceId);
+  const releaseHeld = await routeHostRequests(
+    page,
+    (request) => (holding && asks(request) ? "hold" : "answer"),
+    "Held archive list answers do not fail.",
+  );
+  return {
+    hold: () => {
+      holding = true;
+    },
+    release: () => {
+      holding = false;
+      releaseHeld();
+    },
+  };
+}
+
 /**
  * Archives one at a time, each at a later millisecond than the one before. A host can archive
  * two within a millisecond, and the list then orders them by ID, not by which came last.
@@ -162,21 +241,36 @@ export async function archiveInOrder(
   }
 }
 
-export function archivedHeader(page: Page): Locator {
-  return page.getByTestId("sidebar-archived-section-header");
+/** Open Archived directly so tests tracking the first frame never see the All tab. */
+export async function openArchivedTabWithShortcut(page: Page): Promise<Locator> {
+  await page.keyboard.press("ControlOrMeta+y");
+  const panel = page.getByTestId("command-center-panel");
+  await expect(panel).toBeVisible({ timeout: 30_000 });
+  return panel;
 }
 
-/** An archived workspace's row in the Command Center's Archived list or search results. */
+/** An archived workspace's row in the Command Center's Archived tab or search results. */
 export function archivedResult(page: Page, workspaceId: string, serverId = getServerId()): Locator {
   return page
     .getByTestId("command-center-panel")
     .getByTestId(`command-center-workspace-${serverId}:${workspaceId}`);
 }
 
+export function unarchiveResultButton(
+  page: Page,
+  workspaceId: string,
+  serverId = getServerId(),
+): Locator {
+  return page
+    .getByTestId("command-center-panel")
+    .getByTestId(`command-center-unarchive-${serverId}:${workspaceId}`);
+}
+
 export function liveRow(page: Page, workspaceId: string): Locator {
   return page.getByTestId(`sidebar-workspace-row-${getServerId()}:${workspaceId}`);
 }
 
+/** The scroll of the live list, in project or status grouping. */
 function liveList(page: Page): Locator {
   return page.locator(
     '[data-testid="sidebar-project-workspace-list-scroll"], [data-testid="sidebar-status-list-scroll"]',

@@ -1,5 +1,5 @@
 import Gift from "lucide-react-native/icons/gift";
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Platform, View } from "react-native";
 import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
@@ -12,6 +12,7 @@ import {
   type SidebarCalloutAction,
   SidebarCalloutDescriptionText,
 } from "@/components/sidebar-callout";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { useSidebarCallouts } from "@/contexts/sidebar-callout-context";
 import {
   resolveUpdateCalloutDescriptor,
@@ -246,14 +247,6 @@ function UpdateDownloadingDescription({
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   const clampedPercent = Math.max(0, Math.min(100, percent));
-  const accessibilityValue = useMemo(
-    () => ({ min: 0, max: 100, now: clampedPercent }),
-    [clampedPercent],
-  );
-  const progressFillStyle = useMemo(
-    () => [styles.progressFill, { width: `${clampedPercent}%` as const }],
-    [clampedPercent],
-  );
   return (
     <View style={styles.progressContainer}>
       <SidebarCalloutDescriptionText>
@@ -264,13 +257,7 @@ function UpdateDownloadingDescription({
             })
           : t("desktop.updates.callout.downloadingDescription", { percent: clampedPercent })}
       </SidebarCalloutDescriptionText>
-      <View
-        style={styles.progressTrack}
-        accessibilityRole="progressbar"
-        accessibilityValue={accessibilityValue}
-      >
-        <View style={progressFillStyle} />
-      </View>
+      <ProgressBar percent={clampedPercent} />
     </View>
   );
 }
@@ -278,16 +265,5 @@ function UpdateDownloadingDescription({
 const styles = StyleSheet.create((theme) => ({
   progressContainer: {
     gap: theme.spacing[2],
-  },
-  progressTrack: {
-    height: 4,
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.surface3,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.accent,
   },
 }));

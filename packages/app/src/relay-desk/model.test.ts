@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readPreview, handoffText, type Clip, matches } from "./model";
+import { buildDesk, readPreview, handoffText, type Clip, matches } from "./model";
 
 const timestamp = "2026-12-23T02:15:00Z";
 const clip: Clip = {
@@ -15,6 +15,39 @@ const clip: Clip = {
 };
 
 describe("relay desk", () => {
+  it("keeps a projectless destination distinct across hosts and excludes offline targets", () => {
+    const workspace = {
+      id: "scratch",
+      projectId: null,
+      projectRootPath: null,
+      projectDisplayName: null,
+      projectKind: null,
+      workspaceKind: "directory",
+      workspaceDirectory: "/scratch",
+      name: "Scratch",
+      createdAt: null,
+      lastUserMessageAt: null,
+      status: "done",
+      statusEnteredAt: null,
+      archivingAt: null,
+      diffStat: null,
+      scripts: [],
+    } as const;
+    const { destinations } = buildDesk(
+      ["home", "studio", "offline"].map((serverId) => ({
+        serverId,
+        label: serverId,
+        online: serverId !== "offline",
+        agents: new Map(),
+        workspaces: new Map([[workspace.id, { ...workspace, scripts: [] }]]),
+      })),
+    );
+    expect(destinations.map(({ host, project }) => [host, project])).toEqual([
+      ["home", "Scratch"],
+      ["studio", "Scratch"],
+    ]);
+    expect(destinations[0].key).not.toBe(destinations[1].key);
+  });
   it("never presents an old answer as the result of a newer prompt", () => {
     expect(
       readPreview([

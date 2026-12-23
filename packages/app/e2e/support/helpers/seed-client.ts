@@ -30,6 +30,7 @@ interface SeedProjectDescriptor {
  */
 export interface SeedDaemonClient {
   deleteWorkspaceRecords: import("@getpaseo/client/internal/daemon-client").DaemonClient["deleteWorkspaceRecords"];
+  fetchAgentTimeline: import("@getpaseo/client/internal/daemon-client").DaemonClient["fetchAgentTimeline"];
   patchDaemonConfig(
     config: import("@getpaseo/protocol/messages").MutableDaemonConfigPatch,
   ): Promise<{ config: import("@getpaseo/protocol/messages").MutableDaemonConfig }>;
@@ -183,7 +184,11 @@ export interface SeedDaemonClient {
   sendAgentMessage(
     agentId: string,
     text: string,
-    options?: { sourceAgentId?: string; activeTurnBehavior?: "interrupt" | "steer" | "queue" },
+    options?: {
+      images?: Array<{ data: string; mimeType: string }>;
+      sourceAgentId?: string;
+      activeTurnBehavior?: "interrupt" | "steer" | "queue";
+    },
   ): Promise<void>;
   listAgentBackgroundWork(
     agentId: string,

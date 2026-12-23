@@ -171,7 +171,7 @@ export async function resetSeededPageState(page: Page): Promise<void> {
 
 export async function openWorkspaceWithAgents(
   page: Page,
-  agents: [ArchiveTabAgent, ArchiveTabAgent],
+  agents: readonly ArchiveTabAgent[],
 ): Promise<void> {
   const serverId = getServerId();
   for (const agent of agents) {
@@ -224,6 +224,11 @@ export async function archiveAgentFromTab(page: Page, agentId: string): Promise<
     .filter({ visible: true })
     .click({ button: "right" });
   await page.getByTestId("workspace-chat-archive").click();
+  await expectWorkspaceTabHidden(page, agentId);
+}
+
+export async function closeActiveAgentWithShortcut(page: Page, agentId: string): Promise<void> {
+  await page.keyboard.press("Alt+Shift+w");
   await expectWorkspaceTabHidden(page, agentId);
 }
 

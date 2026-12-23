@@ -30,10 +30,32 @@ describe("sidebar footer layout", () => {
       inline: ["add-project", "hosts", "schedules", "settings"],
       overflow: ["usage", "help"],
     });
+    expect(
+      resolveSidebarFooterLayout({
+        rowWidth: DEFAULT_SIDEBAR_WIDTH,
+        controlSize: TOUCH,
+        rowPadding: ROW_PADDING,
+        actions: sidebarFooterActions({ usageItemShown: true }),
+      }),
+    ).toEqual({
+      inline: ["add-project", "hosts", "schedules", "help", "settings"],
+      overflow: [],
+    });
   });
 
-  it("keeps every action inline at the minimum width with pointer sizing", () => {
-    expect(layout(MIN_SIDEBAR_WIDTH, POINTER).overflow).toEqual([]);
+  it("fits all core actions at minimum width with pointer sizing", () => {
+    expect(layout(MIN_SIDEBAR_WIDTH, POINTER)).toEqual({
+      inline: [...SIDEBAR_FOOTER_ACTIONS],
+      overflow: [],
+    });
+    expect(
+      resolveSidebarFooterLayout({
+        rowWidth: MIN_SIDEBAR_WIDTH,
+        controlSize: POINTER,
+        rowPadding: ROW_PADDING,
+        actions: sidebarFooterActions({ usageItemShown: true }),
+      }).overflow,
+    ).toEqual([]);
   });
 
   // The iPhone Duo report: the folded sidebar column is about the minimum width, and touch
@@ -55,6 +77,54 @@ describe("sidebar footer layout", () => {
     expect(layout(2 * TOUCH + 2 * ROW_PADDING, TOUCH)).toEqual({
       inline: ["settings"],
       overflow: ["add-project", "usage", "hosts", "schedules", "help"],
+    });
+  });
+
+  it("keeps core chrome inline before plugin actions and overflows plugin actions right-to-left", () => {
+    const actions = sidebarFooterActions({ usageItemShown: true });
+    const plugins = ["plugin:sample:inbox", "plugin:sample:environment"] as const;
+
+    // 6 slots = 5 inline + caret: all 5 core icons stay inline while both plugin actions overflow.
+    expect(
+      resolveSidebarFooterLayout({
+        rowWidth: 6 * TOUCH + 2 * ROW_PADDING,
+        controlSize: TOUCH,
+        rowPadding: ROW_PADDING,
+        actions,
+        pluginActions: plugins,
+      }),
+    ).toEqual({
+      inline: ["add-project", "hosts", "schedules", "help", "settings"],
+      overflow: ["plugin:sample:inbox", "plugin:sample:environment"],
+    });
+
+    // 7 slots with 3 plugins (8 total = 6 inline + caret): all 5 core icons + first plugin stay
+    // inline before Help/Settings while the remaining plugin icons overflow right-to-left.
+    expect(
+      resolveSidebarFooterLayout({
+        rowWidth: 7 * TOUCH + 2 * ROW_PADDING,
+        controlSize: TOUCH,
+        rowPadding: ROW_PADDING,
+        actions,
+        pluginActions: [...plugins, "plugin:sample:logs"],
+      }),
+    ).toEqual({
+      inline: ["add-project", "hosts", "schedules", "plugin:sample:inbox", "help", "settings"],
+      overflow: ["plugin:sample:environment", "plugin:sample:logs"],
+    });
+
+    // 4 slots = 3 inline + caret: Settings, Add project, Hosts survive; Schedules, Help, and plugins overflow.
+    expect(
+      resolveSidebarFooterLayout({
+        rowWidth: 4 * TOUCH + 2 * ROW_PADDING,
+        controlSize: TOUCH,
+        rowPadding: ROW_PADDING,
+        actions,
+        pluginActions: plugins,
+      }),
+    ).toEqual({
+      inline: ["add-project", "hosts", "settings"],
+      overflow: ["schedules", "plugin:sample:inbox", "plugin:sample:environment", "help"],
     });
   });
 

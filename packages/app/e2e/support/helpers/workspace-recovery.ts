@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openChangesPanel } from "./branch-switcher";
 import { archivedResult } from "./sidebar-archived";
-import { openCommandCenter } from "./command-center";
+import { openCommandCenter, selectCommandCenterTab } from "./command-center";
 
 /** The heading of the screen an archived workspace opens on: its name. */
 export function archivedWorkspaceName(page: Page): Locator {
@@ -21,10 +21,7 @@ export async function unarchiveFromArchivedScreen(page: Page): Promise<void> {
 
 export async function openArchivedListFromSearch(page: Page): Promise<Locator> {
   const panel = await openCommandCenter(page);
-  const input = panel.getByTestId("command-center-input");
-  await input.fill("Archived workspaces");
-  await panel.getByTestId("command-center-archived-workspaces").click();
-  await expect(input).toHaveAttribute("placeholder", "Search archived workspaces...");
+  await selectCommandCenterTab(panel, "Archived");
   return panel;
 }
 
@@ -33,10 +30,11 @@ export async function openArchivedWorkspaceFromSidebar(
   workspaceId: string,
   serverId?: string,
 ): Promise<void> {
-  await openArchivedListFromSearch(page);
+  const panel = await openArchivedListFromSearch(page);
   const row = archivedResult(page, workspaceId, serverId);
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
+  await expect(panel).not.toBeVisible();
 }
 
 export async function unarchiveWorkspaceFromSidebar(

@@ -8,7 +8,8 @@ import { HostBadge } from "@/hosts/host-badge";
 import { useHostBadges } from "@/hosts/use-host-badges";
 
 /**
- * Which project the workspace belongs to, and which machine it runs on.
+ * Which project the workspace belongs to, and which machine it runs on. A workspace with no project
+ * shows only the machine.
  *
  * Compact gets both, on their own line under the workspace name: this header is the only thing on
  * screen that says where the workspace lives, because the sidebar that normally carries the host
@@ -25,14 +26,14 @@ export function WorkspaceHeaderProjectRow({
 }: {
   variant: "breadcrumb" | "subtitle";
   showSeparator?: boolean;
-  subtitle: string;
+  subtitle: string | null;
   isSubtitleDistinct: boolean;
   serverId: string;
 }) {
   // A compact header is also used in a narrow pane on a wide device.
   const isCompact = variant === "subtitle";
   const hostBadge = useHostBadges({ enabled: isCompact }).get(serverId) ?? null;
-  const showProject = isSubtitleDistinct || isCompact;
+  const showProject = subtitle !== null && (isSubtitleDistinct || isCompact);
   if (!showProject && !hostBadge) {
     return null;
   }

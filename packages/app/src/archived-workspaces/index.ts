@@ -1,16 +1,13 @@
-export { useArchiveHosts, refreshArchivedWorkspaces } from "./internal/live-hosts";
+export { fromPayload as fromArchivedWorkspacePayload, latestArchiveFirst } from "./internal/hosts";
 export type { ArchivedWorkspace, ArchivedWorkspaceAgent } from "./internal/hosts";
+export { useHoldArchivedWorkspaceHeads } from "./internal/head";
 export {
-  useArchivedWorkspace,
-  useArchivedWorkspaces,
-  type ArchivedWorkspaceList,
-  type ArchivedWorkspaceLookup,
-} from "./internal/use-archived-workspaces";
-export {
-  ARCHIVED_WORKSPACES_LIST_LIMIT,
-  useArchivedWorkspaceSearch,
-  type ArchivedWorkspaceSearch,
-} from "./internal/use-archived-workspace-search";
+  createArchivedWorkspaceSource,
+  type ArchiveScope,
+  type ArchivedWorkspaceHit,
+} from "./internal/source";
+export { holdLatestArchivedWorkspaces, type HeldArchivedWorkspaces } from "./internal/preview";
+export { useArchivedWorkspace, type ArchivedWorkspaceLookup } from "./internal/lookup";
 export {
   openArchivedWorkspace,
   unarchiveWorkspace,

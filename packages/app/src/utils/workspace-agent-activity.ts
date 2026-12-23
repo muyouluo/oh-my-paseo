@@ -42,15 +42,6 @@ function workspaceAgentStatus(agent: Agent): Agent["status"] {
   return agent.status === "running" ? "idle" : agent.status;
 }
 
-function shouldReplaceActivity(
-  current: WorkspaceAgentActivity,
-  status: WorkspaceAgentActivity["status"],
-  enteredAt: Date,
-) {
-  if (current.status === status) return !current.enteredAt || enteredAt > current.enteredAt;
-  return getWorkspaceStateBucketPriority(status) < getWorkspaceStateBucketPriority(current.status);
-}
-
 export function buildWorkspaceAgentActivityIndex(
   agents: ReadonlyMap<string, Agent>,
   previous?: ReadonlyMap<string, WorkspaceAgentActivity>,
@@ -87,7 +78,7 @@ export function buildWorkspaceAgentActivityIndex(
     if (status === "needs_input" || status === "failed" || status === "attention") {
       summary.review.push({ agentId: agent.id, title: agent.title, status, at: enteredAt });
     }
-    if (current && !shouldReplaceActivity(current, status, enteredAt)) continue;
+    if (!outranks(status, enteredAt, current)) continue;
     activityByWorkspaceId.set(agent.workspaceId, {
       summary,
       agentId: agent.id,
@@ -102,6 +93,20 @@ export function buildWorkspaceAgentActivityIndex(
     return previous instanceof Map ? previous : new Map(previous);
   }
   return activityByWorkspaceId;
+}
+
+function outranks(
+  status: WorkspaceAgentActivity["status"],
+  enteredAt: Date,
+  current: WorkspaceAgentActivity | undefined,
+): boolean {
+  if (!current) return true;
+  const priorityDifference =
+    getWorkspaceStateBucketPriority(status) - getWorkspaceStateBucketPriority(current.status);
+  return (
+    priorityDifference < 0 ||
+    (priorityDifference === 0 && (!current.enteredAt || enteredAt > current.enteredAt))
+  );
 }
 
 function areWorkspaceAgentActivityIndexesIdentical(

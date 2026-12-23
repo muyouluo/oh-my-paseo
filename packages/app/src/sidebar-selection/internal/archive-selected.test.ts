@@ -80,9 +80,9 @@ describe("archiveSelectedWorkspaces", () => {
         order.push(
           `archive:${input.entries.map((entry) => entry.workspace.workspaceId).join(",")}`,
         );
-        return { failures: [], showPartialFailure: () => false };
+        return { failures: [], archiveMore: vi.fn(), showPartialFailure: () => false };
       },
-      archiveWithoutUndo: async () => "archived",
+      archiveWithoutUndo: async () => ({ status: "archived", directoryLeftBehind: null }),
       hasActiveUndo: () => false,
       purgeWorkspaceState: vi.fn(),
       redirectActiveWorkspace: (workspace) => {
@@ -109,6 +109,7 @@ describe("archiveSelectedWorkspaces", () => {
     const onArchiveStarted = vi.fn();
     const archiveWithUndo = vi.fn(async () => ({
       failures: [],
+      archiveMore: vi.fn(),
       showPartialFailure: () => false,
     }));
     const confirmRiskyBulkArchive = vi.fn(async () => false);
@@ -127,7 +128,7 @@ describe("archiveSelectedWorkspaces", () => {
           entry.workspaceId === "w1" ? idleImpact : { ...idleImpact, terminals: 1 },
         confirmRiskyBulkArchive,
         archiveWithUndo,
-        archiveWithoutUndo: async () => "archived",
+        archiveWithoutUndo: async () => ({ status: "archived", directoryLeftBehind: null }),
         hasActiveUndo: () => false,
         purgeWorkspaceState: vi.fn(),
         redirectActiveWorkspace: vi.fn(),
@@ -188,6 +189,7 @@ describe("archiveSelectedWorkspaces", () => {
             { workspace: { serverId: "srv", workspaceId: "w1" }, error: new Error("boom 1") },
             { workspace: { serverId: "srv", workspaceId: "w2" }, error: new Error("boom 2") },
           ],
+          archiveMore: vi.fn(),
           showPartialFailure: () => false,
         }),
         archiveWithoutUndo: vi.fn(),
@@ -219,6 +221,7 @@ describe("archiveSelectedWorkspaces", () => {
           failures: [
             { workspace: { serverId: "srv", workspaceId: "w2" }, error: new Error("Host offline") },
           ],
+          archiveMore: vi.fn(),
           showPartialFailure: (message) => {
             partialErrors.push(message);
             return true;
@@ -259,6 +262,7 @@ describe("archiveSelectedWorkspaces", () => {
             },
           ],
           // This batch's own undo window was closed when a newer batch superseded it.
+          archiveMore: vi.fn(),
           showPartialFailure: () => false,
         }),
         archiveWithoutUndo: vi.fn(),

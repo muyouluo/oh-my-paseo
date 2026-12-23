@@ -244,7 +244,10 @@ function useWorkspaceScreenArchiveController({
   const controller = useWorkspaceArchive({
     serverId,
     workspaceId: workspaceDescriptor?.id ?? "",
+    workspaceKind: workspaceDescriptor?.workspaceKind ?? "directory",
+    workspaceDirectory: workspaceDescriptor?.workspaceDirectory ?? "",
     name: workspaceDescriptor?.name ?? branchLabel,
+    diffStat: workspaceDescriptor?.diffStat ?? null,
     onSetHiding: setIsHidingWorkspace,
     onArchiveStarted: (archived) => {
       redirectIfArchivingActiveWorkspace({
