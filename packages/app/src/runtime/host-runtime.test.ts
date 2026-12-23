@@ -4678,7 +4678,10 @@ describe("HostRuntimeStore", () => {
       "immediate",
     );
     fakeClient.agentUpdate({ kind: "remove", agentId: "agent-b" });
-    expect(useSessionStore.getState().sessions[host.serverId]?.agents.has("agent-b")).toBe(false);
+    // Consecutive removals share one directory projection on the next frame.
+    await vi.waitFor(() =>
+      expect(useSessionStore.getState().sessions[host.serverId]?.agents.has("agent-b")).toBe(false),
+    );
 
     store.syncHosts([]);
     useSessionStore.getState().clearSession(host.serverId);
