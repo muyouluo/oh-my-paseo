@@ -126,7 +126,7 @@ function checkVisuals() {
     run([npm, "run", "build", "--workspace=@getpaseo/expo-two-way-audio"]);
     run([npm, "run", "typecheck"]);
     run(["--test", "scripts/oh-my-paseo/upstream.test.mjs"]);
-    run(["node_modules/playwright/cli.js", "install", "chromium"]);
+    run(["node_modules/playwright/cli.js", "install", "--only-shell", "chromium"]);
     run(
       [
         "../../node_modules/expo/bin/cli",
