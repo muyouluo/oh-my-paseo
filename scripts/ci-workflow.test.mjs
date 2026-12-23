@@ -101,6 +101,11 @@ test("upstream pin and both Relay Desk layouts ship with the fork", () => {
   ]) {
     assert.equal("v" + JSON.parse(readFileSync(new URL(name, repoRoot))).version, pin.tag, name);
   }
+  for (const language of ["zh-CN", "ja", "ko"]) {
+    const name = "README." + language + ".md";
+    const readme = readFileSync(new URL(name, repoRoot), "utf8");
+    assert.ok(readme.includes("getpaseo/paseo/blob/" + pin.tag + "/" + name), name);
+  }
   const dir = "packages/app/e2e/browser/relay-desk.visual.spec.ts-snapshots/";
   for (const view of ["phone", "desktop"]) {
     for (const mode of ["dark", "light"]) {
