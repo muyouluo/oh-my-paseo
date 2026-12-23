@@ -15,7 +15,6 @@ import {
 
 const mocks = vi.hoisted(() => ({
   paseoHome: "",
-  ohMyPaseo: false,
   settingsError: null as Error | null,
   settings: {
     releaseChannel: "stable" as "stable" | "nightly",
@@ -40,17 +39,10 @@ const mocks = vi.hoisted(() => ({
     env: {},
   })),
   spawnProcess: vi.fn(),
-  stopDaemonInstance: vi.fn(),
   logInfo: vi.fn(),
   logError: vi.fn(),
   appLogPath: "",
   getElectronLogFile: vi.fn(),
-}));
-
-vi.mock("../distribution.js", () => ({
-  get isOhMyPaseoDesktop() {
-    return mocks.ohMyPaseo;
-  },
 }));
 
 vi.mock("electron", () => ({
@@ -80,7 +72,6 @@ vi.mock("electron-log/main", () => ({
 vi.mock("@getpaseo/server/daemon-control", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   spawnProcess: mocks.spawnProcess,
-  stopDaemonInstance: mocks.stopDaemonInstance,
 }));
 
 vi.mock("../settings/desktop-settings-electron.js", () => ({
@@ -122,7 +113,6 @@ describe("daemon-manager commands", () => {
 
   beforeEach(() => {
     fixtureRoot = mkdtempSync(path.join(tmpdir(), "paseo daemon manager "));
-    mocks.ohMyPaseo = false;
     originalPaseoHome = process.env.PASEO_HOME;
     mocks.paseoHome = path.join(fixtureRoot, "home");
     process.env.PASEO_HOME = mocks.paseoHome;
@@ -136,7 +126,6 @@ describe("daemon-manager commands", () => {
     mocks.createNodeEntrypointInvocation.mockReset();
     mocks.createNodeEntrypointInvocation.mockReturnValue({ command: "node", args: [], env: {} });
     mocks.spawnProcess.mockReset();
-    mocks.stopDaemonInstance.mockReset();
     mocks.logInfo.mockReset();
     mocks.logError.mockReset();
     mocks.getElectronLogFile.mockReset();
@@ -194,42 +183,6 @@ describe("daemon-manager commands", () => {
 
     expect(status).toMatchObject({ serverId: "", status: "stopped", pid: null });
     expect(mocks.runExternalCliJsonCommand).not.toHaveBeenCalled();
-  });
-
-  it("attaches Oh My Paseo to a different-version desktop instance without replacing or stopping it", async () => {
-    mocks.ohMyPaseo = true;
-    mkdirSync(mocks.paseoHome);
-    const instance = {
-      pid: process.pid,
-      startedAt: new Date().toISOString(),
-      hostname: hostname(),
-      uid: process.getuid?.() ?? 0,
-      listen: "127.0.0.1:6799",
-      desktopManaged: true,
-    };
-    writeFileSync(path.join(mocks.paseoHome, "paseo.pid"), JSON.stringify(instance));
-    mocks.runExternalCliJsonCommand.mockResolvedValue({
-      ...instance,
-      localDaemon: "running",
-      daemonVersion: "1.0.0",
-      serverId: "test-attach",
-    });
-    const handlers = createDaemonCommandHandlers();
-    expect(await handlers.start_desktop_daemon({})).toMatchObject({
-      serverId: "test-attach",
-      status: "running",
-      ownedByDesktop: false,
-      pid: instance.pid,
-    });
-    for (const reason of ["quit", "version_mismatch", "app_update"]) {
-      await handlers.stop_desktop_daemon({ reason });
-    }
-    for (const [args] of mocks.runExternalCliJsonCommand.mock.calls) {
-      expect(args.slice(0, 2)).toEqual(["daemon", "status"]);
-    }
-    expect(mocks.createNodeEntrypointInvocation).not.toHaveBeenCalled();
-    expect(mocks.stopDaemonInstance).not.toHaveBeenCalled();
-    expect(mocks.spawnProcess).not.toHaveBeenCalled();
   });
 
   it("selects owner IPC for a running local daemon even with a wildcard bind", async () => {

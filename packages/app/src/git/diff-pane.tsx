@@ -687,9 +687,7 @@ function ChangesRepositoryToolbar({
             <ChangesPullRequestExternalLink compact={compact} model={model.pullRequest} />
           </>
         ) : null}
-        {model.gitActions ? (
-          <GitActionsSplitButton gitActions={model.gitActions} variant="menu" />
-        ) : null}
+        {model.gitActions ? <GitActionsSplitButton gitActions={model.gitActions} menuOnly /> : null}
       </ChangesToolbarTrailing>
     </ChangesToolbarRow>
   );

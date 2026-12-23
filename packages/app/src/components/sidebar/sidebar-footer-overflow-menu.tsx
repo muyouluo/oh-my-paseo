@@ -3,6 +3,7 @@ import type { View } from "react-native";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import type { PluginSidebarNavItem } from "@/sidebar-nav";
 import { useTranslation } from "react-i18next";
+import Archive from "lucide-react-native/icons/archive";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
 import CircleHelp from "lucide-react-native/icons/circle-question-mark";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
@@ -36,6 +37,7 @@ const ThemedFolderPlus = withUnistyles(FolderPlus);
 const ThemedUsageIcon = withUnistyles(builtinSidebarNavIcon("usage"));
 const ThemedServer = withUnistyles(Server);
 const ThemedSchedulesIcon = withUnistyles(builtinSidebarNavIcon("schedules"));
+const ThemedArchive = withUnistyles(Archive);
 const ThemedCircleHelp = withUnistyles(CircleHelp);
 const ThemedSettings = withUnistyles(Settings);
 const ThemedPlus = withUnistyles(Plus);
@@ -43,6 +45,7 @@ const addProjectLeading = <ThemedFolderPlus size={ICON_SIZE.sm} uniProps={mutedI
 const usageLeading = <ThemedUsageIcon size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const hostsLeading = <ThemedServer size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const schedulesLeading = <ThemedSchedulesIcon size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
+const archivedLeading = <ThemedArchive size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const helpLeading = <ThemedCircleHelp size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const settingsLeading = <ThemedSettings size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const addHostLeading = <ThemedPlus size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
@@ -60,12 +63,14 @@ export interface SidebarFooterOverflowMenuProps {
   onBeforePluginNavigate?: () => void;
   labels: {
     addProject: string;
+    archived: string;
     hosts: string;
     schedules: string;
     settings: string;
     usage: string;
   };
   onAddProject: () => void;
+  onArchived: () => void;
   onSchedules: () => void;
   onSettings: () => void;
   onAddHost: () => void;
@@ -83,6 +88,7 @@ export function SidebarFooterOverflowMenu({
   onBeforePluginNavigate,
   labels,
   onAddProject,
+  onArchived,
   onSchedules,
   onSettings,
   onAddHost,
@@ -175,6 +181,17 @@ export function SidebarFooterOverflowMenu({
             onSelect={onSchedules}
           >
             {labels.schedules}
+          </DropdownMenuItem>
+        );
+      case "archived":
+        return (
+          <DropdownMenuItem
+            key={action}
+            testID="sidebar-archived"
+            leading={archivedLeading}
+            onSelect={onArchived}
+          >
+            {labels.archived}
           </DropdownMenuItem>
         );
       case "help":

@@ -1,8 +1,3 @@
-import {
-  workbenchDefaults,
-  workbenchFields,
-  type WorkbenchPreferences,
-} from "@/oh-my-paseo/preferences";
 import { isSyntaxThemeId, type SyntaxThemeId } from "@getpaseo/highlight/themes";
 import type { ActiveTurnBehavior } from "@getpaseo/protocol/messages";
 import {
@@ -44,7 +39,6 @@ import {
 } from "@/styles/theme";
 import { z } from "zod";
 import { APP_SETTINGS_KEY, LEGACY_SETTINGS_KEY } from "./keys";
-import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { migrateAppSettings } from "./migrations";
 
 export { APP_SETTINGS_KEY } from "./keys";
@@ -99,7 +93,7 @@ const contentWidthPresetSchema = z.enum(["default", "wide", "full"]);
 export type ContentWidthPreset = z.infer<typeof contentWidthPresetSchema>;
 type ContentWidth = ContentWidthPreset | number;
 
-export interface AppSettings extends WorkbenchPreferences {
+export interface AppSettings {
   theme: ThemePreference;
   /** Which contributed theme `theme: "plugin"` selects. */
   pluginThemeId: string | null;
@@ -167,7 +161,6 @@ export interface Settings extends AppSettings {
 }
 
 export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
-  ...workbenchDefaults,
   theme: DEFAULT_THEME_PREFERENCE,
   pluginThemeId: null,
   pluginThemeSnapshot: null,
@@ -183,7 +176,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   contentWidth: "default",
   syntaxTheme: "one",
   workspaceTitleSource: "title",
-  sidebarWorkspaceTrailing: isOhMyPaseoBuild ? "none" : "timestamp",
+  sidebarWorkspaceTrailing: "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
   sidebarChecksDisplay: DEFAULT_SIDEBAR_CHECKS_DISPLAY,
   sidebarPluginRowBadgeItems: {},
@@ -251,7 +244,6 @@ const DEFAULT_STORED_APP_SETTINGS = {
 
 const StoredAppSettingsSchema = z
   .looseObject({
-    ...workbenchFields,
     theme: ThemePreferenceSchema.catch(DEFAULT_THEME_PREFERENCE),
     pluginThemeId: z.string().nullable().catch(null),
     pluginThemeSnapshot: pluginThemeSnapshotSchema.nullable().catch(null),
@@ -285,9 +277,7 @@ const StoredAppSettingsSchema = z
     contentMaxWidth: legacyContentMaxWidthSchema.nullish().catch(undefined),
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
     workspaceTitleSource: z.enum(["title", "branch"]).catch("title"),
-    sidebarWorkspaceTrailing: z
-      .enum(["diff", "timestamp", "none"])
-      .catch(DEFAULT_CLIENT_SETTINGS.sidebarWorkspaceTrailing),
+    sidebarWorkspaceTrailing: z.enum(["diff", "timestamp", "none"]).catch("timestamp"),
     sidebarRowItems: SidebarRowItemsSchema,
     sidebarChecksDisplay: z
       .enum(["iconAndText", "icon", "none"])
@@ -439,7 +429,6 @@ export async function loadAppSettingsFromStorage(deps: SettingsDeps): Promise<Ap
     const { needsWrite: _needsWrite, ...stored } = read.stored;
     return await migrateAppSettings(read.settings, deps.storage, stored, {
       native: usesMobileContentFontMigration,
-      ohMyPaseo: isOhMyPaseoBuild,
     });
   } catch (error) {
     console.error("[AppSettings] Failed to load settings:", error);

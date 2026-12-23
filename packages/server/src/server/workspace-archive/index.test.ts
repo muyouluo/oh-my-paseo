@@ -752,48 +752,6 @@ describe("WorkspaceArchive safety engine", () => {
       };
     }
 
-    test("checked archive honors plugins, rechecks consent after them and retains the backing", async () => {
-      const { paseoHome, managedDir, workspace } = createManagedWorkspace();
-      const { deps, spies } = createDeps({ paseoHome, activeWorkspaces: [workspace] });
-      const events: string[] = [];
-      const warning = { message: "Preview is live" };
-      let blocked = true;
-      let changed = true;
-      const archive = createWorkspaceArchive(deps, {
-        extraChecks: [
-          {
-            name: "preview-guard",
-            kind: "plugin",
-            async check(target) {
-              events.push(target.willDispose ? "dispose" : "keep");
-              return blocked ? [warning] : [];
-            },
-          },
-        ],
-      });
-      const run = () =>
-        archive.archive({
-          scope: { kind: "workspace", workspaceId: workspace.workspaceId },
-          requestId: "req-checked",
-          preserveDirectory: true,
-          skipBuiltInChecks: true,
-          async checkImpact() {
-            events.push("impact");
-            if (changed) throw new Error("workspace_archive_changed");
-          },
-        });
-      expect(await run()).toEqual({ status: "blocked", warnings: [warning] });
-      expect(events).toEqual(["keep"]);
-      blocked = false;
-      await expect(run()).rejects.toThrow("workspace_archive_changed");
-      expect(events).toEqual(["keep", "keep", "impact"]);
-      expect(spies.stopWorkspaceSetup).not.toHaveBeenCalled();
-      expect(spies.archiveWorkspaceRecord).not.toHaveBeenCalled();
-      changed = false;
-      expect(await run()).toMatchObject({ status: "archived", removedDirectory: false });
-      expect(existsSync(managedDir)).toBe(true);
-    });
-
     test("archives an empty managed directory silently and removes it", async () => {
       const { paseoHome, managedDir, workspace } = createManagedWorkspace();
       const { deps } = createDeps({ paseoHome, activeWorkspaces: [workspace] });

@@ -1,11 +1,3 @@
-import Archive from "lucide-react-native/icons/archive";
-import Palette from "lucide-react-native/icons/palette";
-import Trash from "lucide-react-native/icons/trash";
-import MessagesSquare from "lucide-react-native/icons/messages-square";
-import { DensityIcon } from "@/components/ui/density-icon";
-import { openConversations } from "@/workspace-tabs/conversations";
-import { useConversationActions } from "@/workspace-tabs/chat-actions";
-import { useContainerWidth } from "@/hooks/use-container-width";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import React, {
   Fragment,
@@ -35,6 +27,9 @@ import ArrowRightToLine from "lucide-react-native/icons/arrow-right-to-line";
 import Copy from "lucide-react-native/icons/copy";
 import Pencil from "lucide-react-native/icons/pencil";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
+import Columns2 from "lucide-react-native/icons/columns-2";
+import Rows2 from "lucide-react-native/icons/rows-2";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Maximize from "lucide-react-native/icons/maximize";
 import Minimize from "lucide-react-native/icons/minimize";
 import Plus from "lucide-react-native/icons/plus";
@@ -56,13 +51,14 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useShortcutKeys } from "@/keyboard";
 import { useActionHandler, useActionScope } from "@/actions";
 import { WORKSPACE_SECONDARY_HEADER_HEIGHT, useIsCompactFormFactor } from "@/constants/layout";
 import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
 import type { ShortcutKey } from "@/utils/format-shortcut";
+import { Shortcut } from "@/components/ui/shortcut";
 import { useWorkspaceTabLayout } from "@/screens/workspace/use-workspace-tab-layout";
 import { useWorkspaceTabsScroll } from "@/screens/workspace/workspace-tabs-scroll";
 import { useCenterChromeLayout } from "@/shell-layout/provider";
@@ -91,10 +87,7 @@ import { RenderProfile } from "@/utils/render-profiler";
 import { TrailingActionScrim } from "@/components/ui/trailing-action-scrim";
 import { useCompactTimeAgo } from "@/hooks/use-time-ago";
 import { formatCompactTimeAgoAsProse } from "@/utils/time";
-import {
-  WorkspaceNewTabMenuContent,
-  type WorkspaceSplitActions,
-} from "@/screens/workspace/workspace-new-tab-menu";
+import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
 import type { WorkspaceRef } from "@/workspace/ref";
 import {
   paneContentToolbarIconSize,
@@ -115,7 +108,10 @@ const DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH = 36;
 const PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING = 2;
 const PANE_SPLIT_ACTIONS_OUTER_MARGIN =
   paneContentToolbarTrailingPadding(false, "glyph") - PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING;
-
+const PANE_SPLIT_ACTIONS_RESERVED_WIDTH =
+  smallIconButtonChromeFrameSize(false) +
+  PANE_SPLIT_ACTIONS_HORIZONTAL_PADDING * 2 +
+  PANE_SPLIT_ACTIONS_OUTER_MARGIN;
 const PANE_MAXIMIZE_ACTION_RESERVED_WIDTH = smallIconButtonChromeFrameSize(false) + 1;
 const EXIT_FOCUS_MODE_RESERVED_WIDTH = smallIconButtonChromeFrameSize(false) + SPACING[0.5] * 2 + 1;
 // Chip geometry. `layoutMetrics` measures tabs from these same numbers, so a chip that changes
@@ -134,8 +130,6 @@ const TAB_MODIFIED_DOT_SIZE = 8;
 const TAB_RAIL_GLYPH_SIZE = paneContentToolbarIconSize(false);
 const TAB_MIN_WIDTH = 64;
 const TAB_MAX_WIDTH = 160;
-// A lone tab also supplies the window title and has no adjacent tabs to crowd out.
-const INLINE_TITLE_MAX_WIDTH = 304;
 const TAB_CLOSE_BUTTON_RESERVED_WIDTH = 0;
 const TAB_LABEL_LAYOUT_ALLOWANCE = 4;
 const AGENT_TOOLTIP_TITLE_MAX_LENGTH = 80;
@@ -150,6 +144,9 @@ const ThemedArrowRightToLine = withUnistyles(ArrowRightToLine);
 const ThemedCopyX = withUnistyles(CopyX);
 const ThemedPencil = withUnistyles(Pencil);
 const ThemedPlus = withUnistyles(Plus);
+const ThemedColumns2 = withUnistyles(Columns2);
+const ThemedRows2 = withUnistyles(Rows2);
+const ThemedEllipsis = withUnistyles(Ellipsis);
 const ThemedMaximize = withUnistyles(Maximize);
 const ThemedMinimize = withUnistyles(Minimize);
 const foregroundColorMapping = (theme: Theme) => ({ color: theme.colors.foreground });
@@ -179,8 +176,8 @@ function AgentTabTooltipBody({
     const agent = session?.agents.get(agentId) ?? session?.agentDetails.get(agentId) ?? null;
     return state.agentLastActivity.get(agentId) ?? agent?.lastActivityAt ?? null;
   });
-  const elapsed = useCompactTimeAgo(lastActivityAt);
-  const activity = elapsed ? formatCompactTimeAgoAsProse(elapsed) : null;
+  const compactActivity = useCompactTimeAgo(lastActivityAt);
+  const activity = formatCompactTimeAgoAsProse(compactActivity);
 
   return (
     <View style={styles.tooltipAgentContent}>
@@ -235,7 +232,6 @@ interface WorkspaceNewTabButtonProps {
   paneId?: string;
   shortcutKeys: ShortcutKey[][] | null;
   placement: "inline" | "toolbar";
-  split?: WorkspaceSplitActions;
 }
 
 function WorkspaceNewTabButton({
@@ -246,12 +242,9 @@ function WorkspaceNewTabButton({
   paneId,
   shortcutKeys,
   placement,
-  split,
 }: WorkspaceNewTabButtonProps) {
   const { t } = useTranslation();
-  const tooltipText = split
-    ? [t("workspace.tabs.actions.newTab"), t("workbench.splitPane")].join(" · ")
-    : t("workspace.tabs.actions.newTab");
+  const tooltipText = t("workspace.tabs.actions.newTab");
   const menu = (
     <DropdownMenu>
       <ToolbarButton
@@ -264,7 +257,6 @@ function WorkspaceNewTabButton({
         <ThemedPlus size={TAB_RAIL_GLYPH_SIZE} uniProps={extraMutedColorMapping} />
       </ToolbarButton>
       <WorkspaceNewTabMenuContent
-        split={split}
         workspace={workspace}
         purpose={launchPurpose}
         host={host}
@@ -282,29 +274,52 @@ function WorkspacePaneToolbarActions({
   host,
   launchPurpose,
   showNewTabButton,
-  split,
+  showSplitActions,
   showMaximizeAction,
   paneMaximized,
   workspace,
   paneId,
   newTabShortcutKeys,
+  onSplitRight,
+  onSplitDown,
   onTogglePaneMaximized,
 }: {
   panePanelKinds: PanePanelKinds;
   host: PaneHost;
   launchPurpose: WorkspaceTabLaunchPurpose;
   showNewTabButton: boolean;
-  split?: WorkspaceSplitActions;
+  showSplitActions: boolean;
   showMaximizeAction: boolean;
   paneMaximized: boolean;
   workspace: WorkspaceRef;
   paneId?: string;
   newTabShortcutKeys: ShortcutKey[][] | null;
+  onSplitRight?: () => void;
+  onSplitDown?: () => void;
   onTogglePaneMaximized?: () => void;
 }) {
   const { t } = useTranslation();
+  const splitRightKeys = useShortcutKeys("paseo/workspace.pane.split.right");
+  const splitDownKeys = useShortcutKeys("paseo/workspace.pane.split.down");
+  const splitActionsVisible = showSplitActions && Boolean(onSplitRight && onSplitDown);
+  const splitRightLeading = useMemo(
+    () => <ThemedColumns2 size={TAB_RAIL_GLYPH_SIZE} uniProps={extraMutedColorMapping} />,
+    [],
+  );
+  const splitDownLeading = useMemo(
+    () => <ThemedRows2 size={TAB_RAIL_GLYPH_SIZE} uniProps={extraMutedColorMapping} />,
+    [],
+  );
+  const splitRightTrailing = useMemo(
+    () => (splitRightKeys ? <Shortcut chord={splitRightKeys} /> : null),
+    [splitRightKeys],
+  );
+  const splitDownTrailing = useMemo(
+    () => (splitDownKeys ? <Shortcut chord={splitDownKeys} /> : null),
+    [splitDownKeys],
+  );
   const maximizeActionVisible = showMaximizeAction && Boolean(onTogglePaneMaximized);
-  if (!showNewTabButton && !maximizeActionVisible) return null;
+  if (!showNewTabButton && !splitActionsVisible && !maximizeActionVisible) return null;
 
   return (
     <ToolbarControls style={styles.paneSplitActions}>
@@ -314,7 +329,6 @@ function WorkspacePaneToolbarActions({
           host={host}
           launchPurpose={launchPurpose}
           placement="toolbar"
-          split={split}
           workspace={workspace}
           paneId={paneId}
           shortcutKeys={newTabShortcutKeys}
@@ -337,6 +351,41 @@ function WorkspacePaneToolbarActions({
             <ThemedMaximize size={TAB_RAIL_GLYPH_SIZE} uniProps={extraMutedColorMapping} />
           )}
         </ToolbarButton>
+      ) : null}
+      {splitActionsVisible && onSplitRight && onSplitDown ? (
+        <DropdownMenu>
+          <ToolbarButton
+            kind="menu"
+            label={t("workspace.git.actions.moreActions")}
+            testID="workspace-split-pane-menu"
+          >
+            <ThemedEllipsis size={TAB_RAIL_GLYPH_SIZE} uniProps={extraMutedColorMapping} />
+          </ToolbarButton>
+          <DropdownMenuContent
+            side="bottom"
+            align="end"
+            offset={4}
+            width={220}
+            testID="workspace-split-pane-menu-content"
+          >
+            <DropdownMenuItem
+              leading={splitRightLeading}
+              trailing={splitRightTrailing}
+              testID="workspace-split-pane-right"
+              onSelect={onSplitRight}
+            >
+              {t("workspace.tabs.actions.splitRight")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              leading={splitDownLeading}
+              trailing={splitDownTrailing}
+              testID="workspace-split-pane-down"
+              onSelect={onSplitDown}
+            >
+              {t("workspace.tabs.actions.splitDown")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
     </ToolbarControls>
   );
@@ -376,12 +425,6 @@ function TabContextMenuItem({
 }) {
   const leading = useMemo(() => {
     switch (entry.icon) {
-      case "palette":
-        return <DensityIcon icon={Palette} size="sm" color="foregroundMuted" />;
-      case "trash":
-        return <DensityIcon icon={Trash} size="sm" color="foregroundMuted" />;
-      case "archive":
-        return <DensityIcon icon={Archive} size="sm" color="foregroundMuted" />;
       case "copy":
         return <ThemedCopy size={16} uniProps={mutedColorMapping} />;
       case "rotate-cw":
@@ -490,24 +533,7 @@ function sameWidths(left: number[], right: number[]): boolean {
   return left.length === right.length && left.every((width, index) => width === right[index]);
 }
 
-const InlineTitle = createContext<"workspace" | "tab" | null>(null);
-
-export function InlineWorkspaceTab({ title, slot }: { title: string; slot: TabHeaderSlot }) {
-  return (
-    <InlineTitle.Provider value={title === slot.label ? "workspace" : "tab"}>
-      {slot.row}
-    </InlineTitle.Provider>
-  );
-}
-export interface TabHeaderSlot {
-  /** Only a single resolved chat can supply the workspace title. */
-  label?: string;
-  row: React.ReactNode;
-}
-
 export interface WorkspaceDesktopTabsRowProps {
-  /** An unsplit desktop workspace places its entire tab row in the header. */
-  renderFrame?: (tabs: TabHeaderSlot) => React.ReactNode;
   host?: PaneHost;
   launchPurpose?: WorkspaceTabLaunchPurpose;
   paneId?: string;
@@ -680,7 +706,6 @@ function TabHandleContent({
   modifiedTestId: string;
 }) {
   const { t } = useTranslation();
-  const inline = useContext(InlineTitle);
   const tabHandleDataSet = useMemo(
     () => ({ statusBucket: presentation.statusBucket ?? "none" }),
     [presentation.statusBucket],
@@ -695,13 +720,7 @@ function TabHandleContent({
         <View style={tabLabelSkeletonStyle} />
       ) : null}
       {showLabel && presentation.titleState !== "loading" ? (
-        <Text
-          testID={inline === "workspace" ? "workspace-header-title" : undefined}
-          style={tabLabelStyle}
-          selectable={false}
-          numberOfLines={1}
-          ellipsizeMode="tail"
-        >
+        <Text style={tabLabelStyle} selectable={false} numberOfLines={1} ellipsizeMode="tail">
           {presentation.label}
         </Text>
       ) : null}
@@ -862,28 +881,21 @@ function TabChip({
     setHoveredCloseTabKey((current) => (current === tab.key ? null : current));
   }, [setHoveredCloseTabKey, tab.key]);
 
-  const chatActions = useConversationActions(
-    {
-      serverId: workspace.serverId,
-      workspaceId: workspace.workspaceId,
-      agentId: tab.target.kind === "agent" ? tab.target.agentId : undefined,
-    },
-    clearTabHover,
+  const tabMenuEntries = useMemo(
+    () =>
+      menuEntries.map((entry) =>
+        entry.kind === "item" && entry.key === "rename"
+          ? {
+              ...entry,
+              onSelect: () => {
+                clearTabHover();
+                entry.onSelect();
+              },
+            }
+          : entry,
+      ),
+    [clearTabHover, menuEntries],
   );
-  const tabMenuEntries = useMemo(() => {
-    const result = menuEntries.concat(chatActions);
-    const index = result.findIndex((entry) => entry.kind === "item" && entry.key === "rename");
-    const rename = result[index];
-    if (rename?.kind === "item")
-      result[index] = {
-        ...rename,
-        onSelect: () => {
-          clearTabHover();
-          rename.onSelect();
-        },
-      };
-    return result;
-  }, [clearTabHover, menuEntries, chatActions]);
 
   const tabAccessibilityState = useMemo(() => ({ selected: isActive }), [isActive]);
   const testIdentity =
@@ -1111,24 +1123,13 @@ export function WorkspaceDesktopTabsRow(props: WorkspaceDesktopTabsRowProps) {
   );
   usePostUnarchiveRevealHold(resolvedTabs.length < props.tabs.length);
 
-  const row = (
-    <ResolvedWorkspaceDesktopTabsRow
-      {...props}
-      tabs={resolvedTabs}
-      expectedTabKeys={currentTabKeys}
-    />
-  );
-  const only = props.tabs.length === 1 ? resolvedTabs[0] : null;
-  const headerSlot = {
-    label:
-      only?.tab.kind === "agent" && only.presentation.titleState === "ready"
-        ? only.presentation.label
-        : undefined,
-    row,
-  };
   return (
     <>
-      {props.renderFrame ? props.renderFrame(headerSlot) : row}
+      <ResolvedWorkspaceDesktopTabsRow
+        {...props}
+        tabs={resolvedTabs}
+        expectedTabKeys={currentTabKeys}
+      />
       {props.tabs.map(({ tab }) => (
         <WorkspaceDesktopTabPresentationSlot
           key={`${tab.key}:${tab.kind}`}
@@ -1142,8 +1143,8 @@ export function WorkspaceDesktopTabsRow(props: WorkspaceDesktopTabsRowProps) {
 }
 
 function buildWorkspaceTabLayoutMetrics(input: {
-  inline: boolean;
   focusModeEnabled: boolean;
+  showPaneSplitActions: boolean;
   showPaneMaximizeAction: boolean;
 }) {
   return {
@@ -1152,12 +1153,13 @@ function buildWorkspaceTabLayoutMetrics(input: {
       0,
       DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH +
         (input.focusModeEnabled ? EXIT_FOCUS_MODE_RESERVED_WIDTH : 0) +
+        (input.showPaneSplitActions ? PANE_SPLIT_ACTIONS_RESERVED_WIDTH : 0) +
         (input.showPaneMaximizeAction ? PANE_MAXIMIZE_ACTION_RESERVED_WIDTH : 0),
     ),
     rowPaddingHorizontal: TAB_ROW_PADDING_HORIZONTAL,
     tabGap: TAB_CHIP_GAP,
     minTabWidth: TAB_MIN_WIDTH,
-    maxTabWidth: input.inline ? INLINE_TITLE_MAX_WIDTH : TAB_MAX_WIDTH,
+    maxTabWidth: TAB_MAX_WIDTH,
     tabIconWidth: TAB_ICON_WIDTH,
     tabContentGap: TAB_CONTENT_GAP,
     tabHorizontalPadding: TAB_CHIP_HORIZONTAL_PADDING,
@@ -1260,23 +1262,9 @@ function useWorkspaceTabTrackSnapshot(input: {
   return synchronousTrackSnapshot ?? retainedTrackSnapshot;
 }
 
-function conversationRailWidth(width: number, host: PaneHost) {
-  return Math.max(0, width - (host === "explorer" ? 0 : 32));
-}
-function useTabRail(availableWidth: number | undefined, host: PaneHost) {
+function useTabRailWidth(availableWidth: number | undefined): number {
   const centerChrome = useCenterChromeLayout();
-  const inline = useContext(InlineTitle) !== null;
-  const slot = useContainerWidth();
-  const width = inline ? slot.width || 260 : (availableWidth ?? centerChrome.tabRailWidth);
-  const style = useMemo(
-    () => [
-      styles.tabsContainer,
-      host === "explorer" && styles.tabsContainerSidebar,
-      inline && styles.tabsInline,
-    ],
-    [host, inline],
-  );
-  return { width, style, inline, onLayout: inline ? slot.onLayout : undefined };
+  return availableWidth ?? centerChrome.tabRailWidth;
 }
 
 function ResolvedWorkspaceDesktopTabsRow({
@@ -1316,12 +1304,7 @@ function ResolvedWorkspaceDesktopTabsRow({
 }: ResolvedWorkspaceDesktopTabsRowProps) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
-  const frame = useTabRail(availableWidth, host);
-  const tabsContainerWidth = conversationRailWidth(frame.width, host);
-  const showConversations = useCallback(
-    () => openConversations(workspace.serverId, workspace.workspaceId),
-    [workspace],
-  );
+  const tabsContainerWidth = useTabRailWidth(availableWidth);
   const newTabKeys = useShortcutKeys("paseo/workspace.tab.menu.open");
   const tabScrollBoundary = useHorizontalScrollBoundary();
   const { labelMeasurements, handleTabLabelLayout } = useTabLabelMeasurements(expectedTabKeys);
@@ -1329,20 +1312,13 @@ function ResolvedWorkspaceDesktopTabsRow({
   const layoutMetrics = useMemo(
     () =>
       buildWorkspaceTabLayoutMetrics({
-        inline: frame.inline,
         focusModeEnabled,
+        showPaneSplitActions,
         showPaneMaximizeAction,
       }),
-    [frame.inline, focusModeEnabled, showPaneMaximizeAction],
+    [focusModeEnabled, showPaneMaximizeAction, showPaneSplitActions],
   );
 
-  const split = useMemo(
-    () =>
-      showPaneSplitActions && onSplitRight && onSplitDown
-        ? { right: onSplitRight, down: onSplitDown }
-        : undefined,
-    [showPaneSplitActions, onSplitRight, onSplitDown],
-  );
   const panePanelKinds = useMemo(() => tabs.map(({ tab }) => tab.kind), [tabs]);
 
   const fallbackTabLabels = useMemo(
@@ -1453,6 +1429,7 @@ function ResolvedWorkspaceDesktopTabsRow({
   useWorkspaceNewTabKeyboardAction({ ownsKeyboardShortcuts, createNewTab });
 
   const rail: WorkspaceTabRailSurface = host === "explorer" ? "sidebar" : "surface";
+  const onSidebar = rail === "sidebar";
 
   const renderTab = useCallback(
     ({
@@ -1562,8 +1539,7 @@ function ResolvedWorkspaceDesktopTabsRow({
 
   const row = (
     <View
-      style={frame.style}
-      onLayout={frame.onLayout}
+      style={[styles.tabsContainer, onSidebar && styles.tabsContainerSidebar]}
       testID="workspace-tabs-row"
       onPointerMove={recordPointer}
       onPointerDown={recordPointer}
@@ -1616,7 +1592,6 @@ function ResolvedWorkspaceDesktopTabsRow({
               host={host}
               launchPurpose={launchPurpose}
               placement="inline"
-              split={split}
               workspace={workspace}
               paneId={paneId}
               shortcutKeys={newTabKeys}
@@ -1631,26 +1606,19 @@ function ResolvedWorkspaceDesktopTabsRow({
           rightStyle={tabScrollBoundary.rightShadeStyle}
         />
       </View>
-      {host !== "explorer" ? (
-        <ToolbarButton
-          testID="workspace-all-conversations"
-          label={t("workbenchIcons.allChats")}
-          onPress={showConversations}
-        >
-          <DensityIcon icon={MessagesSquare} size="sm" color="foregroundMuted" />
-        </ToolbarButton>
-      ) : null}
       <WorkspacePaneToolbarActions
         panePanelKinds={panePanelKinds}
         host={host}
         launchPurpose={launchPurpose}
         showNewTabButton={layout.requiresHorizontalScrollFallback}
-        split={split}
+        showSplitActions={showPaneSplitActions}
         showMaximizeAction={showPaneMaximizeAction}
         paneMaximized={paneMaximized}
         workspace={workspace}
         paneId={paneId}
         newTabShortcutKeys={newTabKeys}
+        onSplitRight={onSplitRight}
+        onSplitDown={onSplitDown}
         onTogglePaneMaximized={onTogglePaneMaximized}
       />
     </View>
@@ -1806,11 +1774,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     overflow: "visible",
   },
-  tabsInline: {
-    borderBottomWidth: 0,
-    backgroundColor: "transparent",
-    flex: 1,
-  },
   tabsContainerSidebar: {
     backgroundColor: theme.colors.surfaceSidebar,
   },
@@ -1860,7 +1823,7 @@ const styles = StyleSheet.create((theme) => ({
   tab: {
     height: CONTROL_HEIGHTS.sm,
     paddingHorizontal: TAB_CHIP_HORIZONTAL_PADDING,
-    borderRadius: theme.borderRadius.lg,
+    borderRadius: theme.borderRadius.md,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[1],
@@ -1941,7 +1904,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   tabLabelActive: {
     color: theme.colors.foreground,
-    fontWeight: theme.fontWeight.medium,
   },
   tabTrailingOverlay: {
     position: "absolute",
@@ -1949,8 +1911,8 @@ const styles = StyleSheet.create((theme) => ({
     right: 0,
     bottom: 0,
     width: 48,
-    borderTopRightRadius: theme.borderRadius.lg,
-    borderBottomRightRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.md,
+    borderBottomRightRadius: theme.borderRadius.md,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 2,

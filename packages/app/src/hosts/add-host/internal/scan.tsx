@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { AppState, Linking, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
-import { DensityIcon } from "@/components/ui/density-icon";
-import ImageIcon from "lucide-react-native/icons/image";
-import ScanLine from "lucide-react-native/icons/scan-line";
+import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
-import { CameraView, scanFromURLAsync, useCameraPermissions } from "expo-camera";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeScanningResult, BarcodeSettings } from "expo-camera";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { openPairScan, type PairScanState } from "./pair-scan-model";
@@ -23,38 +20,69 @@ const styles = StyleSheet.create((theme) => ({
   },
   body: {
     flex: 1,
-    gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[6],
   },
   cameraWrap: {
     flex: 1,
-    minHeight: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scanFrame: {
-    position: "absolute",
-    borderWidth: 2,
+    overflow: "hidden",
     borderRadius: theme.borderRadius.xl,
-    borderColor: "#FFFFFF",
+    backgroundColor: theme.colors.surface2,
   },
-  bodyScroll: {
+  camera: {
     flex: 1,
   },
-  bodyContent: {
-    flexGrow: 1,
+  overlay: {
+    ...StyleSheet.absoluteFill,
     justifyContent: "center",
-    gap: theme.spacing[3],
+    alignItems: "center",
   },
-  actions: {
-    gap: theme.spacing[1],
+  scanFrame: {
+    width: 260,
+    height: 260,
+  },
+  corner: {
+    position: "absolute",
+    width: 36,
+    height: 36,
+    borderColor: theme.colors.accent,
+  },
+  cornerTL: {
+    left: 0,
+    top: 0,
+    borderLeftWidth: 4,
+    borderTopWidth: 4,
+    borderTopLeftRadius: 12,
+  },
+  cornerTR: {
+    right: 0,
+    top: 0,
+    borderRightWidth: 4,
+    borderTopWidth: 4,
+    borderTopRightRadius: 12,
+  },
+  cornerBL: {
+    left: 0,
+    bottom: 0,
+    borderLeftWidth: 4,
+    borderBottomWidth: 4,
+    borderBottomLeftRadius: 12,
+  },
+  cornerBR: {
+    right: 0,
+    bottom: 0,
+    borderRightWidth: 4,
+    borderBottomWidth: 4,
+    borderBottomRightRadius: 12,
+  },
+  scanAgainButton: {
+    marginTop: theme.spacing[6],
   },
   helperText: {
+    marginTop: theme.spacing[6],
     color: theme.colors.foregroundMuted,
     textAlign: "center",
     fontSize: theme.fontSize.base,
-    lineHeight: 22,
   },
-
   refusalBox: {
     marginTop: theme.spacing[4],
     paddingHorizontal: theme.spacing[4],
@@ -62,58 +90,44 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
   },
   permissionCard: {
-    marginTop: theme.spacing[4],
-    padding: theme.spacing[4],
-    gap: theme.spacing[3],
-    backgroundColor: theme.colors.surface1,
+    marginTop: theme.spacing[6],
+    padding: theme.spacing[6],
     borderRadius: theme.borderRadius.xl,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface2,
+    gap: theme.spacing[4],
   },
   permissionTitle: {
     color: theme.colors.foreground,
-    fontSize: theme.fontSize.lg,
+    fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.semibold,
   },
   permissionBody: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.base,
-    lineHeight: 22,
   },
-  permissionButton: { alignSelf: "stretch", marginTop: theme.spacing[1] },
+  permissionButton: {
+    alignSelf: "flex-start",
+    paddingHorizontal: theme.spacing[6],
+    paddingVertical: theme.spacing[3],
+    borderRadius: theme.borderRadius.lg,
+    backgroundColor: theme.colors.palette.blue[500],
+  },
+  permissionButtonText: {
+    color: theme.colors.palette.white,
+    fontWeight: theme.fontWeight.semibold,
+  },
 }));
-
-async function pickPairingImage(): Promise<string[] | null> {
-  const { launchImageLibraryAsync } = await import("expo-image-picker");
-  const { cacheDirectory, deleteAsync } = await import("expo-file-system/legacy");
-  const result = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
-  if (result.canceled) return null;
-  const uri = result.assets[0].uri;
-  try {
-    const codes = await scanFromURLAsync(uri, ["qr"]);
-    return codes.map((code) => code.data);
-  } finally {
-    // Only discard the picker's temporary copy. Never remove the original from Photos.
-    if (cacheDirectory && uri.startsWith(`${cacheDirectory}ImagePicker/`)) {
-      await deleteAsync(uri, { idempotent: true }).catch(() => undefined);
-    }
-  }
-}
 
 export function PairScanContent({
   onConnected,
   onClose,
-  onPaste,
 }: {
   onConnected: (serverId: string) => void;
   onClose: () => void;
-  onPaste: () => void;
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const [permission, requestPermission, getPermission] = useCameraPermissions();
-  const requested = useRef(false);
-  const needsSettings = permission?.canAskAgain === false;
+  const [permission, requestPermission] = useCameraPermissions();
 
   const [scan] = useState(() =>
     openPairScan({
@@ -124,41 +138,11 @@ export function PairScanContent({
   const scanState = useSyncExternalStore(scan.subscribe, scan.getState, scan.getState);
   useEffect(() => () => scan.close(), [scan]);
 
-  // Permission responses have a new identity on every denial. Only prompt on first use.
-  useEffect(() => {
-    if (
-      isWeb ||
-      requested.current ||
-      permission?.status !== "undetermined" ||
-      !permission.canAskAgain
-    )
-      return;
-    requested.current = true;
-    void requestPermission().catch(() => undefined);
-  }, [permission, requestPermission]);
-
   useEffect(() => {
     if (isWeb) return;
-    const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") void getPermission().catch(() => undefined);
-    });
-    return () => listener.remove();
-  }, [getPermission]);
-
-  // CameraX needs a measured viewport when a bottom sheet is still animating in.
-  const [preview, setPreview] = useState<{ width: number; height: number } | null>(null);
-  const measurePreview = useCallback((event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    if (width < 1 || height < 1) return;
-    setPreview((previous) =>
-      previous?.width === width && previous?.height === height ? previous : { width, height },
-    );
-  }, []);
-  const frame = useMemo(() => {
-    if (!preview) return null;
-    const side = Math.min(300, preview.width * 0.8, preview.height * 0.9);
-    return [styles.scanFrame, { width: side, height: side }];
-  }, [preview]);
+    if (permission && permission.granted) return;
+    void requestPermission().catch(() => undefined);
+  }, [permission, requestPermission]);
 
   const handleScan = useCallback(
     (result: BarcodeScanningResult) =>
@@ -171,19 +155,11 @@ export function PairScanContent({
     [onConnected],
   );
   const handleRequestPermission = useCallback(() => {
-    if (needsSettings) {
-      void Linking.openSettings().catch(() => undefined);
-      return;
-    }
-    void requestPermission().catch(() => undefined);
-  }, [needsSettings, requestPermission]);
-
-  const handleReadImage = useCallback(() => {
-    void scan.readImage(pickPairingImage);
-  }, [scan]);
+    void requestPermission();
+  }, [requestPermission]);
 
   const bodyStyle = useMemo(
-    () => [styles.body, { paddingBottom: Math.max(insets.bottom, 16) }],
+    () => [styles.body, { paddingBottom: insets.bottom + 24 }],
     [insets.bottom],
   );
 
@@ -195,7 +171,7 @@ export function PairScanContent({
             <Text style={styles.permissionTitle}>{t("pairing.scan.webUnavailableTitle")}</Text>
             <Text style={styles.permissionBody}>{t("pairing.scan.webUnavailableBody")}</Text>
             <Button style={styles.permissionButton} onPress={onClose}>
-              {t("common.actions.back")}
+              <Text style={styles.permissionButtonText}>{t("common.actions.back")}</Text>
             </Button>
           </View>
         </View>
@@ -204,81 +180,50 @@ export function PairScanContent({
   }
 
   const granted = Boolean(permission?.granted);
-  const active = scanState.status === "scanning";
-  const reading = scanState.status === "readingImage";
 
   return (
     <View style={styles.container}>
       <View style={bodyStyle}>
-        {granted && active ? (
-          <>
-            <View
-              style={styles.cameraWrap}
-              onLayout={measurePreview}
-              collapsable={false}
-              testID="pair-scan-camera"
-            >
-              {preview ? (
-                <CameraView
-                  style={preview}
-                  facing="back"
-                  barcodeScannerSettings={BARCODE_SCANNER_SETTINGS}
-                  onBarcodeScanned={handleScan}
-                />
-              ) : null}
-              {frame ? <View style={frame} pointerEvents="none" /> : null}
-            </View>
-            <Text style={styles.helperText}>{t("workbench.scanGuide")}</Text>
-          </>
-        ) : (
-          <ScrollView style={styles.bodyScroll} contentContainerStyle={styles.bodyContent}>
-            {active ? (
-              <View style={styles.permissionCard}>
-                <DensityIcon icon={ScanLine} color="accentBright" size="lg" sizeAdjustment={6} />
-                <Text style={styles.permissionTitle}>
-                  {t("pairing.scan.cameraPermissionTitle")}
-                </Text>
-                <Text style={styles.permissionBody}>{t("pairing.scan.cameraPermissionBody")}</Text>
-                <Button
-                  style={styles.permissionButton}
-                  disabled={!permission}
-                  onPress={handleRequestPermission}
-                  testID="pair-scan-permission"
-                >
-                  {needsSettings
-                    ? t("workbench.systemSettings")
-                    : t("pairing.scan.grantPermission")}
-                </Button>
-              </View>
-            ) : null}
-            {scanState.status === "pairing" ? (
-              <Text style={styles.helperText}>{t("pairing.scan.pairing")}</Text>
-            ) : null}
-            <PairScanStoppedError scanState={scanState} />
-            {scanState.status === "stopped" ? (
-              <Button onPress={scan.scanAgain} testID="pair-scan-again">
-                {t("common.actions.retry")}
-              </Button>
-            ) : null}
-          </ScrollView>
-        )}
-        {active || reading ? (
-          <View style={styles.actions}>
-            <Button
-              leftIcon={ImageIcon}
-              loading={reading}
-              onPress={handleReadImage}
-              testID="pair-scan-image"
-            >
-              {t("workbench.fromGallery")}
-            </Button>
-            <Button variant="ghost" disabled={reading} onPress={onPaste} testID="pair-scan-paste">
-              {t("pairing.connectionMethods.pasteLink.title")}
+        {!granted ? (
+          <View style={styles.permissionCard}>
+            <Text style={styles.permissionTitle}>{t("pairing.scan.cameraPermissionTitle")}</Text>
+            <Text style={styles.permissionBody}>{t("pairing.scan.cameraPermissionBody")}</Text>
+            <Button style={styles.permissionButton} onPress={handleRequestPermission}>
+              <Text style={styles.permissionButtonText}>{t("pairing.scan.grantPermission")}</Text>
             </Button>
           </View>
-        ) : null}
+        ) : (
+          <View style={styles.cameraWrap}>
+            <CameraView
+              style={styles.camera}
+              facing="back"
+              barcodeScannerSettings={BARCODE_SCANNER_SETTINGS}
+              onBarcodeScanned={handleScan}
+            />
+            <View style={styles.overlay} pointerEvents="box-none">
+              <View style={styles.scanFrame}>
+                <View style={[styles.corner, styles.cornerTL]} />
+                <View style={[styles.corner, styles.cornerTR]} />
+                <View style={[styles.corner, styles.cornerBL]} />
+                <View style={[styles.corner, styles.cornerBR]} />
+              </View>
+              {scanState.status === "pairing" ? (
+                <Text style={styles.helperText}>{t("pairing.scan.pairing")}</Text>
+              ) : null}
+              <PairScanStoppedError scanState={scanState} />
+              {scanState.status === "stopped" ? (
+                <Button
+                  style={styles.scanAgainButton}
+                  onPress={scan.scanAgain}
+                  testID="pair-scan-again"
+                >
+                  {t("pairing.connectionMethods.scanQr.title")}
+                </Button>
+              ) : null}
+            </View>
+          </View>
+        )}
       </View>
-
       <PairLinkModal
         visible={scanState.status === "passwordRequired"}
         passwordRequired={
@@ -296,17 +241,6 @@ const BARCODE_SCANNER_SETTINGS: BarcodeSettings = { barcodeTypes: ["qr"] };
 function PairScanStoppedError({ scanState }: { scanState: PairScanState }) {
   const { t } = useTranslation();
   if (scanState.status !== "stopped") return null;
-  if (scanState.imageFailure) {
-    return (
-      <Text style={styles.helperText} testID="pair-image-error">
-        {t(
-          scanState.imageFailure === "invalid"
-            ? "workbench.photoInvalid"
-            : "workbench.photoUnavailable",
-        )}
-      </Text>
-    );
-  }
   if (scanState.helloRejection) {
     const presentation = resolveHostRefusal({
       rejection: scanState.helloRejection,

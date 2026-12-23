@@ -35,13 +35,13 @@ function makeAgent(
 }
 
 describe("resolveCloseAgentTabPolicy", () => {
-  it("preserves root agents when their tab closes", () => {
+  it("archives root agents when their tab closes", () => {
     expect(resolveCloseAgentTabPolicy(makeAgent({ parentAgentId: null }))).toEqual({
-      kind: "local",
+      kind: "archive-on-close",
     });
   });
 
-  it("keeps same-workspace subagent tab close release-label", () => {
+  it("keeps same-workspace subagent tab close layout-only", () => {
     expect(
       resolveCloseAgentTabPolicy(
         makeAgent({ parentAgentId: "parent-agent", workspaceId: "ws-1" }),
@@ -50,22 +50,22 @@ describe("resolveCloseAgentTabPolicy", () => {
         },
       ),
     ).toEqual({
-      kind: "release-label",
+      kind: "layout-only",
     });
   });
 
-  it("preserves cross-workspace subagents when their tab closes", () => {
+  it("archives cross-workspace subagents when their tab closes", () => {
     expect(
       resolveCloseAgentTabPolicy(
         makeAgent({ parentAgentId: "parent-agent", workspaceId: "ws-child" }),
         { workspaceId: "ws-parent" },
       ),
     ).toEqual({
-      kind: "local",
+      kind: "archive-on-close",
     });
   });
 
-  it("preserves cross-host subagents when their tab closes", () => {
+  it("archives cross-host subagents when their tab closes", () => {
     expect(
       resolveCloseAgentTabPolicy(
         makeAgent({
@@ -77,33 +77,33 @@ describe("resolveCloseAgentTabPolicy", () => {
         { workspaceId: "ws-1" },
       ),
     ).toEqual({
-      kind: "local",
+      kind: "archive-on-close",
     });
   });
 
-  it("releases a child marker even if its parent is unloaded", () => {
+  it("archives subagents whose parent is archived or unloaded", () => {
     expect(
       resolveCloseAgentTabPolicy(
         makeAgent({ parentAgentId: "parent-agent", workspaceId: "ws-1" }),
         undefined,
       ),
     ).toEqual({
-      kind: "release-label",
+      kind: "archive-on-close",
     });
   });
 
-  it("closes a read-only archived agent preview locally", () => {
+  it("keeps read-only archived agent preview tab close layout-only", () => {
     expect(
       resolveCloseAgentTabPolicy(
         makeAgent({ parentAgentId: null, archivedAt: new Date("2026-10-01T00:00:00.000Z") }),
       ),
     ).toEqual({
-      kind: "local",
+      kind: "layout-only",
     });
   });
 
-  it("does not mutate an unknown session", () => {
-    expect(resolveCloseAgentTabPolicy(null)).toEqual({ kind: "local" });
-    expect(resolveCloseAgentTabPolicy(undefined)).toEqual({ kind: "local" });
+  it("preserves the existing archive fallback when the agent is missing", () => {
+    expect(resolveCloseAgentTabPolicy(null)).toEqual({ kind: "archive-on-close" });
+    expect(resolveCloseAgentTabPolicy(undefined)).toEqual({ kind: "archive-on-close" });
   });
 });

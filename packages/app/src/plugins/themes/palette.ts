@@ -24,21 +24,6 @@ import {
 
 const themeNameSchema = z.string().trim().min(1).max(60);
 
-const composerSchema = z
-  .object({
-    effect: z.literal("frost"),
-    snow: HexColorSchema,
-    ice: HexColorSchema,
-    surface: HexColorSchema,
-    edge: HexColorSchema,
-    rim: HexColorSchema,
-    crease: HexColorSchema,
-    speed: z.number().min(0.5).max(2).optional(),
-    layers: z.number().int().min(1).max(5).optional(),
-  })
-  .strip()
-  .optional();
-
 const themeColorsSchema = z
   .object({
     background: HexColorSchema,
@@ -65,11 +50,10 @@ const pluginContributionSchema: z.ZodType<PluginThemeContribution<PluginText>> =
     name: z.union([themeNameSchema, z.custom<PluginMessage>(isPluginMessage)]),
     appearance: z.enum(["light", "dark"]),
     colors: themeColorsSchema,
-    composer: composerSchema,
   })
   .strip();
 
-const TOP_LEVEL_THEME_KEYS = new Set(["id", "name", "appearance", "colors", "composer"]);
+const TOP_LEVEL_THEME_KEYS = new Set(["id", "name", "appearance", "colors"]);
 const THEME_COLOR_KEYS = new Set(Object.keys(themeColorsSchema.shape));
 
 function warnUnknownThemeKeys(
@@ -92,7 +76,6 @@ const contributionSchema: z.ZodType<PluginThemeContribution> = z
     name: z.string(),
     appearance: z.enum(["light", "dark"]),
     colors: themeColorsSchema,
-    composer: composerSchema,
   })
   .strip();
 

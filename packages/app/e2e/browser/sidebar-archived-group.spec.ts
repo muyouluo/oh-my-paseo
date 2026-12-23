@@ -7,7 +7,6 @@ import {
   expectCommandCenterTabs,
   openCommandCenter,
   openCommandCenterWithShortcut,
-  selectCommandCenterTab,
 } from "../support/helpers/command-center";
 import { buildSeededHost } from "../support/helpers/daemon-registry";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
@@ -19,7 +18,7 @@ import {
   recordCommandCenterFrames,
   type CommandCenterFrame,
 } from "../support/helpers/command-center-frames";
-import { openArchivedWorkspacesFromPhoneMore } from "../support/helpers/phone-sidebar";
+import { openArchivedFromPhoneMore } from "../support/helpers/phone-sidebar";
 import { expectAppRoute } from "../support/helpers/route-assertions";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
@@ -27,8 +26,6 @@ import {
   expectMobileAgentSidebarHidden,
   expectMobileAgentSidebarVisible,
   openMobileAgentSidebar,
-  selectSidebarGrouping,
-  archiveWorkspaceFromSidebar,
 } from "../support/helpers/sidebar";
 import {
   archiveInOrder,
@@ -40,24 +37,14 @@ import {
   forgetArchivedWorkspaces,
   holdArchivedListAnswers,
   liveRow,
-  liveListScrollOffset,
-  listCutOffFade,
-  scrollLiveList,
-  openArchivedTabWithShortcut,
+  openArchivedTabFromSidebarFooter,
   refuseFirstUnarchiveAndHoldSecond,
   seedRepo,
   unarchiveResultButton,
   type HeldArchiveAnswers,
   type SeededRepo,
 } from "../support/helpers/sidebar-archived";
-import { undoButton } from "../support/helpers/workspace-archive-undo";
-import {
-  archivedWorkspaceName,
-  unarchiveButton,
-  openArchivedListFromSearch,
-  openArchivedWorkspaceFromSidebar,
-  unarchiveFromArchivedScreen,
-} from "../support/helpers/workspace-recovery";
+import { archivedWorkspaceName, unarchiveButton } from "../support/helpers/workspace-recovery";
 
 function rowId(row: string): string {
   return row.split("@")[0];
@@ -75,7 +62,7 @@ function rowCount(frame: CommandCenterFrame): number {
   return frame.rows.length;
 }
 
-test.describe("Archived Command Center tab and sidebar search", () => {
+test.describe("Archived Command Center tab and sidebar footer entry", () => {
   test.describe.configure({ timeout: 180_000 });
 
   const repos: SeededRepo[] = [];
@@ -91,7 +78,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     for (const repo of repos.splice(0)) await repo.cleanup();
   });
 
-  test("the Archived shortcut opens workspaces, searches, and unarchives inline", async ({
+  test("footer Archived button opens Command Center Archived tab, opens workspaces, searches, and unarchives inline", async ({
     page,
   }) => {
     const repo = await seedCleanRepo("Still working");
@@ -100,12 +87,12 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     const answerHeldUnarchive = await refuseFirstUnarchiveAndHoldSecond(page);
     await gotoAppShell(page);
 
-    await test.step("no bottom sidebar archived group renders; shortcut opens empty Archived tab", async () => {
+    await test.step("no bottom sidebar archived group renders; footer button opens empty Archived tab", async () => {
       await expect(liveRow(page, repo.workspaceId)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("sidebar-archived-group")).toHaveCount(0);
       await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
 
-      const panel = await openArchivedTabWithShortcut(page);
+      const panel = await openArchivedTabFromSidebarFooter(page);
       await expectCommandCenterTab(panel, "Archived");
       await expectCommandCenterTabs(panel, ["All", "Workspaces", "Archived", "Actions"]);
       await expect(panel.getByTestId("command-center-empty")).toHaveText("No archived workspaces", {
@@ -118,7 +105,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     await test.step("lists archived workspaces latest first and navigates to a workspace with chats or recovery screen", async () => {
       await archiveInOrder(repo.client, [billing, receipts]);
 
-      const panel = await openArchivedTabWithShortcut(page);
+      const panel = await openArchivedTabFromSidebarFooter(page);
       await expectCommandCenterTab(panel, "Archived");
       await expectArchivedList(panel, ["Receipt export", "Billing cleanup"]);
       await expectResultTimesUncut(panel, 2);
@@ -126,7 +113,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
       await archivedResult(page, billing).click();
       await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), billing));
 
-      await openArchivedTabWithShortcut(page);
+      await openArchivedTabFromSidebarFooter(page);
       await archivedResult(page, receipts).click();
       await expect(page.getByTestId("workspace-recovery-action")).toBeVisible({ timeout: 30_000 });
       await page.reload();
@@ -136,14 +123,14 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     });
 
     await test.step("filters archived workspaces", async () => {
-      const panel = await openArchivedTabWithShortcut(page);
+      const panel = await openArchivedTabFromSidebarFooter(page);
       await panel.getByTestId("command-center-input").fill("Billing");
       await expectArchivedList(panel, ["Billing cleanup"]);
       await page.keyboard.press("Escape");
     });
 
     await test.step("inline Unarchive handles errors, shows busy state, and restores without leaving Command Center", async () => {
-      const panel = await openArchivedTabWithShortcut(page);
+      const panel = await openArchivedTabFromSidebarFooter(page);
       await expectArchivedList(panel, ["Receipt export", "Billing cleanup"]);
 
       await unarchiveResultButton(page, billing).click();
@@ -185,7 +172,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     await gotoAppShell(page);
     await expect(liveRow(page, repo.workspaceId)).toBeVisible({ timeout: 30_000 });
 
-    const panel = await openArchivedTabWithShortcut(page);
+    const panel = await openArchivedTabFromSidebarFooter(page);
     await expectArchivedList(panel, ["Crowded archive"]);
     await panel.getByTestId("command-center-input").fill("wombat");
     await expect(panel.getByTestId("command-center-search-error")).toHaveText(
@@ -201,63 +188,6 @@ test.describe("Archived Command Center tab and sidebar search", () => {
       "Error: Test archive search failure.",
       { timeout: 30_000 },
     );
-  });
-
-  test("restores archives from search and keeps the sidebar clear through undo, reload and retry", async ({
-    page,
-  }) => {
-    const repo = await seedCleanRepo("Still working");
-    const billing = await repo.addWorkspace("Billing cleanup");
-    const receipts = await repo.addWorkspace("Receipt export");
-    const drafts = await repo.addWorkspace("Draft notes");
-    const answerHeldUnarchive = await refuseFirstUnarchiveAndHoldSecond(page);
-    await gotoAppShell(page);
-
-    await test.step("nothing archived, no group", async () => {
-      await expect(liveRow(page, repo.workspaceId)).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
-    });
-
-    await test.step("archiving adds no permanent group under any grouping", async () => {
-      await archiveWorkspaceFromSidebar(page, billing);
-      for (const grouping of ["status", "none", "project"] as const) {
-        await selectSidebarGrouping(page, grouping);
-        await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
-      }
-    });
-
-    await test.step("undo restores the live row and search lists the other archives newest first", async () => {
-      await archiveInOrder(repo.client, [receipts]);
-      await archiveWorkspaceFromSidebar(page, drafts);
-      await undoButton(page).click();
-      await expect(liveRow(page, drafts)).toBeVisible({ timeout: 30_000 });
-      const panel = await openArchivedListFromSearch(page);
-      await expectArchivedList(panel, ["Receipt export", "Billing cleanup"]);
-      await expectResultTimesUncut(panel, 2);
-      await archivedResult(page, receipts).click();
-      await expectAppRoute(page, buildHostWorkspaceRoute(getServerId(), receipts));
-      await expect(archivedWorkspaceName(page)).toHaveText("Receipt export");
-      await page.reload();
-      await expect(archivedWorkspaceName(page)).toHaveText("Receipt export", { timeout: 30_000 });
-      await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
-    });
-
-    await test.step("a refused restore explains why and supports retry", async () => {
-      await openArchivedWorkspaceFromSidebar(page, billing);
-      await unarchiveButton(page).click();
-      await expect(page.getByTestId("workspace-recovery-error")).toContainText(
-        "Test unarchive failure.",
-      );
-      await expect(unarchiveButton(page)).toContainText("Retry");
-      await unarchiveButton(page).click();
-      await expect(unarchiveButton(page)).toContainText("Unarchiving");
-      answerHeldUnarchive();
-      await expect(liveRow(page, billing)).toBeVisible({ timeout: 30_000 });
-      await openArchivedWorkspaceFromSidebar(page, receipts);
-      await unarchiveFromArchivedScreen(page);
-      await expect(liveRow(page, receipts)).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
-    });
   });
 
   test("Enter unarchives from the archived screen, never with the press that opened it", async ({
@@ -289,7 +219,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     });
 
     await test.step("opening from the Archived tab keeps Enter ready on the recovery screen", async () => {
-      const panel = await openArchivedTabWithShortcut(page);
+      const panel = await openArchivedTabFromSidebarFooter(page);
       await archivedResult(page, billing).click();
       await expect(panel).not.toBeVisible();
       await expect(archivedWorkspaceName(page)).toHaveText("Billing cleanup", { timeout: 30_000 });
@@ -334,7 +264,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     async function openArchived(lateAnswers: readonly HeldArchiveAnswers[] = []) {
       for (const list of lateAnswers) list.hold();
       const stop = await recordCommandCenterFrames(page);
-      await openArchivedTabWithShortcut(page);
+      await openArchivedTabFromSidebarFooter(page);
       for (const list of lateAnswers) {
         await page.waitForTimeout(400);
         await expect(panel.getByTestId("command-center-archived-skeleton")).toBeVisible();
@@ -446,7 +376,7 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     await expect(liveRow(page, receipts)).toBeVisible({ timeout: 30_000 });
   });
 
-  test("a phone opens workspaces from the archive bin and keeps archive times whole in search", async ({
+  test("a phone opens Archived from More onto the Archived tab, shows the tapped workspace, and keeps archive times whole", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -457,17 +387,17 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     await gotoAppShell(page);
     await openMobileAgentSidebar(page);
 
-    await test.step("More opens archived workspaces, latest first", async () => {
-      await openArchivedWorkspacesFromPhoneMore(page);
-      await expect(page.locator('[data-testid^="archive-item-"]:visible')).toContainText([
-        "Receipt export",
-        "Billing cleanup",
-      ]);
+    await test.step("More opens Command Center directly on the Archived tab, latest first", async () => {
+      const panel = await openArchivedFromPhoneMore(page);
+      await expectCommandCenterTab(panel, "Archived");
+      await expectCommandCenterTabs(panel, ["All", "Workspaces", "Archived", "Actions"]);
+      await expectArchivedList(panel, ["Receipt export", "Billing cleanup"]);
+      await expectResultTimesUncut(panel, 2);
     });
 
     await test.step("one with a chat", async () => {
-      await page.getByTestId(`archive-item-${billing}`).getByText("Billing cleanup").click();
-      await expect(page.getByTestId("archive-bin")).toBeHidden();
+      await archivedResult(page, billing).click();
+      await expect(page.getByTestId("command-center-panel")).toBeHidden();
       await expectMobileAgentSidebarHidden(page);
       await expect(archivedWorkspaceName(page)).toHaveText("Billing cleanup", { timeout: 30_000 });
     });
@@ -475,8 +405,8 @@ test.describe("Archived Command Center tab and sidebar search", () => {
     await test.step("one without", async () => {
       await openMobileAgentSidebar(page);
       await expectMobileAgentSidebarVisible(page);
-      await openArchivedWorkspacesFromPhoneMore(page);
-      await page.getByTestId(`archive-item-${receipts}`).getByText("Receipt export").click();
+      await openArchivedFromPhoneMore(page);
+      await archivedResult(page, receipts).click();
       await expectMobileAgentSidebarHidden(page);
       await expect(archivedWorkspaceName(page)).toHaveText("Receipt export", { timeout: 30_000 });
     });
@@ -485,59 +415,9 @@ test.describe("Archived Command Center tab and sidebar search", () => {
       await openMobileAgentSidebar(page);
       await page.getByTestId("sidebar-search").filter({ visible: true }).click();
       const panel = page.getByTestId("command-center-panel");
-      await selectCommandCenterTab(panel, "Archived");
-      await expectArchivedList(panel, ["Receipt export", "Billing cleanup"]);
-      await expectResultTimesUncut(panel, 2);
       await panel.getByTestId("command-center-input").fill("Billing");
       await expectArchivedList(panel, ["Billing cleanup"]);
       await expectResultTimesUncut(panel, 1);
-    });
-  });
-
-  test("a group opened at the bottom shows its rows, and archive search keeps the scroll position", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 560 });
-    const repo = await seedCleanRepo("Pinned task 1");
-    await repo.client.setWorkspacePinned(repo.workspaceId, true);
-    for (let index = 2; index <= 5; index += 1) {
-      const pinned = await repo.addWorkspace(`Pinned task ${index}`);
-      await repo.client.setWorkspacePinned(pinned, true);
-    }
-    for (let index = 1; index <= 3; index += 1) {
-      await repo.addWorkspace(`Done task ${index}`);
-    }
-    const archived = await repo.addWorkspace("Old task");
-    await archiveInOrder(repo.client, [archived]);
-
-    await gotoAppShell(page);
-    await selectSidebarGrouping(page, "status");
-    const done = page.getByTestId("sidebar-status-group-done");
-    const lastDoneRow = page
-      .getByTestId("sidebar-status-group-rows-done")
-      .getByRole("button")
-      .last();
-
-    await test.step("a status group", async () => {
-      await done.click();
-      await expect(lastDoneRow).toHaveCount(0);
-      await scrollLiveList(page, "end");
-      await done.click();
-      await expect(lastDoneRow).toBeInViewport({ ratio: 1 });
-    });
-
-    await test.step("looking through archives preserves the list position", async () => {
-      await scrollLiveList(page, "end");
-      const offset = await liveListScrollOffset(page);
-      expect(offset).toBeGreaterThan(0);
-      await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
-      await expect(listCutOffFade(page)).toHaveCount(0);
-      const panel = await openArchivedListFromSearch(page);
-      await expectArchivedList(panel, ["Old task"]);
-      await page.keyboard.press("Escape");
-      await expect(panel).toBeHidden();
-      expect(await liveListScrollOffset(page)).toBe(offset);
-      await expect(listCutOffFade(page)).toHaveCount(0);
     });
   });
 });
@@ -579,7 +459,7 @@ metroTest(
         await expect(row).toHaveAttribute("aria-selected", "true");
         await expect(page.getByTestId("sidebar-archived-group")).toHaveCount(0);
 
-        const panel = await openArchivedTabWithShortcut(page);
+        const panel = await openArchivedTabFromSidebarFooter(page);
         await expectCommandCenterTab(panel, "Archived");
         await expect(panel.getByTestId("command-center-empty")).toHaveText(
           "No archived workspaces",

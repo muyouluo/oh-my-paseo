@@ -1,8 +1,6 @@
 import { useCallback, useMemo, type ComponentType, type ReactElement } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
-import Columns2 from "lucide-react-native/icons/columns-2";
-import Rows2 from "lucide-react-native/icons/rows-2";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import { withUnistyles } from "react-native-unistyles";
 import { useArchivedAgentsMenu } from "@/archived-agents";
@@ -90,52 +88,13 @@ function LaunchItemShortcut({ actionId }: { actionId: string }) {
   return keys ? <Shortcut chord={keys} /> : null;
 }
 
-export interface WorkspaceSplitActions {
-  right: () => void;
-  down: () => void;
-}
-
-const SplitRight = withUnistyles(Columns2);
-const SplitDown = withUnistyles(Rows2);
-const splitRightIcon = <SplitRight size={14} uniProps={mutedColorMapping} />;
-const splitDownIcon = <SplitDown size={14} uniProps={mutedColorMapping} />;
-const rightShortcut = <LaunchItemShortcut actionId="paseo/workspace.pane.split.right" />;
-const downShortcut = <LaunchItemShortcut actionId="paseo/workspace.pane.split.down" />;
-
-function SplitItems({ actions }: { actions: WorkspaceSplitActions }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        leading={splitRightIcon}
-        trailing={rightShortcut}
-        testID="workspace-split-pane-right"
-        onSelect={actions.right}
-      >
-        {t("workspace.tabs.actions.splitRight")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        leading={splitDownIcon}
-        trailing={downShortcut}
-        testID="workspace-split-pane-down"
-        onSelect={actions.down}
-      >
-        {t("workspace.tabs.actions.splitDown")}
-      </DropdownMenuItem>
-    </>
-  );
-}
-
 export function WorkspaceNewTabMenuContent({
   workspace,
   purpose,
   host,
   panePanelKinds,
   paneId,
-  split,
 }: {
-  split?: WorkspaceSplitActions;
   workspace: WorkspaceRef;
   purpose: WorkspaceTabLaunchPurpose;
   host: PaneHost;
@@ -168,7 +127,7 @@ export function WorkspaceNewTabMenuContent({
       side="bottom"
       align="start"
       offset={4}
-      minWidth={220}
+      minWidth={200}
       pages={archivedAgents.pages}
       testID="workspace-new-tab-menu"
     >
@@ -207,7 +166,6 @@ export function WorkspaceNewTabMenuContent({
           ) : null}
         </View>
       ))}
-      {split ? <SplitItems actions={split} /> : null}
     </DropdownMenuContent>
   );
 }

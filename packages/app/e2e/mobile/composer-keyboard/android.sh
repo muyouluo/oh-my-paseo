@@ -784,9 +784,9 @@ adb shell am start -a android.intent.action.VIEW -d "paseo://h/${SERVER_ID}/agen
 ad wait "text=\"${AGENT_TITLE}\"" 10000
 run_host chat
 ad keyboard dismiss || true
-ad press 'id="menu-button"' --settle
-ad wait "id=\"sidebar-new-chat-${SERVER_ID}:${workspace_id}\"" 10000
-ad press "id=\"sidebar-new-chat-${SERVER_ID}:${workspace_id}\"" --settle
+ad press 'id="workspace-tab-switcher-trigger"' --settle
+ad wait 'id="workspace-tab-switcher-new-agent"' 10000
+ad press 'id="workspace-tab-switcher-new-agent"' --settle
 # Only a draft offers to import a session.
 ad wait 'id="composer-import-agent-pill"' 10000
 run_host workspace-draft

@@ -515,7 +515,7 @@ function DevicesAccessSection({
     setPasswordSheetMode(null);
   }, []);
 
-  // COMPAT(daemonPasswordManagement): added in v0.20.0, remove gate after 2027-06-15.
+  // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
   const supportsPasswordManagement = serverInfo?.features?.daemonPasswordManagement === true;
   const canManagePassword =
     !serverInfo?.permissions ||

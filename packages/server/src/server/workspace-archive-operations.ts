@@ -26,7 +26,7 @@ interface PendingArchive {
 export type PendingRecoveryWaitResult = "none" | "settled" | "queued";
 
 type LaneEntry =
-  | ({ kind: "archiving"; force: boolean; impactRevision?: string } & PendingArchive)
+  | ({ kind: "archiving"; force: boolean } & PendingArchive)
   | {
       kind: "restoring";
       pendingArchive: PendingArchive | null;
@@ -89,13 +89,9 @@ export class WorkspaceArchiveOperations {
     workspaceId: string,
     run: (signal: AbortSignal) => Promise<ArchiveResult>,
     force = false,
-    impactRevision?: string,
   ): Promise<WorkspaceArchiveOutcome> {
     const current = this.lanes.get(workspaceId);
     if (current?.kind === "archiving") {
-      // A checked archive must never join a legacy operation that can remove files.
-      if (current.impactRevision !== impactRevision)
-        return Promise.reject(new Error("workspace_archive_changed"));
       if (current.force === force) return current.done;
       return Promise.reject(
         new Error("An archive with different force settings is already running."),
@@ -115,7 +111,7 @@ export class WorkspaceArchiveOperations {
         return { kind: "canceled", archivedAt: error.archivedAt };
       }
     })();
-    this.claim(workspaceId, { kind: "archiving", force, impactRevision, controller, done });
+    this.claim(workspaceId, { kind: "archiving", force, controller, done });
     return done;
   }
 

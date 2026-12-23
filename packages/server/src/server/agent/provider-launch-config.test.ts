@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -11,7 +11,6 @@ import {
   ProviderOverrideSchema,
   resolveProviderLaunch,
   resolveProviderCommandPrefix,
-  resolveWindowsProviderCommand,
   sanitizeProviderEnvOverlay,
   type ProviderRuntimeSettings,
 } from "./provider-launch-config.js";
@@ -190,36 +189,6 @@ describe("resolveProviderLaunch", () => {
 });
 
 describe("checkProviderLaunchAvailable", () => {
-  test.runIf(process.platform === "win32")(
-    "uses the working launcher when a broken PATH executable masks it",
-    async () => {
-      const root = makeTempDir();
-      const bin = path.join(root, "npm");
-      mkdirSync(bin);
-      const env = {
-        PATH: root,
-        PATHEXT: ".EXE;.CMD",
-        APPDATA: root,
-        LOCALAPPDATA: root,
-        USERPROFILE: root,
-      };
-      const marker = path.join(root, "probe");
-      const expected = path.join(bin, "pi.cmd");
-      writeFileSync(expected, `@echo ok > "${marker}"\r\n`);
-      expect(await resolveWindowsProviderCommand("pi", env)).toBe(expected);
-      expect(existsSync(marker)).toBe(false);
-      writeFileSync(path.join(root, "pi.exe"), "");
-      const availability = await checkProviderLaunchAvailable({
-        command: "pi",
-        source: "default",
-        args: [],
-        env,
-      });
-      expect(availability.resolvedPath).toBe(expected);
-      expect(await resolveWindowsProviderCommand("pi", env)).toBe(expected);
-    },
-  );
-
   test("reports available with a resolved path", async () => {
     const binDir = makeTempDir();
     const binary = createExecutable(binDir, "default-provider");

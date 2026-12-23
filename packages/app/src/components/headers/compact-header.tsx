@@ -33,8 +33,7 @@ interface CompactHeaderProps {
   inDesktopTitlebar?: boolean;
   /** Back button action. Defaults to navigating back. */
   onBack?: () => void;
-  title?: ReactNode;
-  titleIcon?: ReactNode;
+  title?: string;
   titleTestID?: string;
   /** A line under the title. */
   subtitle?: ReactNode;
@@ -59,7 +58,6 @@ export function CompactHeader({
   inDesktopTitlebar = false,
   onBack,
   title,
-  titleIcon,
   titleTestID,
   subtitle,
   loading = false,
@@ -98,7 +96,6 @@ export function CompactHeader({
               <View style={styles.island}>
                 {navigation === "menu" ? <SidebarMenuToggle /> : <BackButton onBack={onBack} />}
               </View>
-              {!loading && titleIcon}
               <View style={styles.titleGroup}>
                 <CompactHeaderTitle
                   loading={loading}
@@ -170,12 +167,9 @@ function BackButton({ onBack }: { onBack?: () => void }) {
 const styles = StyleSheet.create((theme) => ({
   chromeContainer: {
     position: "relative",
-    backgroundColor: theme.colors.surface0,
   },
   root: {
     paddingHorizontal: theme.spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
   },
   row: {
     flexDirection: "row",
@@ -209,15 +203,15 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
   },
   title: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.semibold,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
     textAlign: "left",
   },
   // A title without a subtitle has the header to itself, so it reads one step larger.
   singleLineTitle: {
     fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.semibold,
+    fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
     textAlign: "left",
   },

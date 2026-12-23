@@ -1,16 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useEffect, useState } from "react";
 import { subscribeToRelativeTimeTick, type TickResolution } from "@/utils/relative-time-ticker";
-import {
-  describeAge,
-  describeCompactTimeAgo,
-  describeTimeAgo,
-  type RelativeTimeLabel,
-} from "@/utils/time";
+import { describeCompactTimeAgo, describeTimeAgo, type RelativeTimeLabel } from "@/utils/time";
 
 /** A prose relative timestamp ("5m ago") that keeps itself current. See `useCompactTimeAgo`. */
 export function useTimeAgo(date: Date | null): string {
-  return useLocalizedTimeLabel(date, false);
+  return useRelativeTimeLabel(date, describeTimeAgo);
 }
 
 /**
@@ -30,33 +24,7 @@ export function useTimeAgo(date: Date | null): string {
  *   never changes again.
  */
 export function useCompactTimeAgo(date: Date | null): string {
-  return useLocalizedTimeLabel(date, true);
-}
-
-const elapsedKeys = {
-  minute: { compact: "workbench.minuteShort", prose: "devices.time.minutesAgo" },
-  hour: { compact: "workbench.hourShort", prose: "devices.time.hoursAgo" },
-  day: { compact: "workbench.dayShort", prose: "devices.time.daysAgo" },
-} as const;
-
-function useLocalizedTimeLabel(date: Date | null, compact: boolean): string {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en";
-  const describe = useCallback(
-    (source: Date): RelativeTimeLabel => {
-      if (locale.startsWith("en")) {
-        return compact ? describeCompactTimeAgo(source) : describeTimeAgo(source);
-      }
-      const age = describeAge(source, new Date(), locale);
-      if (age.kind === "date") return { label: age.value, resolution: age.resolution };
-      if (age.kind === "now")
-        return { label: t("devices.time.justNow"), resolution: age.resolution };
-      const key = elapsedKeys[age.resolution][compact ? "compact" : "prose"];
-      return { label: t(key, { count: age.count }), resolution: age.resolution };
-    },
-    [compact, locale, t],
-  );
-  return useRelativeTimeLabel(date, describe);
+  return useRelativeTimeLabel(date, describeCompactTimeAgo);
 }
 
 function useRelativeTimeLabel(

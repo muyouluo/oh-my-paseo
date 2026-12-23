@@ -93,67 +93,6 @@ describe("collapseTurns", () => {
     expect([...expanded.nestedItemIds]).toEqual(["acknowledgment", "call"]);
   });
 
-  it("keeps completed grouped edits available without exposing failed, empty or plugin-rendered changes", () => {
-    const change = (id: string, after: string) => {
-      const call = shell(id);
-      if (call.payload.source !== "agent") throw new Error("Expected agent tool");
-      call.payload.data.detail = {
-        type: "edit",
-        filePath: "src/a.ts",
-        oldString: "before",
-        newString: after,
-      };
-      return call;
-    };
-    const a = change("a", "first");
-    const b = change("b", "second");
-    const failed = change("failed", "rejected");
-    if (failed.payload.source !== "agent") throw new Error("Expected agent tool");
-    failed.payload.data.status = "failed";
-    const write = shell("created");
-    if (write.payload.source !== "agent") throw new Error("Expected agent tool");
-    write.payload.data.detail = { type: "write", filePath: "src/b.ts", content: "created" };
-    const custom = { ...pluginReply("card"), source: change("custom", "plugin only") };
-    const items = [user("u1"), a, failed, write, custom, change("same", "before"), reply("done")];
-    const grouped = { getGroupedCalls: (id: string) => (id === "a" ? [a, b] : undefined) };
-    const first = collapse(items, grouped);
-    const row = first.summaryRowsByHostId.get("u1");
-    expect(row?.changes?.map((entry) => entry.id)).toEqual(["a", "b", "created"]);
-    expect(row?.failedCount).toBe(1);
-    const again = collapse(items, {
-      ...grouped,
-      previousSummaryRowsByHostId: first.summaryRowsByHostId,
-    });
-    expect(again.summaryRowsByHostId.get("u1")).toBe(row);
-    const updated = collapse(items, {
-      getGroupedCalls: (id) => (id === "a" ? [a, change("b", "revised")] : undefined),
-      previousSummaryRowsByHostId: first.summaryRowsByHostId,
-    });
-    expect(updated.summaryRowsByHostId.get("u1")?.changes?.[1]?.detail).toMatchObject({
-      newString: "revised",
-    });
-  });
-
-  it("keeps warnings and errors visible in a folded turn", () => {
-    const issue = {
-      kind: "notification",
-      sourceType: "error",
-      level: "error",
-      id: "error",
-      timestamp: at,
-      message: "Disconnected",
-    } as const;
-    const result = collapse([
-      user("p"),
-      shell("call"),
-      issue,
-      { ...issue, level: "warning", id: "warn" },
-      reply("done"),
-    ]);
-    expect(ids(result.tail)).toEqual(["p", "turn-summary:p", "error", "warn", "done"]);
-    expect(result.hostIdByHiddenRowId.has("error")).toBe(false);
-  });
-
   it("folds intermediate plugin replies even without tool calls", () => {
     const result = collapse([user("prompt"), pluginReply("intermediate"), pluginReply("final")]);
     expect(ids(result.tail)).toEqual(["prompt", "turn-summary:prompt", "math/final/0"]);
@@ -271,7 +210,6 @@ describe("collapseTurns", () => {
       timestamp: at,
       expanded: false,
       tools: expect.objectContaining({ commandCount: 2 }),
-      operationCount: 2,
     });
     expect(result.summaryRowsByHostId.get("u1")).toBe(result.tail[1]);
     expect(result.hostIdByFoldedMessageId.get("early")).toBe("u1");

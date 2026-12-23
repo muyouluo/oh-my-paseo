@@ -10,7 +10,6 @@ import {
   openProjectViaDaemon,
   openStartingRefPicker,
   selectBranchInPicker,
-  submitNewWorkspaceEmpty,
 } from "../support/helpers/new-workspace";
 import { expectNoTruncation } from "../support/helpers/no-truncation";
 import { createTempGitRepo } from "../support/helpers/workspace";
@@ -47,70 +46,6 @@ test.describe("New workspace isolation memory", () => {
     await client?.close().catch(() => undefined);
   });
 
-  test("names a local workspace at creation and keeps its branch in the menu", async ({
-    page,
-  }, info) => {
-    const serverId = getServerId();
-    const repo = await createTempGitRepo("named-workspace-", { branches: ["main"] });
-    try {
-      const project = await openProjectViaDaemon(client, repo.path);
-      localWorkspaceIds.add(project.workspaceId);
-      await gotoAppShell(page);
-      await waitForSidebarHydration(page);
-      await openNewWorkspaceComposer(page, project);
-      await page.getByTestId("new-workspace-name-toggle").click();
-      const name = page.getByTestId("new-workspace-name");
-      await expect(name).toHaveValue("");
-      await name.fill("  首页改版  ");
-      await name.press("Enter");
-      await expect(page.getByRole("textbox", { name: "Message agent..." })).toBeFocused();
-      await page.screenshot({ path: info.outputPath("workspace-name.png") });
-      await submitNewWorkspaceEmpty(page);
-      const created = await assertNewWorkspaceSidebarAndHeader(page, {
-        serverId,
-        client,
-        previousWorkspaceId: project.workspaceId,
-        projectDisplayName: project.projectDisplayName,
-      });
-      localWorkspaceIds.add(created.workspaceId);
-      expect(created.workspaceName).toBe("首页改版");
-      await expect(
-        page.getByTestId(`sidebar-workspace-row-${serverId}:${created.workspaceId}`),
-      ).toContainText("首页改版");
-      await expect(
-        page.getByTestId("workspace-header-branch").filter({ visible: true }),
-      ).toHaveText("main");
-      await page.getByTestId("workspace-header-menu-trigger").filter({ visible: true }).click();
-      await expect(page.getByTestId("workspace-header-menu")).toContainText("main");
-      await expect(page.getByTestId("workspace-header-copy-branch-name")).toBeVisible();
-      await page.getByTestId("workspace-header-copy-branch-name").hover();
-      await page.screenshot({ path: info.outputPath("workspace-menu.png") });
-      await page.keyboard.press("Escape");
-      await openNewWorkspaceComposer(page, project);
-      await expect(name).toHaveCount(0);
-      await page.getByTestId("new-workspace-name-toggle").click();
-      await expect(name).toHaveValue("");
-      await page.setViewportSize({ width: 390, height: 844 });
-      await expect(name).toBeInViewport();
-      await page.screenshot({ path: info.outputPath("workspace-phone.png") });
-      await name.fill("   ");
-      await submitNewWorkspaceEmpty(page);
-      const automatic = await assertNewWorkspaceSidebarAndHeader(page, {
-        serverId,
-        client,
-        previousWorkspaceId: created.workspaceId,
-        projectDisplayName: project.projectDisplayName,
-        assertSidebarRow: false,
-        assertHeader: false,
-      });
-      localWorkspaceIds.add(automatic.workspaceId);
-      expect(automatic.workspaceName.trim()).not.toBe("");
-      expect(automatic.workspaceName).not.toBe("首页改版");
-    } finally {
-      await repo.cleanup();
-    }
-  });
-
   test("remembers the worktree isolation choice after creating a workspace", async ({ page }) => {
     const serverId = getServerId();
     const tempRepo = await createTempGitRepo("isolation-memory-", { branches: ["main", "dev"] });
@@ -128,9 +63,6 @@ test.describe("New workspace isolation memory", () => {
         projectDisplayName: openedProject.projectDisplayName,
       });
       await expectWorkspaceIsolationSelected(page, "local");
-      await page.getByTestId("new-workspace-name-toggle").click();
-      const name = page.getByTestId("new-workspace-name");
-      await name.fill("Release review");
       await page.getByTestId("workspace-create-isolation-trigger").click();
       const isolationPopup = page.getByTestId("combobox-desktop-container").last();
       await expect(isolationPopup).toBeVisible({ timeout: 30_000 });
@@ -154,7 +86,6 @@ test.describe("New workspace isolation memory", () => {
         projectDisplayName: openedProject.projectDisplayName,
       });
       createdWorktreeDirectories.add(createdWorkspace.workspaceDirectory);
-      expect(createdWorkspace.workspaceName).toBe("Release review");
 
       // Second visit (fresh mount of /new): the worktree choice must stick.
       await openNewWorkspaceComposer(page, {
@@ -162,9 +93,6 @@ test.describe("New workspace isolation memory", () => {
         projectDisplayName: openedProject.projectDisplayName,
       });
       await expectWorkspaceIsolationSelected(page, "worktree");
-      await expect(name).toHaveCount(0);
-      await page.getByTestId("new-workspace-name-toggle").click();
-      await expect(name).toHaveValue("");
     } finally {
       await tempRepo.cleanup();
     }

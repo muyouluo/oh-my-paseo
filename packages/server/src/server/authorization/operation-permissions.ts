@@ -266,9 +266,6 @@ const INBOUND_PERMISSION = {
   "workspace.archive.list.request": ["workspace.read", "hub.execute"],
   "workspace.archive.sync.request": ["workspace.read", "hub.execute"],
   "workspace.recovery.restore.request": ["workspace.manage", "hub.execute"],
-  "workspace.archive.apply.request": "workspace.manage",
-  "workspace.worktree.clean.request": "workspace.manage",
-  "workspace.records.delete.request": "workspace.manage",
   "workspace.archive.undo.request": ["workspace.manage", "hub.execute"],
   "workspace.script.list.request": "workspace.read",
   "workspace.script.start.request": "workspace.write",
@@ -567,9 +564,6 @@ const OUTBOUND_PERMISSION = {
   "workspace.archive.sync.response": ["workspace.read", "hub.execute"],
   "workspace.archive.update": ["workspace.read", "hub.execute"],
   "workspace.recovery.restore.response": ["workspace.manage", "hub.execute"],
-  "workspace.archive.apply.response": "workspace.manage",
-  "workspace.worktree.clean.response": "workspace.manage",
-  "workspace.records.delete.response": "workspace.manage",
   "workspace.archive.undo.response": ["workspace.manage", "hub.execute"],
   "workspace.script.list.response": "workspace.read",
   "workspace.script.start.response": "workspace.write",
@@ -585,31 +579,13 @@ const OUTBOUND_PERMISSION = {
   write_project_config_response: "workspace.write",
 } as const satisfies Record<OutboundOperation, PermissionRequirement>;
 
-export function requiredPermissionForInbound(
-  message: Pick<SessionInboundMessage, "type">,
-): PermissionRequirement {
-  // A preview for checked archive includes terminal and pending-permission counts, unlike
-  // the upstream batch warnings that share its message type.
-  if (
-    message.type === "workspace.archive.inspect.request" &&
-    "workspaceId" in message &&
-    message.workspaceId !== undefined
-  ) {
-    return "workspace.manage";
-  }
-  return INBOUND_PERMISSION[message.type];
+export function requiredPermissionForInbound(operation: InboundOperation): PermissionRequirement {
+  return INBOUND_PERMISSION[operation];
 }
 
 export function requiredPermissionForOutbound(
   message: SessionOutboundMessage,
 ): PermissionRequirement {
-  if (
-    message.type === "workspace.archive.inspect.response" &&
-    message.payload &&
-    "impact" in message.payload
-  ) {
-    return "workspace.manage";
-  }
   // The legacy status envelope carries both agent RPC results and daemon configuration.
   if (
     message.type === "status" &&

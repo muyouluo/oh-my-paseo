@@ -52,8 +52,7 @@ interface HoverCardContextValue {
   contentRef: RefObject<View | null>;
   closing: boolean;
   finishClose: () => void;
-  onTriggerEnter: () => void;
-  onTriggerPress?: () => void;
+  openNow: () => void;
   scheduleClose: () => void;
   /** Keeps the card open while the pointer is on it, where no DOM safe zone tracks the pointer. */
   contentPointerHandlers: { onPointerEnter: () => void; onPointerLeave: () => void } | null;
@@ -73,31 +72,29 @@ const HoverCardContext = createContext<HoverCardContextValue | null>(null);
  * </HoverCard>
  * ```
  */
-interface HoverCardProps {
+export function HoverCard({
+  disabled = false,
+  children,
+}: {
   /** Closes the card and keeps it closed, e.g. while its trigger is dragged. */
   disabled?: boolean;
-  /** Pointer dwell time. Keyboard users still get the details on focus. */
-  openDelayMs?: number;
-  /** Pressing a navigational trigger consumes its preview, even if the pointer stays put. */
-  dismissOnPress?: boolean;
   children: ReactNode;
-}
-
-export function HoverCard(props: HoverCardProps): ReactNode {
+}): ReactNode {
   const { finePointer } = usePointerCapabilities();
-  if (!finePointer) return props.children;
-  return <PointerHoverCard {...props} />;
+  if (!finePointer) return children;
+  return <PointerHoverCard disabled={disabled}>{children}</PointerHoverCard>;
 }
 
 // The focus tracking, keyboard opening, scroll detaching and safe zone below read the DOM, so they
 // run on the web only. The GPUI desktop client opens and closes the card from pointer events and
 // closes it with Escape.
 function PointerHoverCard({
-  disabled = false,
-  openDelayMs = 0,
-  dismissOnPress = false,
+  disabled,
   children,
-}: HoverCardProps): ReactElement {
+}: {
+  disabled: boolean;
+  children: ReactNode;
+}): ReactElement {
   const layer = useOverlayLayer("floating");
   const panelActive = useRetainedPanelActive();
   const enabled = !disabled && panelActive;
@@ -107,17 +104,9 @@ function PointerHoverCard({
   // Remove the portal in the inactive commit before the retained tab freezes.
   const isOpen = enabled && phase === "open";
   const isClosing = isWeb && enabled && phase === "closing";
-  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const graceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Read when focus arrives: by focusout the element losing focus no longer matches :focus-visible.
   const keyboardFocusedRef = useRef(false);
-
-  const cancelOpen = useCallback(() => {
-    if (openTimerRef.current !== null) {
-      clearTimeout(openTimerRef.current);
-      openTimerRef.current = null;
-    }
-  }, []);
 
   const clearGraceTimer = useCallback(() => {
     if (graceTimerRef.current) {
@@ -141,33 +130,30 @@ function PointerHoverCard({
   }, [focusInside]);
 
   const closeWithFade = useCallback(() => {
-    cancelOpen();
     clearGraceTimer();
     if (!isWeb) {
       setPhase("closed");
       return;
     }
     setPhase((current) => (current === "open" ? "closing" : current));
-  }, [cancelOpen, clearGraceTimer]);
+  }, [clearGraceTimer]);
 
   const finishClose = useCallback(() => {
     setPhase((current) => (current === "closing" ? "closed" : current));
   }, []);
 
   const scheduleClose = useCallback(() => {
-    cancelOpen();
-    if (!isOpen || keyboardFocusInside() || graceTimerRef.current) return;
+    if (keyboardFocusInside() || graceTimerRef.current) return;
     graceTimerRef.current = setTimeout(() => {
       graceTimerRef.current = null;
       if (!keyboardFocusInside()) closeWithFade();
     }, CLOSE_GRACE_MS);
-  }, [cancelOpen, closeWithFade, isOpen, keyboardFocusInside]);
+  }, [closeWithFade, keyboardFocusInside]);
 
   const closeNow = useCallback(() => {
-    cancelOpen();
     clearGraceTimer();
     setPhase("closed");
-  }, [cancelOpen, clearGraceTimer]);
+  }, [clearGraceTimer]);
 
   const releaseLayer = useCallback(() => {
     if (openCardCloseByLayer.get(layer) === closeWithFade) {
@@ -176,22 +162,13 @@ function PointerHoverCard({
   }, [closeWithFade, layer]);
 
   const openNow = useCallback(() => {
-    cancelOpen();
     clearGraceTimer();
     if (!enabled) return;
     const openSibling = openCardCloseByLayer.get(layer);
     if (openSibling && openSibling !== closeWithFade) openSibling();
     openCardCloseByLayer.set(layer, closeWithFade);
     setPhase("open");
-  }, [cancelOpen, clearGraceTimer, closeWithFade, enabled, layer]);
-
-  const onTriggerEnter = useCallback(() => {
-    if (!enabled) return;
-    clearGraceTimer();
-    if (isOpen || openTimerRef.current !== null) return;
-    if (openDelayMs <= 0) openNow();
-    else openTimerRef.current = setTimeout(openNow, openDelayMs);
-  }, [clearGraceTimer, enabled, isOpen, openDelayMs, openNow]);
+  }, [clearGraceTimer, closeWithFade, enabled, layer]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -266,7 +243,7 @@ function PointerHoverCard({
       const target = event.target as Element;
       keyboardFocusedRef.current = target.matches(":focus-visible");
       if (trigger.contains(target)) {
-        if (!dismissOnPress || keyboardFocusedRef.current) openNow();
+        openNow();
       } else if ((contentRef.current as unknown as HTMLElement | null)?.contains(target)) {
         clearGraceTimer();
       }
@@ -284,10 +261,6 @@ function PointerHoverCard({
       }
     };
     const activateClosedTrigger = (event: KeyboardEvent) => {
-      if (dismissOnPress && (event.key === "Enter" || event.key === " ")) {
-        closeNow();
-        return;
-      }
       if (
         !isOpen &&
         !event.defaultPrevented &&
@@ -303,30 +276,16 @@ function PointerHoverCard({
     document.addEventListener("focusin", focusEntered);
     document.addEventListener("focusout", focusLeft);
     trigger.addEventListener("keydown", activateClosedTrigger);
-    if (dismissOnPress) trigger.addEventListener("click", closeNow, true);
-    window.addEventListener("blur", closeNow);
     document.addEventListener("scroll", scrolled, true);
     window.addEventListener("resize", closeWithFade);
     return () => {
       document.removeEventListener("focusin", focusEntered);
       document.removeEventListener("focusout", focusLeft);
       trigger.removeEventListener("keydown", activateClosedTrigger);
-      if (dismissOnPress) trigger.removeEventListener("click", closeNow, true);
-      window.removeEventListener("blur", closeNow);
       document.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", closeWithFade);
     };
-  }, [
-    clearGraceTimer,
-    closeNow,
-    closeWithFade,
-    dismissOnPress,
-    enabled,
-    isOpen,
-    keyPressed,
-    openNow,
-    scheduleClose,
-  ]);
+  }, [clearGraceTimer, closeWithFade, enabled, isOpen, keyPressed, openNow, scheduleClose]);
 
   // The fixed web overlay does not move with the workspace when a sidebar slides.
   useLayoutEffect(() => {
@@ -372,11 +331,10 @@ function PointerHoverCard({
   releaseLayerRef.current = releaseLayer;
   useEffect(
     () => () => {
-      cancelOpen();
       clearGraceTimer();
       releaseLayerRef.current();
     },
-    [cancelOpen, clearGraceTimer],
+    [clearGraceTimer],
   );
 
   const contentPointerHandlers = useMemo(
@@ -393,8 +351,7 @@ function PointerHoverCard({
       contentRef,
       closing: isClosing,
       finishClose,
-      onTriggerEnter,
-      onTriggerPress: dismissOnPress ? closeNow : undefined,
+      openNow,
       scheduleClose,
       contentPointerHandlers,
     }),
@@ -404,9 +361,7 @@ function PointerHoverCard({
       layer,
       setTriggerRef,
       finishClose,
-      onTriggerEnter,
-      dismissOnPress,
-      closeNow,
+      openNow,
       scheduleClose,
       contentPointerHandlers,
     ],
@@ -442,8 +397,7 @@ export function HoverCardTrigger({
       accessibilityRole={focusable ? "button" : undefined}
       accessibilityLabel={accessibilityLabel}
       collapsable={false}
-      onPointerEnter={ctx.onTriggerEnter}
-      onPointerDown={ctx.onTriggerPress}
+      onPointerEnter={ctx.openNow}
       onPointerLeave={ctx.scheduleClose}
     >
       {children}

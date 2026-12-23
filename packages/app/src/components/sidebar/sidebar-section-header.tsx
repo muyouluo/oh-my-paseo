@@ -1,7 +1,5 @@
 import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { StyleSheet } from "react-native-unistyles";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { PressRow } from "@/components/ui/press-row";
@@ -10,7 +8,7 @@ import {
   SidebarInlineChevron,
   sidebarGroupStyles,
 } from "@/components/sidebar/sidebar-group-header";
-import { bySizing, controlSizingForLayout } from "@/components/ui/control-geometry";
+import { controlSizingForLayout } from "@/components/ui/control-geometry";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import {
   SIDEBAR_CONTENT_END_INSET,
@@ -38,14 +36,15 @@ const EDGE_INSET = 16;
 /**
  * The header of a sidebar section: Pinned, Workspaces and Archived. A rule runs edge to edge on
  * top of it, the title and actions sit on the rows' outer rails, and the whole bar collapses or
- * expands its section. Hover brightens the title and icon.
+ * expands its section. Hover brightens the title and icon, and shows the chevron.
  *
  * `ruled={false}` is for the first section, where the nav separator already draws the line.
  * Touch-sized there are no rules: the title sits low in the bar, and space set on the visible ink
  * sets the sections apart (see `sidebar-metrics`). `actions` sit on the right edge and take their own presses.
  *
- * The inline chevron stays next to the title so the fold target is visible even without
- * hover. Archived uses a trailing chevron on the right edge of its dock.
+ * `chevron` places the fold indicator: `afterTitle` follows the title (hover-revealed on pointer,
+ * always shown on touch) so `actions` sit directly on the trailing glyph rail; `trailing` puts it
+ * on the right edge, always shown, for a section with no actions there, such as Archived.
  *
  * `opens="up"` is for a section whose body sits above its bar, so the bar stays under the pointer
  * that opened it: open, the chevron points up at the rows. Render it after its body in reading
@@ -61,6 +60,7 @@ export function SidebarSectionHeader({
   actions,
   chevron = "afterTitle",
   opens = "down",
+  peek = false,
   testID,
 }: {
   title: string;
@@ -71,9 +71,10 @@ export function SidebarSectionHeader({
   /** When false, a ruled header keeps its 1pt rule height as transparent space. */
   showRule?: boolean;
   actions?: ReactNode;
-  /** "only" keeps the accessible name but gives the visible space to the view switcher. */
-  chevron?: "afterTitle" | "trailing" | "only";
+  chevron?: "afterTitle" | "trailing";
   opens?: "down" | "up";
+  /** Folded, a row still shows under the bar, such as the open workspace. */
+  peek?: boolean;
   testID: string;
 }) {
   const revealsWithoutHover = useRevealsWithoutHover();
@@ -86,21 +87,15 @@ export function SidebarSectionHeader({
 
   const sizing = controlSizingForLayout(useIsCompactFormFactor());
   const hitSlop = useMemo(() => sectionHeaderHitSlop(sizing), [sizing]);
-  const iconOnly = chevron === "only";
+  const chevronAfterTitle = chevron === "afterTitle" && (hovered || revealsWithoutHover);
   const actionSlot = useMemo(
     () =>
       actions ? (
-        <View
-          style={[
-            styles.actions,
-            iconOnly && styles.viewActions,
-            chevron === "trailing" && styles.actionsBesideChevron,
-          ]}
-        >
+        <View style={[styles.actions, chevron === "trailing" && styles.actionsBesideChevron]}>
           {actions}
         </View>
       ) : null,
-    [actions, chevron, iconOnly],
+    [actions, chevron],
   );
   const trailingChevron = useMemo(
     () =>
@@ -122,10 +117,10 @@ export function SidebarSectionHeader({
 
   // Hover is the press target's own: an action's menu is a portal that React counts as inside the
   // header, so a hover tracked on the row stays lit when that menu closes away from the pointer.
-  const sectionStyle = [headerStyle, opens === "down" && collapsed && styles.foldedTail];
-  const toggle = (
+  return (
     <PressRow
-      style={iconOnly ? styles.foldToggle : sectionStyle}
+      // A bar under its body is a dock's, which its own edge sets apart.
+      style={[headerStyle, opens === "down" && collapsed && !peek && styles.foldedTail]}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={accessibilityState}
@@ -137,42 +132,27 @@ export function SidebarSectionHeader({
       highlightStyle={sidebarGroupStyles.headerPressed}
       pressTestID={testID}
       contentStyle={styles.content}
-      actions={iconOnly ? null : actionSlot}
+      actions={actionSlot}
       trailing={trailingChevron}
     >
-      {!iconOnly && icon ? (
+      {icon ? (
         <View style={styles.iconSlot} aria-hidden>
           <DensityIcon icon={icon} size="sm" color={tone} />
         </View>
       ) : null}
       {/* The press target carries the title and state; a screen reader reads the header once. */}
-      {iconOnly ? (
-        <View style={styles.foldIcon} aria-hidden testID={`${testID}-chevron`}>
-          <DensityIcon icon={collapsed ? ChevronRight : ChevronDown} size="sm" color={tone} />
-        </View>
-      ) : (
-        <Text
-          style={lit ? styles.titleLit : styles.title}
-          numberOfLines={1}
-          aria-hidden
-          testID={`${testID}-title`}
-        >
-          {title}
-        </Text>
-      )}
-      {chevron === "afterTitle" ? (
+      <Text
+        style={lit ? styles.titleLit : styles.title}
+        numberOfLines={1}
+        aria-hidden
+        testID={`${testID}-title`}
+      >
+        {title}
+      </Text>
+      {chevronAfterTitle ? (
         <SidebarInlineChevron collapsed={collapsed} opens={opens} testID={`${testID}-chevron`} />
       ) : null}
     </PressRow>
-  );
-  // Keep the fold button and the view switcher side by side. A full-width target under
-  // the switcher put its centre (and its keyboard focus outline) behind another button.
-  if (!iconOnly) return toggle;
-  return (
-    <View style={[sectionStyle, styles.withActions]}>
-      {toggle}
-      {actionSlot}
-    </View>
   );
 }
 
@@ -197,24 +177,6 @@ const styles = StyleSheet.create((theme) => {
   } as const;
   return {
     header,
-    withActions: {
-      paddingLeft: 0,
-    },
-    viewActions: { flex: 1, minWidth: 0 },
-    foldToggle: {
-      width: bySizing({ pointer: 32, touch: 40 }),
-      marginLeft: bySizing({ pointer: 8, touch: 4 }),
-      height: header.height,
-      justifyContent: "center",
-      alignItems: "center",
-      borderRadius: theme.borderRadius.lg,
-    },
-    foldIcon: {
-      width: title.lineHeight,
-      height: title.lineHeight,
-      justifyContent: "center",
-      alignItems: "center",
-    },
     ruledHeader: {
       ...header,
       height: SIDEBAR_RULED_SECTION_HEADER_HEIGHT,

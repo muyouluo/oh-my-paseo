@@ -34,10 +34,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { builtinSidebarNavIcon, builtinSidebarNavLabelKey } from "@/sidebar-nav";
 import { useUsageDisplay } from "./display";
 import { useSidebarUsageHost } from "./hosts";
-import { useAntigravityRefresh, useUsageHostReports } from "./queries";
-import { UsageRefreshButton } from "./refresh-button";
-import { useRelativeTimeTick } from "./use-relative-time-tick";
-import type { UsageReportEntry } from "./types";
+import { useUsageHostReports } from "./queries";
 import { UsageSourceIcon } from "./source-icon";
 import { UsageMeter } from "./meter";
 import {
@@ -66,7 +63,7 @@ const ENTRY_ICON_SIZE = { touch: "md", pointer: "sm" } as const;
 const errorIconColor = (theme: Theme) => ({ color: theme.colors.statusDanger });
 
 /** What the sidebar Usage item shows, from its host's reports and the user's pins. */
-function useUsageSidebarItemState() {
+function useUsageSidebarItemState(): UsageSidebarItemState {
   const { t } = useTranslation();
   const active = useRetainedPanelActive();
   const isAppVisible = useAppVisible();
@@ -75,21 +72,15 @@ function useUsageSidebarItemState() {
     serverId: host.serverId,
     shouldPoll: active && isAppVisible,
   });
-  const { display, preferences } = useUsageDisplay(reports);
-  const antigravity = useMemo(
-    () => reports.filter((entry) => entry.sourceId === "antigravity" && display.isCardOn(entry)),
-    [reports, display],
-  );
-  const now = useRelativeTimeTick({ enabled: active && isAppVisible && antigravity.length > 0 });
+  const { preferences } = useUsageDisplay(reports);
   const sources = useMemo(
-    () => resolvePinnedUsage(reports, preferences, t, now),
-    [preferences, reports, t, now],
+    () => resolvePinnedUsage(reports, preferences, t),
+    [preferences, reports, t],
   );
-  const state = useMemo(
+  return useMemo(
     () => resolveUsageSidebarItem({ hostPending: host.pending, reportsSettled: settled, sources }),
     [host.pending, settled, sources],
   );
-  return { state, serverId: host.serverId, antigravity };
 }
 
 /**
@@ -107,16 +98,9 @@ function useTypographyKey(): string {
 
 export function UsageSidebarItem() {
   const { t } = useTranslation();
-  const { state, serverId, antigravity } = useUsageSidebarItemState();
+  const state = useUsageSidebarItemState();
   const openUsage = useOpenSidebarUsage();
   const typographyKey = useTypographyKey();
-  const trailing = useMemo(
-    () =>
-      serverId && antigravity.length > 0 ? (
-        <AntigravityRefresh key={serverId} serverId={serverId} entries={antigravity} />
-      ) : null,
-    [serverId, antigravity],
-  );
   return (
     <UsageItemButton
       label={t(builtinSidebarNavLabelKey("usage"))}
@@ -124,31 +108,7 @@ export function UsageSidebarItem() {
       errorLabel={t("providerUsage.refreshFailed")}
       onPress={openUsage}
       typographyKey={typographyKey}
-      trailing={trailing}
     />
-  );
-}
-
-function AntigravityRefresh({
-  serverId,
-  entries,
-}: {
-  serverId: string;
-  entries: UsageReportEntry[];
-}) {
-  const { t } = useTranslation();
-  const { refresh, busy, failed } = useAntigravityRefresh(serverId, entries);
-  const label = `${t("providerUsage.refresh")} Antigravity`;
-  return (
-    <>
-      {failed ? <ThemedTriangleAlert size={12} uniProps={errorIconColor} /> : null}
-      <UsageRefreshButton
-        label={failed ? `${t("providerUsage.refreshFailed")} · ${label}` : label}
-        busy={busy}
-        onRefresh={refresh}
-        testID="sidebar-antigravity-refresh"
-      />
-    </>
   );
 }
 
@@ -442,14 +402,12 @@ export const UsageItemButton = memo(function UsageItemButton({
   errorLabel,
   onPress,
   typographyKey = "",
-  trailing,
 }: {
   label: string;
   state: UsageSidebarItemState;
   errorLabel: string;
   onPress: () => void;
   typographyKey?: string;
-  trailing?: ReactNode;
 }) {
   const entry = state.kind === "entry";
   const sources = state.kind === "summary" ? state.sources : NO_SOURCES;
@@ -491,7 +449,6 @@ export const UsageItemButton = memo(function UsageItemButton({
       >
         {entry ? renderEntry : <UsageSummaryLine measure={measure} line={line} lines={lines} />}
       </PressHighlight>
-      {trailing}
       <UsageSummaryMeasureCopies sources={sources} measure={measure} />
     </View>
   );
@@ -574,13 +531,10 @@ const PinnedUsageLine = memo(function PinnedUsageLine({
 const styles = StyleSheet.create((theme) => ({
   container: {
     width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
     overflow: "hidden",
   },
   trigger: {
-    flex: 1,
-    minWidth: 0,
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     overflow: "hidden",

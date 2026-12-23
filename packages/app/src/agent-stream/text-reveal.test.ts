@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   advanceTextReveal,
-  createClosingFenceFilter,
   beginTextReveal,
   clampToSafeRevealBoundary,
   completeTextReveal,
@@ -307,19 +306,6 @@ describe("a closing fence still being typed", () => {
       expect(visibleRevealedText(beginTextReveal(text), { streaming: true })).toBe(text);
     },
   );
-
-  it("shares a partial line only while its full Markdown context matches", () => {
-    const filter = createClosingFenceFilter();
-    const body = "~~~txt\ncode\n";
-    expect(filter(body + "~")).toBe(body);
-    expect(filter(body + "~~")).toBe(body);
-    expect(filter(body + "~~~")).toBe(body + "~~~");
-    const edited = "abcxyz\ncode\n";
-    expect(filter(edited + "~~")).toBe(edited + "~~");
-    expect(filter(body + "~~x")).toBe(body + "~~x");
-    expect(filter(body + "~~")).toBe(body);
-    expect(filter(body + "\x60")).toBe(body + "\x60");
-  });
 
   it("paints the fence once it closes the block", () => {
     expect(withholdPartialClosingFence(`${code}\`\`\``)).toBe(`${code}\`\`\``);

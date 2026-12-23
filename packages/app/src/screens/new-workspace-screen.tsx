@@ -3,21 +3,12 @@ import type { CreateWorkspaceRequestOptions } from "@getpaseo/client/internal/da
 import type { AgentSnapshotPayload, CreationSnapshot } from "@getpaseo/protocol/messages";
 import { prepareImageAttachmentsForSend } from "@/attachments/service";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIsFocused } from "expo-router/react-navigation";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import { ScrollView } from "@/components/ui/scroll-view";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { createNameId } from "mnemonic-id";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -40,7 +31,6 @@ import { useCheckoutPrStatusQuery } from "@/git/use-pr-status-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { ensureCheckoutStatus } from "@/git/checkout-status-cache";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
-import { useActiveRefusalHost } from "@/hosts/host-refusal-sheet-state";
 import { resolveTerminalProfiles } from "@getpaseo/protocol/terminal-profiles";
 import type { TerminalProfile } from "@getpaseo/protocol/messages";
 import { resolveLaunchTarget, type LaunchTarget } from "@/new-workspace-launch/target";
@@ -83,10 +73,9 @@ import {
   hostProjectFromRoute,
   hostProjectFromWorkspace,
   resolveHostProjectCandidate,
+  useHostProjects,
   type HostProjectListItem,
 } from "@/projects/host-projects";
-import { useWorkspaceStructure } from "@/stores/session-store-hooks";
-import type { SidebarPlacementStructure } from "@/hooks/sidebar-workspaces-view-model";
 import { useProjectIcons } from "@/projects/icons";
 import type { ComposerAttachment } from "@/attachments/types";
 import { useDraftWorkspaceAttachmentScopeKey } from "@/attachments/workspace-attachments-store";
@@ -146,10 +135,6 @@ import {
 } from "./new-workspace/existing-worktrees";
 import { useNewWorkspaceForm } from "./new-workspace/form";
 import { ImportSessionButton } from "./new-workspace/import-session-button";
-import { activityLayout } from "./new-workspace/activity";
-import { WorkspaceActivity } from "./new-workspace/workspace-activity";
-import { isNative } from "@/constants/platform";
-import { KeyboardReservation } from "@/keyboard/shift";
 import { useImportSession } from "@/hooks/use-import-session";
 import {
   buildTerminalsQueryKey,
@@ -226,7 +211,6 @@ interface WorkspaceIsolationState {
   choice: IsolationChoice;
   /** The worktree an Existing worktree workspace is created in. */
   existingWorktreePath: string | null;
-  missingWorktree: boolean;
   /** Where the workspace works: the existing worktree, else the project directory. */
   workingDirectory: string | null;
   canCreateWorktree: boolean;
@@ -249,7 +233,7 @@ function useWorkspaceIsolation(input: {
   const { preferences } = useFormPreferences();
   const { manualIsolation, existingWorktreePath: chosenPath } = useNewWorkspaceSetupState(setup);
   const isolation = manualIsolation ?? preferences.isolation ?? "local";
-  // Keep a lost explicit destination invalid until the user makes another selection.
+  // A worktree that left the list (removed since it was chosen) is no choice.
   const existingWorktreePath =
     canCreateWorktree && existingWorktrees.some((worktree) => worktree.path === chosenPath)
       ? chosenPath
@@ -263,7 +247,6 @@ function useWorkspaceIsolation(input: {
     effectiveIsolation: isWorktree ? "worktree" : "local",
     choice: existingWorktreePath ? "existing" : worktreeChoice,
     existingWorktreePath,
-    missingWorktree: Boolean(chosenPath && !existingWorktreePath),
     workingDirectory: existingWorktreePath ?? input.projectDirectory,
     canCreateWorktree,
     showRefPicker: !supportsMultiplicity || isWorktree,
@@ -782,7 +765,6 @@ interface NewWorkspaceInitialContextState {
   handleHostPickerOpenChange: (open: boolean) => void;
   openHostPicker: () => void;
   projects: HostProjectListItem[];
-  activityStructure: SidebarPlacementStructure;
   routeProject: HostProjectListItem | null;
   routeProjectContextViewKey: string | null;
   lastActiveProject: HostProjectListItem | null;
@@ -796,12 +778,7 @@ function useNewWorkspaceInitialContext({
 }: NewWorkspaceScreenProps): NewWorkspaceInitialContextState {
   const allHosts = useHosts();
   const allServerIds = useMemo(() => allHosts.map((h) => h.serverId), [allHosts]);
-  const structure = useWorkspaceStructure(allServerIds);
-  const { projects } = structure;
-  const activityStructure = useMemo(
-    () => ({ ...structure, serverIds: allServerIds }),
-    [structure, allServerIds],
-  );
+  const projects = useHostProjects(allServerIds);
   const routeDisplayName = displayNameProp?.trim() ?? "";
   const routePlacement = useMemo(
     () =>
@@ -865,73 +842,9 @@ function useNewWorkspaceInitialContext({
     handleHostPickerOpenChange,
     openHostPicker,
     projects,
-    activityStructure,
     routeProject,
     routeProjectContextViewKey: routePlacement?.viewKey ?? null,
     lastActiveProject,
-  };
-}
-
-// Resuming an existing workspace or starting outside a project does not
-// require choosing a project directory.
-function workspaceLaunchDestination(
-  existing: boolean,
-  choice: NewWorkspaceProjectChoice["kind"],
-  directorySelected: boolean,
-) {
-  return {
-    hasProject: existing || choice !== "unset",
-    hasDirectory: existing || choice === "no-project" || directorySelected,
-  };
-}
-
-/** Choose a destination before a submit can publish a request or clear the draft. */
-function useWorkspaceLaunchAction({
-  draft,
-  hasProject,
-  hasDirectory,
-  openProjectPicker,
-  openHostPicker,
-  leaveFullscreen,
-  onChat,
-  onTerminal,
-  terminalLabel,
-}: {
-  draft: ReturnType<typeof useAgentInputDraft>;
-  hasProject: boolean;
-  hasDirectory: boolean;
-  openProjectPicker: () => void;
-  openHostPicker: () => void;
-  leaveFullscreen: () => void;
-  onChat: (payload: MessagePayload) => Promise<void>;
-  onTerminal: () => Promise<void>;
-  terminalLabel?: string;
-}) {
-  const { t } = useTranslation();
-  const compact = useIsCompactFormFactor();
-  const hasText = useSyncExternalStore(
-    draft.textSource.subscribe,
-    () => Boolean(draft.textSource.getSnapshot().trim()),
-    () => false,
-  );
-  const empty = !hasText && draft.attachments.length === 0;
-  const choose = useCallback(async () => {
-    leaveFullscreen();
-    if (!hasProject) openProjectPicker();
-    else openHostPicker();
-  }, [hasProject, leaveFullscreen, openProjectPicker, openHostPicker]);
-  let missing: string | undefined;
-  if (!hasProject) missing = t("newWorkspace.tooltips.project");
-  else if (!hasDirectory) missing = t("newWorkspace.tooltips.host");
-  const label = missing ?? (empty ? t("newWorkspace.create") : undefined);
-  return {
-    submitChat: missing ? choose : onChat,
-    submitTerminal: missing ? choose : onTerminal,
-    // Keep the control from crowding out the model selector on narrow translations.
-    chatLabel: compact && label && label.length > 7 ? undefined : label,
-    chatAccessibleLabel: label,
-    terminalLabel: missing && !compact ? missing : terminalLabel,
-    terminalAccessibleLabel: missing ?? t("newWorkspace.launch.submit"),
   };
 }
 
@@ -963,7 +876,6 @@ export function NewWorkspaceScreen({
     handleHostPickerOpenChange,
     openHostPicker,
     projects,
-    activityStructure,
     routeProject,
     routeProjectContextViewKey,
     lastActiveProject,
@@ -985,7 +897,6 @@ export function NewWorkspaceScreen({
     draftId: draftId ?? generateDraftId(),
     worktreeSlug: createNameId(),
   }));
-  const [workspaceTitle, setWorkspaceTitle] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [creationResult, setCreationResult] = useState<
     WorkspaceCreationResult | { workspace: null }
@@ -1010,8 +921,6 @@ export function NewWorkspaceScreen({
   );
   const isStillOnCreateScreen = useNewWorkspaceScreenPresence();
   const isScreenFocused = useIsFocused();
-  // The first route after pairing can be this form, before any workspace exists.
-  useActiveRefusalHost(selectedServerId, isScreenFocused && !hostPickerOpen);
 
   // Launch target: what the composer submits to (chat agent, or a terminal
   // profile). Mirrors useWorkspaceIsolation's pattern below: the derived
@@ -1183,7 +1092,6 @@ export function NewWorkspaceScreen({
     showRefPicker,
     choice,
     existingWorktreePath,
-    missingWorktree,
     workingDirectory,
   } = useWorkspaceIsolation({
     setup,
@@ -1351,7 +1259,6 @@ export function NewWorkspaceScreen({
       }
       const creation = {
         idempotencyKey: creationIdentity.draftId,
-        title: workspaceTitle.trim(),
         launchTarget,
         metadata: setup.getSnapshot().metadata,
         withInitialAgent: input.withInitialAgent,
@@ -1379,7 +1286,6 @@ export function NewWorkspaceScreen({
       if (!selectedProject) {
         throw new Error("Choose a project");
       }
-      if (missingWorktree) throw new Error(t("workbenchIcons.reselect"));
       if (!selectedSourceDirectory || !workingDirectory) {
         throw new Error("Choose a host for this project");
       }
@@ -1421,7 +1327,6 @@ export function NewWorkspaceScreen({
       creationIdentity,
       creationResult,
       effectiveIsolation,
-      missingWorktree,
       launchTarget,
       mergeWorkspaces,
       projectChoice.kind,
@@ -1436,7 +1341,6 @@ export function NewWorkspaceScreen({
       withConnectedClient,
       workingDirectory,
       workspaceStart,
-      workspaceTitle,
     ],
   );
 
@@ -1626,11 +1530,6 @@ export function NewWorkspaceScreen({
   const formStack = useNewWorkspaceForm({
     isCompact,
     isPending,
-    name: {
-      value: workspaceTitle,
-      onChange: setWorkspaceTitle,
-      editable: !isPending && !workspace,
-    },
     restoreFocusRef: terminalTakesPrompt ? composerFocusRef : undefined,
     pluginItems: (
       <PluginNewWorkspaceItems serverId={selectedServerId} screen={pluginScreen} setup={setup} />
@@ -1666,7 +1565,6 @@ export function NewWorkspaceScreen({
       openState: isolationPickerOpen,
       onOpenChange: handleIsolationPickerOpenChange,
       choice,
-      missingWorktree,
       canCreateWorktree,
       onSelect: setIsolation,
       existingWorktrees,
@@ -1707,20 +1605,6 @@ export function NewWorkspaceScreen({
 
   const importSession = useImportSession({ serverId: selectedServerId, newWorkspace: true });
 
-  const launchAction = useWorkspaceLaunchAction({
-    draft: chatDraft,
-    ...workspaceLaunchDestination(
-      Boolean(workspace),
-      projectChoice.kind,
-      Boolean(selectedSourceDirectory),
-    ),
-    openProjectPicker,
-    openHostPicker,
-    leaveFullscreen,
-    onChat: handleSubmitNewWorkspace,
-    onTerminal: handleSubmitTerminalLaunch,
-    terminalLabel: terminalSubmitLabel,
-  });
   const isComposerFullscreen = composerEditing.isFullscreen(isTerminalLaunch);
   const composer = isTerminalLaunch ? (
     <Composer
@@ -1729,13 +1613,13 @@ export function NewWorkspaceScreen({
       editingSession={composerEditing.terminal}
       readOnly={!terminalTakesPrompt}
       placeholder={terminalPlaceholder}
-      submitLabel={launchAction.terminalLabel}
+      submitLabel={terminalSubmitLabel}
       agentId={draftKey}
       serverId={selectedServerId}
       isPaneFocused={isScreenFocused}
-      onSubmitMessage={launchAction.submitTerminal}
+      onSubmitMessage={handleSubmitTerminalLaunch}
       allowEmptySubmit={true}
-      submitButtonAccessibilityLabel={launchAction.terminalAccessibleLabel}
+      submitButtonAccessibilityLabel={t("newWorkspace.launch.submit")}
       submitButtonTestID="new-workspace-launch-submit"
       isSubmitLoading={isPending}
       submitBehavior="preserve-and-lock"
@@ -1760,12 +1644,11 @@ export function NewWorkspaceScreen({
       agentId={draftKey}
       serverId={selectedServerId}
       isPaneFocused={isScreenFocused}
-      onSubmitMessage={launchAction.submitChat}
-      submitLabel={launchAction.chatLabel}
+      onSubmitMessage={handleSubmitNewWorkspace}
       allowEmptySubmit={true}
-      submitButtonAccessibilityLabel={launchAction.chatAccessibleLabel}
+      submitButtonAccessibilityLabel={t("newWorkspace.create")}
       submitButtonTestID="workspace-create-submit"
-      submitIcon="arrow"
+      submitIcon="return"
       isSubmitLoading={isPending}
       isSubmitBlocked={isSubmissionInFlight}
       waitForForgeAutoAttachOnSubmit
@@ -1790,32 +1673,12 @@ export function NewWorkspaceScreen({
       error={errorMessage}
     />
   );
-  const activity = useMemo(
-    () =>
-      isScreenFocused && !isPending && !forkDraftSetup
-        ? {
-            serverId: selectedServerId,
-            structure: activityStructure,
-            draft: isTerminalLaunch ? null : chatDraft,
-          }
-        : null,
-    [
-      isScreenFocused,
-      isPending,
-      forkDraftSetup,
-      selectedServerId,
-      activityStructure,
-      isTerminalLaunch,
-      chatDraft,
-    ],
-  );
   return (
     <FileDropZone style={styles.container}>
       <NewWorkspaceLayout
         isCompact={isCompact}
         fullscreen={isComposerFullscreen}
-        title={isCompact ? t("shell.commandCenter.workspaces") : t("newWorkspace.title")}
-        activity={activity}
+        title={t("newWorkspace.title")}
         formStack={formStack}
         onImportSession={importSession.open}
       >
@@ -1921,7 +1784,6 @@ function NewWorkspaceLayout({
   isCompact,
   fullscreen,
   title,
-  activity,
   formStack,
   onImportSession,
   children,
@@ -1930,56 +1792,24 @@ function NewWorkspaceLayout({
   /** The composer covers the screen; the header leaves and the dock fills the content. */
   fullscreen: boolean;
   title: string;
-  activity: Pick<
-    React.ComponentProps<typeof WorkspaceActivity>,
-    "structure" | "serverId" | "draft"
-  > | null;
   formStack: ReactNode;
   onImportSession: () => void;
   children: ReactNode;
 }) {
-  const { height } = useWindowDimensions();
-  const [editorHeight, setEditorHeight] = useState(0);
-  const measureEditor = useCallback((event: LayoutChangeEvent) => {
-    setEditorHeight(Math.round(event.nativeEvent.layout.height));
-  }, []);
-  const { limit, collapseHeading } = activityLayout(isCompact, height, editorHeight);
-  const importSessionButton = (
-    <ImportSessionButton compact={isCompact || collapseHeading} onPress={onImportSession} />
-  );
-  const recent =
-    activity && !fullscreen && limit > 0 ? (
-      <WorkspaceActivity key={activity.serverId} {...activity} compact={isCompact} limit={limit} />
-    ) : null;
-  const heading = (
-    <View style={styles.composerTitleContainer}>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={2}
-        style={[styles.composerTitle, isCompact && styles.compactTitle]}
-      >
-        {title}
-      </Text>
-      {!isCompact && !fullscreen ? importSessionButton : null}
-    </View>
-  );
+  // In the header on compact layouts, under the composer otherwise.
+  const importSessionButton = <ImportSessionButton compact={isCompact} onPress={onImportSession} />;
+  // Compact has no title: the fields name themselves. The free space above pushes them down onto
+  // the composer, where the thumb is.
   const setupFields = isCompact ? (
     <>
-      {/* The native dock lifts the entire setup viewport. Keep its scroll origin in view. */}
-      {isNative ? <KeyboardReservation /> : null}
-      <ScrollView
-        style={styles.compactSetupSpace}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {heading}
-        {recent}
-      </ScrollView>
+      <View style={styles.compactSetupSpace} pointerEvents="none" />
       {formStack}
     </>
   ) : (
     <>
-      {collapseHeading ? null : heading}
+      <View style={styles.composerTitleContainer} pointerEvents="none">
+        <Text style={styles.composerTitle}>{title}</Text>
+      </View>
       {formStack}
     </>
   );
@@ -1989,8 +1819,7 @@ function NewWorkspaceLayout({
         <MenuHeader
           borderless
           testID="new-workspace-header"
-          title={collapseHeading ? title : undefined}
-          rightContent={isCompact || collapseHeading ? importSessionButton : undefined}
+          rightContent={isCompact ? importSessionButton : undefined}
         />
       )}
       <View style={styles.content}>
@@ -1998,13 +1827,8 @@ function NewWorkspaceLayout({
         <ComposerDock centered={!isCompact} fullscreen={fullscreen}>
           {setupFields}
           <>
-            <View
-              style={styles.editor}
-              onLayout={isCompact || fullscreen ? undefined : measureEditor}
-            >
-              {children}
-            </View>
-            {isCompact ? null : recent}
+            {children}
+            {isCompact || fullscreen ? null : importSessionButton}
           </>
         </ComposerDock>
       </View>
@@ -2022,27 +1846,19 @@ const styles = StyleSheet.create((theme) => ({
     position: "relative",
     flex: 1,
   },
-  editor: { width: "100%", flexShrink: 1, flexGrow: 1 },
   compactSetupSpace: {
     flex: 1,
-    marginBottom: theme.spacing[3],
   },
   composerTitleContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
-    paddingTop: theme.spacing[4],
-    paddingBottom: theme.spacing[4],
+    marginBottom: theme.spacing[8],
+    paddingLeft: theme.spacing[6],
+    paddingRight: theme.spacing[4],
   },
   composerTitle: {
-    flex: 1,
-    fontSize: theme.fontSize["3xl"],
-    letterSpacing: -0.25,
-    fontWeight: theme.fontWeight.semibold,
+    fontSize: theme.fontSize["2xl"],
+    fontWeight: theme.fontWeight.normal,
     color: theme.colors.foreground,
   },
-  compactTitle: { fontSize: theme.fontSize["4xl"] },
 }));
 
 /**

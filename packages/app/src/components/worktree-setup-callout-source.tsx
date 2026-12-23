@@ -61,7 +61,6 @@ export function WorktreeSetupCalloutSource() {
       dismissalKey: calloutPolicy.dismissalKey,
       priority: calloutPolicy.priority,
       title: calloutPolicy.title,
-      collapsible: true,
       description: calloutPolicy.description,
       actions: [
         { label: calloutPolicy.actionLabel, onPress: openProjectSettings, variant: "primary" },

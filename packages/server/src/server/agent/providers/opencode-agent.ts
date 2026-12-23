@@ -76,7 +76,7 @@ import {
 import {
   checkProviderLaunchAvailable,
   createProviderEnvSpec,
-  resolveProviderRuntimeLaunch,
+  resolveProviderLaunch,
   type ProviderRuntimeSettings,
 } from "../provider-launch-config.js";
 import { withTimeout } from "../../../utils/promise-timeout.js";
@@ -1859,7 +1859,10 @@ export class OpenCodeAgentClient implements AgentClient {
   }
 
   async isAvailable(): Promise<boolean> {
-    const launch = await resolveProviderRuntimeLaunch("opencode", this.runtimeSettings);
+    const launch = await resolveProviderLaunch({
+      commandConfig: this.runtimeSettings?.command,
+      defaultBinary: "opencode",
+    });
     const availability = await checkProviderLaunchAvailable(launch);
     return availability.available;
   }
@@ -1870,7 +1873,10 @@ export class OpenCodeAgentClient implements AgentClient {
 
   async getDiagnostic(): Promise<{ diagnostic: string }> {
     try {
-      const launch = await resolveProviderRuntimeLaunch("opencode", this.runtimeSettings);
+      const launch = await resolveProviderLaunch({
+        commandConfig: this.runtimeSettings?.command,
+        defaultBinary: "opencode",
+      });
       const availability = await checkProviderLaunchAvailable(launch);
 
       let authValue = "Not checked";

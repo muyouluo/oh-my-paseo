@@ -101,7 +101,6 @@ import {
   type MessageInputRef,
 } from "./input/input";
 import type { ImageAttachment, MessagePayload, TextReplacement } from "./types";
-import { useComposerTheme } from "@/appearance/composer-theme";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import type { DraftCommandTarget } from "@/agent-commands";
 import { normalizePickedImageAssets } from "@/hooks/image-attachment-picker";
@@ -225,9 +224,6 @@ type AttachmentListUpdater =
 const EMPTY_ATTACHMENT_SCOPE_KEYS: readonly string[] = [];
 const NO_PLUGIN_CLIENT_SLASH_COMMANDS: PluginClientSlashCommand[] = [];
 
-const noopCallback = () => {};
-const skipTextSubscription = () => noopCallback;
-
 function resolveIsComposerLocked(
   submitBehavior: "clear" | "preserve-and-lock",
   isSubmitLoading: boolean,
@@ -309,7 +305,6 @@ function buildRealtimeVoiceButtonStyle(pressed: boolean, voiceButtonDisabled: bo
 const EMPTY_METRICS: AgentMetric[] = [];
 
 const EMPTY_AGENT_STATE = {
-  archived: false,
   provider: null,
   status: null,
   contextWindowMaxTokens: null,
@@ -338,7 +333,6 @@ function buildAgentStateSelector(serverId: string, agentId: string) {
     if (!agent) return EMPTY_AGENT_STATE;
     const usage = agent.lastUsage;
     return {
-      archived: agent.archivedAt != null,
       provider: agent.provider ?? null,
       status: agent.status ?? null,
       contextWindowMaxTokens: usage?.contextWindowMaxTokens ?? null,
@@ -969,7 +963,6 @@ function ComposerContentImpl({
     agentDirectoryStatus,
   });
 
-  const composerTheme = useComposerTheme();
   const { settings: appSettings } = useAppSettings();
 
   const agentState = useSessionStore(useShallow(buildAgentStateSelector(serverId, agentId)));
@@ -1498,8 +1491,7 @@ function ComposerContentImpl({
     return false;
   });
   // COMPAT(agentMessageQueue): added in v0.18.2, remove gate after 2027-06-01.
-  // A history preview can read the timeline, but only active agents have a live queue.
-  const supportsQueue = useHostFeature(serverId, "agentMessageQueue") && !agentState.archived;
+  const supportsQueue = useHostFeature(serverId, "agentMessageQueue");
   const activeSendBehavior = resolveActiveSendBehavior(
     appSettings.sendBehavior,
     hasPendingPermission,
@@ -2211,28 +2203,10 @@ function ComposerContentImpl({
 
   const isSubmitLoadingVisible =
     isProcessing || isSubmitLoading || isUploadingFile || pendingNativeImagePastes > 0;
-  // A dropped host cannot accept a send or a queued turn. Leave the editor live,
-  // and never replay a keystroke or button press when the connection returns.
-  const waitingForHost = Boolean(serverId) && (!isConnected || !client);
   const isSubmitDisabled =
-    waitingForHost ||
     isSubmitBlocked ||
     isSubmitLoadingVisible ||
     (waitForForgeAutoAttachOnSubmit && isForgeResolving);
-
-  // Existing chats have a reconnecting toast. In a creation form show the reason
-  // with the draft, without storing a stale transport failure in the form error.
-  const offlineForm = waitingForHost && Boolean(onSubmitMessage);
-  const readOfflineDraft = () =>
-    offlineForm &&
-    (hasExternalContent ||
-      selectedAttachments.length > 0 ||
-      textSource.getSnapshot().trim() !== "");
-  const offlineDraft = useSyncExternalStore(
-    offlineForm ? textSource.subscribe : skipTextSubscription,
-    readOfflineDraft,
-    readOfflineDraft,
-  );
 
   // Disable drops while submitting/uploading: the submit path clears and restores attachments,
   // so a drop in that window would be lost or land on a locked draft. `disabled` hides the
@@ -2250,11 +2224,7 @@ function ComposerContentImpl({
   // Focusing the composer on a touch screen raises the on-screen keyboard over the conversation.
   const messageInputAutoFocus = autoFocus && isDesktopWebBreakpoint && hasFinePointer;
   const submitLoadingPressHandler = isAgentRunning ? handleCancelAgent : undefined;
-  const displayError =
-    externalError ||
-    sendError ||
-    failedStartupSettings?.errorMessage ||
-    (offlineDraft ? t("workspace.terminal.hostDisconnected") : null);
+  const displayError = externalError || sendError || failedStartupSettings?.errorMessage;
   const sendErrorNode = useMemo(
     () =>
       displayError ? (
@@ -2341,7 +2311,6 @@ function ComposerContentImpl({
         submitIcon={submitIcon}
         isSubmitDisabled={isSubmitDisabled}
         isSubmitLoading={isSubmitLoadingVisible}
-        waitingForInitialModel={agentControls?.isModelLoading && !agentControls.selectedProvider}
         preserveHeightOnSubmit={submitBehavior === "preserve-and-lock"}
         attachments={selectedAttachments}
         cwd={cwd}
@@ -2365,8 +2334,6 @@ function ComposerContentImpl({
         isAgentRunning={isAgentRunning}
         defaultSendBehavior={activeSendBehavior}
         sendShortcut={appSettings.sendShortcut}
-        frost={inputMode === "chat" ? composerTheme : undefined}
-        snowEnabled={appSettings.composerSnow}
         onQueue={supportsQueue ? handleQueue : undefined}
         onSubmitLoadingPress={submitLoadingPressHandler}
         onKeyPress={handleCommandKeyPress}

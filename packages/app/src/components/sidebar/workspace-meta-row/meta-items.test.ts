@@ -21,7 +21,7 @@ const LABELS: WorkspaceLabelDefinition[] = [{ name: "Urgent", color: "red" }];
 function select(overrides: Partial<Parameters<typeof selectMetaRowItems>[0]> = {}) {
   return selectMetaRowItems({
     currentBranch: "feature/sidebar-badges",
-    projectName: null,
+    projectName: "Paseo",
     hasHostBadge: true,
     prHint: PR_HINT,
     serviceSummary: SERVICE,
@@ -35,18 +35,11 @@ function select(overrides: Partial<Parameters<typeof selectMetaRowItems>[0]> = {
 const kinds = (items: ReturnType<typeof selectMetaRowItems>) => items.map((item) => item.kind);
 
 describe("selectMetaRowItems", () => {
-  it("names the owning project when there is no parent project heading", () => {
-    const projectName = "Paseo";
-    expect(select({ projectName })[0]).toMatchObject({ kind: "project", name: projectName });
-    const visible = { ...DEFAULT_SIDEBAR_ROW_ITEMS, project: false };
-    expect(kinds(select({ projectName, visible }))).not.toContain("project");
-  });
-
-  it("keeps the project before the branch and other details", () => {
+  it("puts the enabled branch and project badges first", () => {
     const visible = { ...DEFAULT_SIDEBAR_ROW_ITEMS, branch: true, project: true };
-    expect(kinds(select({ visible, projectName: "Atlas" }))).toEqual([
-      "project",
+    expect(kinds(select({ visible }))).toEqual([
       "branch",
+      "project",
       "host",
       "changeRequest",
       "checks",

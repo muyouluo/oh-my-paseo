@@ -13,7 +13,6 @@ import {
   SidebarWorkspaceMenu,
 } from "@/components/sidebar/sidebar-workspace-menu";
 import {
-  chatRowStyles,
   resolveTrailingActionVisibility,
   SidebarWorkspaceRowContent,
   SidebarWorkspaceRowFrame,
@@ -21,7 +20,7 @@ import {
   SidebarWorkspaceTrailingActionOverlay,
   SidebarWorkspaceTrailingActionSlot,
   type SidebarWorkspaceTrailingPresentation,
-} from "@/oh-my-paseo/sidebar/workspace-row";
+} from "@/components/sidebar/sidebar-workspace-row-content";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
 import { useOpenKebabMenuVisibility } from "@/components/sidebar/use-open-kebab-menu-visibility";
 import { selectWorkspaceServiceSummary } from "@/components/sidebar/workspace-meta-row";
@@ -343,14 +342,16 @@ function SidebarWorkspaceRowInner({
       isSelectionMode={isSelectionMode}
       showArchiveIndicator={showArchiveIndicator}
     >
-      {({ isHovered, contextMenuOpen, onContextMenuOpenChange, chatControls }) => {
+      {({ isHovered, contextMenuOpen, onContextMenuOpenChange, hoverHandlers }) => {
         const showShortcut = showShortcutBadge && shortcutNumber !== null;
         const {
           trailingPresentation,
           showKebab: showKebabInSlot,
           showArchiveButton,
           showArchivingSpinner,
+          showScrim,
           renderSlot,
+          reserveSlotWidth,
         } = resolveTrailingActionVisibility({
           workspace,
           trailing,
@@ -378,6 +379,7 @@ function SidebarWorkspaceRowInner({
             {...(disableDrag ? null : dragHandleProps?.listeners)}
             ref={dragHandleProps?.setActivatorNodeRef as unknown as Ref<View>}
             style={styles.workspaceRowContainer}
+            {...hoverHandlers}
           >
             <SidebarWorkspaceContextMenu
               contextMenuOpen={contextMenuOpen}
@@ -407,7 +409,7 @@ function SidebarWorkspaceRowInner({
               aria-checked={isSelectionMode ? isBulkSelected : undefined}
               accessibilityRole={isSelectionMode ? "checkbox" : "button"}
               accessibilityState={accessibilityState}
-              style={[workspaceRowStyle, chatControls && chatRowStyles.inset]}
+              style={workspaceRowStyle}
               highlightStyle={isEditingTitle ? undefined : styles.workspaceRowPressed}
               onHighlightChange={setIsHighlighted}
               delayPressIn={delayPressIn}
@@ -419,7 +421,6 @@ function SidebarWorkspaceRowInner({
             >
               <SidebarWorkspaceRowContent
                 workspace={workspace}
-                rowBucket={workspace.statusBucket}
                 hostBadge={hostBadge}
                 leadingProjectName={leadingProjectName}
                 leadingProjectIconDataUri={leadingProjectIconDataUri}
@@ -444,6 +445,8 @@ function SidebarWorkspaceRowInner({
                     showKebab={showKebabInSlot}
                     showArchiveButton={showArchiveButton}
                     showArchivingSpinner={showArchivingSpinner}
+                    showScrim={showScrim}
+                    reserveSlotWidth={reserveSlotWidth}
                     isPinned={isPinned}
                     onTogglePin={onTogglePin}
                     onCopyPath={onCopyPath}
@@ -478,6 +481,8 @@ function SidebarWorkspaceActionSlot({
   showKebab,
   showArchiveButton,
   showArchivingSpinner,
+  showScrim,
+  reserveSlotWidth,
   isPinned,
   onTogglePin,
   onCopyPath,
@@ -500,6 +505,8 @@ function SidebarWorkspaceActionSlot({
   showKebab: boolean;
   showArchiveButton: boolean;
   showArchivingSpinner: boolean;
+  showScrim: boolean;
+  reserveSlotWidth: boolean;
   isPinned?: boolean;
   onTogglePin?: () => void;
   onCopyPath?: () => void;
@@ -517,7 +524,7 @@ function SidebarWorkspaceActionSlot({
 }) {
   const kebab = useOpenKebabMenuVisibility(showKebab);
   return (
-    <SidebarWorkspaceTrailingActionSlot>
+    <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
       <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
         <SidebarWorkspaceTrailingContent
           workspace={workspace}
@@ -526,7 +533,8 @@ function SidebarWorkspaceActionSlot({
         />
       </SidebarWorkspaceTrailingActionBase>
       <SidebarWorkspaceTrailingActionOverlay
-        visible={kebab.showKebab || showArchiveButton}
+        visible={kebab.showKebab}
+        scrimBackdrop={showScrim ? backdrop : undefined}
         workspaceKey={workspace.workspaceKey}
         onArchiveButtonPress={showArchiveButton ? onArchive : undefined}
         showArchiveIndicator={showArchivingSpinner}

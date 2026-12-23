@@ -91,7 +91,7 @@ import { isNative, isWeb } from "@/constants/platform";
 import { usesCompactBottomSheet } from "@/constants/presentation";
 import { useAggregatedAgents, type AggregatedAgent } from "@/hooks/use-aggregated-agents";
 import { useProjects } from "@/hooks/use-projects";
-import { useCompactTimeAgo } from "@/hooks/use-time-ago";
+import { useTimeAgo } from "@/hooks/use-time-ago";
 import { useUnarchiveAgent } from "@/hooks/use-unarchive-agent";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useProjectIcons } from "@/projects/icons";
@@ -199,7 +199,7 @@ function groupWorkspaceAgents(
     if (!agent.workspaceId || !title) continue;
     const key = `${agent.serverId}:${agent.workspaceId}`;
     const list = byWorkspace.get(key) ?? [];
-    list.push({ id: agent.id, title, provider: agent.provider, activityAt: agent.lastActivityAt });
+    list.push({ id: agent.id, title, provider: agent.provider });
     byWorkspace.set(key, list);
   }
   return byWorkspace;
@@ -1374,10 +1374,9 @@ function ArchivedAgentResultRow({
 function QueryHighlightedText({
   text,
   typoTolerant,
-  agentQuery,
   ...props
-}: Omit<HighlightedTextProps, "ranges"> & { typoTolerant?: boolean; agentQuery?: boolean }) {
-  const ranges = useQueryHighlightRanges(text, { typoTolerant, agentQuery });
+}: Omit<HighlightedTextProps, "ranges"> & { typoTolerant?: boolean }) {
+  const ranges = useQueryHighlightRanges(text, typoTolerant ? { typoTolerant: true } : undefined);
   return <HighlightedText text={text} ranges={ranges} {...props} />;
 }
 
@@ -1387,25 +1386,22 @@ function QueryHighlightedText({
  * time out of what the query matches. It keeps itself current while the command center is open.
  */
 function SubtitleWithTimestamp({
-  agentQuery,
   subtitle,
   activityAt,
   typoTolerant,
   testID,
 }: {
-  agentQuery?: boolean;
   subtitle: string;
   activityAt: Date | null;
   typoTolerant?: boolean;
   testID: string;
 }) {
-  const timeAgo = useCompactTimeAgo(activityAt);
+  const timeAgo = useTimeAgo(activityAt);
   return (
     <View style={styles.subtitleLine}>
       {subtitle ? (
         <QueryHighlightedText
           text={subtitle}
-          agentQuery={agentQuery}
           typoTolerant={typoTolerant}
           style={[styles.subtitle, styles.subtitleText]}
           numberOfLines={1}
@@ -1457,12 +1453,6 @@ function MatchedAgentLine({
 }
 
 const providerIconMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
-
-function AgentResultIcon({ provider, serverId }: { provider: string; serverId: string }) {
-  const ProviderIcon = useProviderIcon(provider, serverId);
-  const Icon = useMemo(() => withUnistyles(ProviderIcon, providerIconMapping), [ProviderIcon]);
-  return <Icon size={16} />;
-}
 
 function WorkspaceResultIcon({
   result,
@@ -1549,23 +1539,20 @@ function WorkspaceResultMain({
   result: CommandCenterWorkspaceResult;
   backdrop: SurfaceBackdrop;
 }) {
-  let icon: ReactNode;
-  if (result.agentProvider) {
-    icon = <AgentResultIcon provider={result.agentProvider} serverId={result.serverId} />;
-  } else if (result.archived) {
-    // An archived workspace runs nothing, so it has no status to show.
-    icon = <DecorativeProjectIcon project={result.project} />;
-  } else {
-    icon = <WorkspaceResultIcon result={result} backdrop={backdrop} />;
-  }
   return (
     <View style={[styles.rowMain, styles.rowMainMultiLine]}>
-      <View style={[styles.iconSlot, styles.iconSlotMultiLine]}>{icon}</View>
+      <View style={[styles.iconSlot, styles.iconSlotMultiLine]}>
+        {/* An archived workspace runs nothing, so it has no status to show. */}
+        {result.archived ? (
+          <DecorativeProjectIcon project={result.project} />
+        ) : (
+          <WorkspaceResultIcon result={result} backdrop={backdrop} />
+        )}
+      </View>
       <View style={styles.textContent}>
         <QueryHighlightedText
           text={result.title}
           typoTolerant={result.archived}
-          agentQuery={Boolean(result.agentProvider)}
           style={styles.title}
           numberOfLines={1}
         />
@@ -1573,7 +1560,6 @@ function WorkspaceResultMain({
           subtitle={result.subtitle}
           activityAt={result.activityAt}
           typoTolerant={result.archived}
-          agentQuery={Boolean(result.agentProvider)}
           testID="command-center-workspace-subtitle"
         />
         {result.matchedAgent ? (
@@ -1588,11 +1574,17 @@ function WorkspaceResultMain({
   );
 }
 
+function ArchivedAgentIcon({ provider, serverId }: { provider: string; serverId: string }) {
+  const ProviderIcon = useProviderIcon(provider, serverId);
+  const Icon = useMemo(() => withUnistyles(ProviderIcon, providerIconMapping), [ProviderIcon]);
+  return <Icon size={16} />;
+}
+
 function ArchivedAgentMain({ result }: { result: CommandCenterArchivedAgentResult }) {
   return (
     <View style={[styles.rowMain, styles.rowMainMultiLine]}>
       <View style={[styles.iconSlot, styles.iconSlotMultiLine]}>
-        <AgentResultIcon provider={result.provider} serverId={result.serverId} />
+        <ArchivedAgentIcon provider={result.provider} serverId={result.serverId} />
       </View>
       <View style={styles.textContent}>
         <QueryHighlightedText

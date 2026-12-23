@@ -52,34 +52,12 @@ function wrapHandoffContextText(input: {
   return `<chat-history-summary>\n${header.join("\n")}\n\n${input.body}\n</chat-history-summary>`;
 }
 
-function curateHandoffEntries(rows: readonly ProjectedTimelineRow[]): ActivityEntry[] {
-  return curateProjectedActivityEntries(
-    rows.map((row) => row.item),
-    {
-      maxItems: 0,
-      labelAssistantMessages: true,
-      includeKinds: HANDOFF_CONTEXT_KINDS,
-      includeExternalToolInput: false,
-    },
-  );
-}
-
-function truncateMessage(text: string, limit: number): string {
-  if (text.length <= limit) return text;
-  const marker = "\n[Message truncated]\n";
-  if (limit <= marker.length + 2) return text.slice(0, limit);
-  const available = limit - marker.length;
-  const head = Math.ceil(available / 2);
-  return text.slice(0, head) + marker + text.slice(-(available - head));
-}
-
 function fitHandoffEntries(
   entries: readonly ActivityEntry[],
   budget: number,
   alreadyHasOlder: boolean,
-  omissionMarker = HANDOFF_OMITTED_MARKER,
 ): { body: string; includedItems: number; charBudgetTruncated: boolean } {
-  const prefix = alreadyHasOlder ? omissionMarker : "";
+  const prefix = alreadyHasOlder ? HANDOFF_OMITTED_MARKER : "";
   const fullJoined = entries.map((entry) => entry.text).join("\n");
   if (prefix.length + fullJoined.length <= budget) {
     return {
@@ -90,13 +68,20 @@ function fitHandoffEntries(
   }
 
   const selected: string[] = [];
-  let remaining = Math.max(0, budget - omissionMarker.length);
+  let remaining = Math.max(0, budget - HANDOFF_OMITTED_MARKER.length);
   for (let index = entries.length - 1; index >= 0; index--) {
     const text = entries[index]!.text;
     const size = text.length + (selected.length > 0 ? 1 : 0);
     if (size > remaining) {
       if (selected.length === 0 && remaining > 0) {
-        selected.push(truncateMessage(text, remaining));
+        const marker = "\n[Message truncated]\n";
+        if (remaining > marker.length + 2) {
+          const available = remaining - marker.length;
+          const head = Math.ceil(available / 2);
+          selected.push(text.slice(0, head) + marker + text.slice(-(available - head)));
+        } else {
+          selected.push(text.slice(0, remaining));
+        }
       }
       break;
     }
@@ -105,46 +90,9 @@ function fitHandoffEntries(
   }
 
   return {
-    body: omissionMarker + selected.toReversed().join("\n"),
+    body: HANDOFF_OMITTED_MARKER + selected.toReversed().join("\n"),
     includedItems: selected.length,
     charBudgetTruncated: true,
-  };
-}
-
-// A whole turn can contain more than 80 rows. If the normal tail dropped the
-// request, spend one row on it and keep the newest activity in the remaining space.
-function fitHandoffHistory(
-  rows: readonly ProjectedTimelineRow[],
-  entries: readonly ActivityEntry[],
-  budget: number,
-  hasOlder: boolean,
-) {
-  const fitted = fitHandoffEntries(entries, budget, hasOlder);
-  const start = rows.length - HANDOFF_TAIL_LIMIT;
-  if (start <= 0 && !fitted.charBudgetTruncated) return fitted;
-
-  const index = rows.findLastIndex(
-    ({ item }) => item.type === "user_message" && item.text.trim().length > 0,
-  );
-  if (index < 0) return fitted;
-  const recent = curateHandoffEntries(rows.slice(Math.max(index + 1, start + 1)));
-  if (index >= start && fitted.includedItems > recent.length) return fitted;
-
-  const [request] = curateHandoffEntries([rows[index]!]);
-  if (!request) return fitted;
-  const last = recent.at(-1);
-  if (!last) return fitHandoffEntries([request], budget, true);
-
-  const gap = "[Some chat history omitted]\n";
-  const available = budget - gap.length - 1;
-  if (available < 2) return fitted;
-  const reserve = Math.min(last.text.length, Math.ceil(available / 2));
-  const prompt = truncateMessage(request.text, available - reserve);
-  const tail = fitHandoffEntries(recent, budget - prompt.length - 1, true, gap);
-  return {
-    body: prompt + "\n" + tail.body,
-    includedItems: 1 + tail.includedItems,
-    charBudgetTruncated: tail.charBudgetTruncated || prompt.length < request.text.length,
   };
 }
 
@@ -161,7 +109,15 @@ export function buildProviderSwitchHandoff(input: {
   const tailWindowExceeded = input.rows.length > HANDOFF_TAIL_LIMIT;
   const boundedRows = tailWindowExceeded ? input.rows.slice(-HANDOFF_TAIL_LIMIT) : input.rows;
   const hasOlder = input.hasOlder || tailWindowExceeded;
-  const entries = curateHandoffEntries(boundedRows);
+  const entries = curateProjectedActivityEntries(
+    boundedRows.map((row) => row.item),
+    {
+      maxItems: 0,
+      labelAssistantMessages: true,
+      includeKinds: HANDOFF_CONTEXT_KINDS,
+      includeExternalToolInput: false,
+    },
+  );
 
   if (entries.length === 0 && !hasOlder) {
     return {
@@ -185,8 +141,8 @@ export function buildProviderSwitchHandoff(input: {
   const bodyBudget = Math.max(0, budgetChars - wrapperOverhead);
 
   const fitted =
-    entries.length > 0 || tailWindowExceeded
-      ? fitHandoffHistory(input.rows, entries, bodyBudget, hasOlder)
+    entries.length > 0
+      ? fitHandoffEntries(entries, bodyBudget, hasOlder)
       : { body: HANDOFF_OMITTED_MARKER.trimEnd(), includedItems: 0, charBudgetTruncated: false };
 
   const omittedReasons: string[] = [];

@@ -4,9 +4,6 @@ import {
   useMarkdownOccurrenceContext,
 } from "@/components/markdown/occurrence-context";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
-import { DensityIcon } from "@/components/ui/density-icon";
-import ClipboardList from "lucide-react-native/icons/clipboard-list";
-import CircleCheck from "lucide-react-native/icons/circle-check";
 import { isWeb } from "@/constants/platform";
 import type { Theme } from "@/styles/theme";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
@@ -70,7 +67,6 @@ function PlanCardContent({
     canceled: t("agentStream.permission.canceledPlan"),
   };
   const resolvedTitle = labels[outcome ?? "pending"];
-  const approved = outcome === "approved";
   const accessibilityState = useMemo(() => ({ expanded }), [expanded]);
   const webExpandedState = useMemo(
     () => (isWeb ? ({ "aria-expanded": expanded } as const) : null),
@@ -97,15 +93,10 @@ function PlanCardContent({
         onPress={toggleExpanded}
         style={styles.header}
       >
-        <DensityIcon
-          icon={approved ? CircleCheck : ClipboardList}
-          color={approved ? "statusDotSuccess" : "foregroundMuted"}
-          size="md"
-        />
-        <Text style={styles.title}>{resolvedTitle}</Text>
         <View style={chevronStyle}>
           <ThemedChevron size={16} uniProps={chevronColor} />
         </View>
+        <Text style={styles.title}>{resolvedTitle}</Text>
       </Pressable>
       {expanded ? (
         <View style={styles.body}>
@@ -124,7 +115,7 @@ const styles = StyleSheet.create((theme) => ({
   container: {
     marginVertical: theme.spacing[3],
     padding: theme.spacing[3],
-    borderRadius: theme.borderRadius.xl,
+    borderRadius: theme.spacing[2],
     borderWidth: 1,
     backgroundColor: theme.colors.surface1,
     borderColor: theme.colors.border,
@@ -137,15 +128,14 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
-    minHeight: 36,
+    minHeight: 24,
   },
   chevron: {},
   chevronExpanded: { transform: [{ rotate: "90deg" }] },
   body: { gap: theme.spacing[2] },
   title: {
     color: theme.colors.foreground,
-    flex: 1,
-    fontWeight: theme.fontWeight.semibold,
+    flexShrink: 1,
     fontSize: theme.fontSize.base,
     lineHeight: 22,
   },
@@ -155,9 +145,6 @@ const styles = StyleSheet.create((theme) => ({
     lineHeight: 20,
   },
   footer: {
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing[2],
     gap: theme.spacing[2],
   },
 }));

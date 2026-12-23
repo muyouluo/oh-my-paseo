@@ -1,10 +1,6 @@
 import type { Logger } from "pino";
 
-import {
-  checkProviderLaunchAvailable,
-  resolveProviderRuntimeLaunch,
-  resolveWindowsProviderCommand,
-} from "../provider-launch-config.js";
+import { checkProviderLaunchAvailable, resolveProviderLaunch } from "../provider-launch-config.js";
 import {
   ACPAgentClient,
   type ACPCatalogModelResolver,
@@ -70,13 +66,10 @@ export class GenericACPAgentClient extends ACPAgentClient {
     this.diagnosticPhaseTimeoutMs = options.diagnosticPhaseTimeoutMs;
   }
 
-  protected override async resolveLaunchCommand(
-    launchEnv?: Record<string, string>,
-  ): Promise<{ command: string; args: string[] }> {
-    const launch = await this.resolveConfiguredLaunch(launchEnv);
+  protected override async resolveLaunchCommand(): Promise<{ command: string; args: string[] }> {
     return {
-      command: await resolveWindowsProviderCommand(launch.command, launch.env),
-      args: launch.args,
+      command: this.command[0],
+      args: this.command.slice(1),
     };
   }
 
@@ -101,10 +94,7 @@ export class GenericACPAgentClient extends ACPAgentClient {
         ...(await buildBinaryDiagnosticRows(launch, availability, {
           binaryLabel: "Launcher binary",
           versionCommand: {
-            command:
-              process.platform === "win32"
-                ? (availability.resolvedPath ?? versionProbe.command)
-                : versionProbe.command,
+            command: versionProbe.command,
             args: versionProbe.args,
             env: this.runtimeSettings?.env,
           },
@@ -130,15 +120,11 @@ export class GenericACPAgentClient extends ACPAgentClient {
     };
   }
 
-  private async resolveConfiguredLaunch(launchEnv?: Record<string, string>) {
-    return resolveProviderRuntimeLaunch(
-      this.command[0],
-      {
-        ...this.runtimeSettings,
-        command: { mode: "replace", argv: this.command },
-      },
-      launchEnv,
-    );
+  private async resolveConfiguredLaunch() {
+    return resolveProviderLaunch({
+      commandConfig: { mode: "replace", argv: this.command },
+      defaultBinary: this.command[0],
+    });
   }
 
   private async getACPProbeRowsForDiagnostic() {

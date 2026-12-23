@@ -43,11 +43,11 @@ const codeStyle = (theme: Theme) => ({
     fontFamily: theme.fontFamily.mono,
     fontSize: theme.fontSize.code,
   },
-  textStyle: { backgroundColor: theme.colors.surface1, borderRadius: theme.borderRadius.lg },
+  textStyle: { backgroundColor: theme.colors.surface2, padding: 12, borderRadius: 8 },
 });
 function WebCodeBlock({ code, language }: CodeBlockRendererProps) {
   if (language?.toLowerCase() === "mermaid") return <MermaidFence code={code} />;
-  return <ThemedCodeBlock code={code} language={language} uniProps={codeStyle} toolbar />;
+  return <ThemedCodeBlock code={code} language={language} uniProps={codeStyle} />;
 }
 
 // The library styles links inline, so a stylesheet :hover rule cannot underline them.

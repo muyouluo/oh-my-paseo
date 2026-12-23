@@ -124,7 +124,7 @@ function resolveVariant(appVariant, isAndroidNightly) {
   return variants[appVariant] ?? variants.production;
 }
 
-function buildConfig({ config } = {}) {
+module.exports = ({ config } = {}) => {
   const appVariant = process.env.APP_VARIANT ?? "production";
   const isFdroidBuild = process.env.PASEO_FDROID_BUILD === "1";
   const isWatchdogBuild = process.env.PASEO_WATCHDOG_BUILD === "1";
@@ -145,7 +145,7 @@ function buildConfig({ config } = {}) {
     androidNightly: isAndroidNightly,
   });
 
-  const app = {
+  return {
     name: variant.name,
     slug: "voice-mobile",
     version: appConfigVersion.version,
@@ -252,7 +252,6 @@ function buildConfig({ config } = {}) {
       autolinkingModuleResolution: true,
     },
     extra: {
-      ohMyPaseoBuild: false,
       fdroidBuild: isFdroidBuild,
       profileBuild: isProfileBuild,
       watchdogBuild: isWatchdogBuild,
@@ -269,12 +268,4 @@ function buildConfig({ config } = {}) {
     },
     owner: "getpaseo",
   };
-  return app;
-}
-
-module.exports = (context) => {
-  const app = buildConfig(context);
-  return process.env.APP_VARIANT === "oh-my-paseo"
-    ? require("./plugins/oh-my-paseo-config")(app)
-    : app;
 };

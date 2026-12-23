@@ -6,7 +6,6 @@ import {
 } from "@/push-notifications";
 import type { PushNotificationClient } from "@/push-notifications/internal/types";
 
-vi.mock("@/constants/build-profile", () => ({ isOhMyPaseoBuild: true }));
 vi.mock("@/push-notifications", () => ({
   startPushNotifications: vi.fn(),
   revokePushNotifications: vi.fn(),

@@ -154,24 +154,15 @@ export class ProjectIconStore {
         throw new Error("Project not found");
       }
 
-      const source = input.source;
-      if (source.type === "appearance") {
-        const updated = await input.projects.update(input.projectId, (current) => ({
-          ...current,
-          appearance: { ...current.appearance, ...source.patch },
-          updatedAt: new Date().toISOString(),
-        }));
-        if (!updated) throw new Error("Project not found");
-        return updated;
-      }
-
       let customIconRevision: string | null = null;
 
-      if (source.type === "automatic") {
+      if (input.source.type === "automatic") {
         await this.deleteCustomIconFile(input.projectId);
         this.invalidate(input.projectId);
       } else {
-        const { bytes, icon: uploadedIcon } = validateIcon(Buffer.from(source.data, "base64"));
+        const { bytes, icon: uploadedIcon } = validateIcon(
+          Buffer.from(input.source.data, "base64"),
+        );
         await writeFileAtomic(cachePath(this.paseoHome, input.projectId), bytes);
         customIconRevision = randomUUID();
         this.setCustomBucket({
@@ -191,7 +182,6 @@ export class ProjectIconStore {
         updated = await input.projects.update(input.projectId, (current) => ({
           ...current,
           customIconRevision,
-          ...(current.appearance ? { appearance: { ...current.appearance, logo: null } } : {}),
           updatedAt: new Date().toISOString(),
         }));
       } catch (error) {

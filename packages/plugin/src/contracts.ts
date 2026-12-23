@@ -138,18 +138,6 @@ export interface PluginThemeContribution<Text extends PluginText = string> {
   name: Text;
   appearance: "light" | "dark";
   colors: PluginThemeColors;
-  /** Optional input decoration, rendered by the client. Snow speed is a multiplier from 0.5 to 2. */
-  composer?: {
-    effect: "frost";
-    snow: string;
-    ice: string;
-    surface: string;
-    edge: string;
-    rim: string;
-    crease: string;
-    speed?: number;
-    layers?: number;
-  };
 }
 
 export interface PluginAttachmentSourceContribution<Text extends PluginText = string> {

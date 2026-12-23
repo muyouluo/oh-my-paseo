@@ -367,7 +367,7 @@ function useRowTextStyles({
  * The right end of the title line: the waiting count, the heartbeat count, then the slot for the
  * time or diff.
  */
-export function WorkspaceTitleTrailing({
+function WorkspaceTitleTrailing({
   workspaceKey,
   waitingOn,
   heartbeatCount,
@@ -402,7 +402,7 @@ export function WorkspaceTitleTrailing({
   );
 }
 
-export function WorkspaceSelectionCheckbox({
+function WorkspaceSelectionCheckbox({
   checked,
   workspaceKey,
 }: {

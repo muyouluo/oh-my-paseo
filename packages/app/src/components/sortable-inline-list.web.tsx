@@ -1,4 +1,3 @@
-import { tabDragKeys } from "./workspace-tab-drag-policy";
 import { useCallback, useMemo, type ReactElement } from "react";
 import {
   DndContext,
@@ -158,7 +157,6 @@ export function SortableInlineList<T>({
       },
     }),
     useSensor(KeyboardSensor, {
-      keyboardCodes: tabDragKeys,
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );

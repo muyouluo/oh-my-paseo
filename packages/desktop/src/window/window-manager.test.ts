@@ -191,7 +191,7 @@ describe("window-manager", () => {
         { ...(baseParams as object), linkURL: "paseo://h/s1/agent/a1" } as never,
         { onOpenLink },
       );
-      expect(internalItems[0]?.label).toBe("Open Link in Oh My Paseo");
+      expect(internalItems[0]?.label).toBe("Open Link in Paseo");
       (internalItems[0]?.click as (() => void) | undefined)?.();
 
       expect(opened).toEqual([

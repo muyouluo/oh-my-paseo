@@ -126,27 +126,7 @@ describe("workspace agent activity index", () => {
     expect(result.get("workspace-lead")?.status).toBe("waiting");
   });
 
-  it("does not hide a pending approval behind a newer idle conversation", () => {
-    const index = buildWorkspaceAgentActivityIndex(
-      new Map([
-        [
-          "approval",
-          agent({
-            id: "approval",
-            workspaceId: "work",
-            pendingPermissionCount: 1,
-            updatedAt: "2026-06-01T10:00:00.000Z",
-          }),
-        ],
-        [
-          "newer",
-          agent({ id: "newer", workspaceId: "work", updatedAt: "2026-06-01T10:02:00.000Z" }),
-        ],
-      ]),
-    );
-    expect(index.get("work")?.status).toBe("needs_input");
-  });
-  it("keeps the highest priority active root agent for each workspace", () => {
+  it("derives activity for each workspace", () => {
     const index = buildWorkspaceAgentActivityIndex(
       new Map([
         [
@@ -186,10 +166,6 @@ describe("workspace agent activity index", () => {
         [
           "workspace-a",
           {
-            summary: expect.objectContaining({
-              counts: expect.any(Object),
-              review: expect.any(Array),
-            }),
             agentId: "permission",
             status: "needs_input",
             enteredAt: new Date("2026-06-01T10:01:00.000Z"),
@@ -198,10 +174,6 @@ describe("workspace agent activity index", () => {
         [
           "workspace-b",
           {
-            summary: expect.objectContaining({
-              counts: expect.any(Object),
-              review: expect.any(Array),
-            }),
             agentId: "attention",
             status: "attention",
             enteredAt: new Date("2026-06-01T10:02:00.000Z"),
@@ -233,17 +205,6 @@ describe("workspace agent activity index", () => {
         new Map(agents.map((item) => [item.id, item])),
       );
       expect(index.get("workspace-a")).toEqual({
-        summary: {
-          counts: expect.objectContaining({ running: 1, needs_input: 1 }),
-          review: [
-            {
-              agentId: "permission",
-              title: null,
-              status: "needs_input",
-              at: new Date("2026-06-01T10:00:00.000Z"),
-            },
-          ],
-        },
         agentId: "permission",
         status: "needs_input",
         enteredAt: new Date("2026-06-01T10:00:00.000Z"),
@@ -275,17 +236,6 @@ describe("workspace agent activity index", () => {
         new Map(agents.map((item) => [item.id, item])),
       );
       expect(index.get("workspace-a")).toEqual({
-        summary: {
-          counts: expect.objectContaining({ running: 1, attention: 1 }),
-          review: [
-            {
-              agentId: "finished",
-              title: null,
-              status: "attention",
-              at: new Date("2026-06-01T10:05:00.000Z"),
-            },
-          ],
-        },
         agentId: "running",
         status: "running",
         enteredAt: new Date("2026-06-01T10:00:00.000Z"),
@@ -339,7 +289,6 @@ describe("workspace agent activity index", () => {
     );
 
     expect(index.get("workspace-a")).toEqual({
-      summary: expect.objectContaining({ counts: expect.any(Object), review: expect.any(Array) }),
       agentId: "root",
       status: "done",
       enteredAt: new Date("2026-06-01T10:00:00.000Z"),
@@ -383,7 +332,6 @@ describe("workspace agent activity index", () => {
     );
 
     expect(index.get("workspace-a")).toEqual({
-      summary: expect.objectContaining({ counts: expect.any(Object), review: expect.any(Array) }),
       agentId: "root",
       status: "running",
       enteredAt: new Date("2026-06-01T10:00:00.000Z"),
@@ -419,10 +367,6 @@ describe("workspace agent activity index", () => {
         [
           "workspace-a",
           {
-            summary: expect.objectContaining({
-              counts: expect.any(Object),
-              review: expect.any(Array),
-            }),
             agentId: "parent",
             status: "done",
             enteredAt: new Date("2026-06-01T10:00:00.000Z"),
@@ -431,10 +375,6 @@ describe("workspace agent activity index", () => {
         [
           "workspace-b",
           {
-            summary: expect.objectContaining({
-              counts: expect.any(Object),
-              review: expect.any(Array),
-            }),
             agentId: "child",
             status: "running",
             enteredAt: new Date("2026-06-01T10:03:00.000Z"),
@@ -497,7 +437,6 @@ describe("workspace agent activity index", () => {
     );
 
     expect(next.get("workspace-a")).toEqual({
-      summary: expect.objectContaining({ counts: expect.any(Object), review: expect.any(Array) }),
       agentId: "first",
       status: "running",
       enteredAt: new Date("2026-06-01T10:01:00.000Z"),
@@ -528,7 +467,6 @@ describe("workspace agent activity index", () => {
 
     expect(previous.get("workspace-a")?.status).toBe("attention");
     expect(next.get("workspace-a")).toEqual({
-      summary: expect.objectContaining({ counts: expect.any(Object), review: expect.any(Array) }),
       agentId: "second",
       status: "attention",
       enteredAt: new Date("2026-06-01T10:05:00.000Z"),
@@ -568,35 +506,9 @@ describe("workspace agent activity index", () => {
 
     expect(next).not.toBe(previous);
     expect(next.get("workspace-a")).toEqual({
-      summary: expect.objectContaining({ counts: expect.any(Object), review: expect.any(Array) }),
       agentId: "root",
       status: "needs_input",
       enteredAt: new Date("2026-06-01T10:05:00.000Z"),
     });
   });
-});
-
-it("keeps every root request even when a higher priority conversation masks its changes", () => {
-  const updatedAt = "2026-12-01T12:00:00.000Z";
-  const make = (id: string, overrides: Partial<Parameters<typeof agent>[0]>) =>
-    agent({ id, workspaceId: "work", updatedAt, ...overrides });
-  const agents = new Map([
-    ["a", make("a", { pendingPermissionCount: 2 })],
-    ["b", make("b", { status: "running" })],
-    ["c", make("c", { requiresAttention: true, attentionReason: "finished" })],
-    ["d", make("d", { parentAgentId: "a", status: "running" })],
-    ["e", make("e", { background: true, status: "running" })],
-  ]);
-  const before = buildWorkspaceAgentActivityIndex(agents);
-  expect(before.get("work")?.summary?.counts).toMatchObject({
-    needs_input: 1,
-    running: 1,
-    attention: 1,
-  });
-  expect(before.get("work")?.summary?.review.map((item) => item.agentId)).toEqual(["a", "c"]);
-  const changed = new Map(agents).set("c", make("c", {}));
-  const after = buildWorkspaceAgentActivityIndex(changed, before);
-  expect(after.get("work")?.summary?.review.map((item) => item.agentId)).toEqual(["a"]);
-  expect(after.get("work")?.enteredAt).toEqual(before.get("work")?.enteredAt);
-  expect(buildWorkspaceAgentActivityIndex(changed, after)).toBe(after);
 });

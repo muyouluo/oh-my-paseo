@@ -275,7 +275,6 @@ function DestinationPicker({ destinations, selected, onSelect, onLayout }: Desti
         testID={`relay-target-${workspaceIds.get(option.id)}`}
         label={option.label}
         description={option.description}
-        descriptionLines={2}
         kind="directory"
       />
     ),

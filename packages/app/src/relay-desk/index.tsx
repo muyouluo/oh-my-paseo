@@ -63,10 +63,15 @@ export function RelayDeskButton({ onPress }: { onPress: () => void }) {
       for (const [id, item] of session.workspaceAgentActivity) {
         const workspace = session.workspaces.get(id);
         if (!workspace || workspace.background || workspace.archivingAt) continue;
-        const tally = item.summary?.counts;
-        if (!tally) continue;
-        pending += tally.attention + tally.needs_input + tally.failed;
-        running += tally.running + tally.waiting;
+        // The sidebar tracks one priority state per workspace. Leave individual
+        // conversation counts to the desk while it has directory demand.
+        if (
+          item.status === "attention" ||
+          item.status === "needs_input" ||
+          item.status === "failed"
+        )
+          pending++;
+        if (item.status === "running" || item.status === "waiting") running++;
       }
     }
     return { pending, running };
@@ -290,7 +295,6 @@ export function RelayDesk({ initial, onClose, onNavigate }: DeskProps) {
       desktopHeight="85%"
       snapPoints={FULL_SHEET_SNAP_POINTS}
       scrollable={false}
-      panFromHeaderOnly
       contentStyle={styles.body}
     >
       {studio ? (

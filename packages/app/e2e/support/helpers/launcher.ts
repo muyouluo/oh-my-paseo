@@ -56,12 +56,8 @@ export async function getActiveTabTestId(page: Page): Promise<string | null> {
   if (await activeTab.isVisible().catch(() => false)) {
     return activeTab.getAttribute("data-testid");
   }
-  return page
-    .locator('[data-testid^="current-conversation-"]')
-    .filter({ visible: true })
-    .first()
-    .getAttribute("data-testid", { timeout: 1000 })
-    .catch(() => null);
+  // Fallback: the tab with focused styling
+  return null;
 }
 
 // ─── Tab actions ───────────────────────────────────────────────────────────
@@ -224,8 +220,12 @@ export function terminalSurfaceLocator(page: Page) {
 }
 
 export async function expectAgentTabActive(page: Page, agentId: string): Promise<void> {
-  const title = page.getByTestId(`workspace-tab-agent_${agentId}`).filter({ visible: true });
-  await expect(title.first()).toHaveAttribute("aria-selected", "true", { timeout: 30000 });
+  const tabTestId = `workspace-tab-agent_${agentId}`;
+  await expect(page.getByTestId(tabTestId).filter({ visible: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(getActiveTabTestId(page)).resolves.toBe(tabTestId);
 }
 
 // ─── Workspace setup ───────────────────────────────────────────────────────

@@ -58,7 +58,6 @@ import { useRevealedText } from "@/hooks/use-revealed-text";
 import { buildAbsoluteExplorerPath } from "@/utils/explorer-paths";
 import type { WorkspaceRef } from "@/workspace/ref";
 import { useLoadOlderAgentHistory } from "@/hooks/use-load-older-agent-history";
-import { useWorkspaceTranscript } from "./disclosure";
 import { resolveContentMaxWidth, useSettings } from "@/hooks/use-settings";
 import type { ToastApi } from "@/components/toast-host";
 import { isPromptInActiveSegment } from "@/components/rewind/use-rewind-capabilities";
@@ -123,7 +122,6 @@ import {
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { useForkAgent } from "@/hooks/use-fork-agent";
-import { ConversationScope } from "@/oh-my-paseo/client-slots";
 import { isWeb } from "@/constants/platform";
 import type { Theme } from "@/styles/theme";
 import { recordRenderProfileReasons } from "@/utils/render-profiler";
@@ -453,8 +451,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
   ) {
     const { t } = useTranslation();
     const autoExpandReasoning = useSettings((settings) => settings.autoExpandReasoning);
-    const defaultDisplay = useSettings((settings) => settings.chatDisplay);
-    const chatDisplay = useWorkspaceTranscript()?.display ?? defaultDisplay;
+    const chatDisplay = useSettings((settings) => settings.chatDisplay);
     const contentMaxWidth = useSettings(resolveContentMaxWidth);
     const viewportRef = useRef<StreamViewportHandle | null>(null);
     const pendingClientMessageIds = useMemo(
@@ -1108,7 +1105,6 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         isTurnActive || bottomTurnFooterHost ? (
           <TurnFooter
             isRunning={isTurnActive}
-            needsInput={pendingPermissionItems.length > 0}
             inFlightTurnStartedAt={baseRenderModel.turnTiming.runningStartedAt}
             host={bottomTurnFooterHost}
             strategy={streamRenderStrategy}
@@ -1122,7 +1118,6 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         handleForkInFlightTurn,
         readOnly,
         isTurnActive,
-        pendingPermissionItems.length,
         baseRenderModel.turnTiming.runningStartedAt,
         bottomTurnFooterHost,
         streamRenderStrategy,
@@ -1291,67 +1286,60 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         revealLoadedMessage={revealLoadedMessage}
         visibleMessageIds={mountedMessageIds}
       >
-        <ConversationScope
-          key={JSON.stringify([resolvedServerId, agentId])}
-          serverId={resolvedServerId}
-          agentId={agentId}
-          readOnly={readOnly}
-        >
-          <ToolCallSheetProvider>
-            <AssistantSelectionCopySurface style={stylesheet.container}>
-              <MessageOuterSpacingProvider disableOuterSpacing>
-                <ToolCallExpansionContext.Provider value={toolCallExpansion}>
-                  <UserMessageExpansionContext.Provider value={userMessageExpansion}>
-                    {streamRenderStrategy.render({
-                      readingRowReplacements: presentation.readingRowReplacements,
-                      agentId,
-                      segments: renderModel.segments,
-                      historyRowRevision,
-                      liveHeadRowRevision: expandedToolCallGroups,
-                      boundary,
-                      renderers,
-                      listEmptyComponent,
-                      pluginFooters,
-                      viewportRef,
-                      routeBottomAnchorRequest,
-                      isAuthoritativeHistoryReady,
-                      isInitialHistoryLoading,
-                      revealInitialHistory,
-                      onInitialHistoryVisibilityChange,
-                      onNearBottomChange: nearBottom.set,
-                      onReadingPositionChange: handleReadingPositionChange,
-                      onNearHistoryStart: loadOlder,
-                      isLoadingOlderHistory: isLoadingOlder,
-                      hasOlderHistory: hasOlder,
-                      olderHistoryProgressKey: progressKey,
-                      scrollEnabled: streamScrollEnabled,
-                      listStyle: stylesheet.list,
-                      baseListContentContainerStyle: isMobile
-                        ? stylesheet.listContentContainerCompact
-                        : stylesheet.listContentContainerWide,
-                      forwardListContentContainerStyle: stylesheet.forwardListContentContainer,
-                      contentMaxWidth,
-                      outlineInset,
-                    })}
-                  </UserMessageExpansionContext.Provider>
-                </ToolCallExpansionContext.Provider>
-              </MessageOuterSpacingProvider>
-              {outlineInset > 0 && chatOutline.prompts.length >= 2 ? (
-                <ChatOutlineRail
-                  prompts={chatOutline.prompts}
-                  activePrompt={chatOutline.activePrompt}
-                  onJumpToPrompt={chatOutline.jumpToPrompt}
-                />
-              ) : null}
-              <ScrollToBottomButton
-                nearBottom={nearBottom}
-                isTimelineDetached={isTimelineDetached}
-                bottomOffset={scrollToBottomOffset}
-                onPress={scrollToBottom}
+        <ToolCallSheetProvider>
+          <AssistantSelectionCopySurface style={stylesheet.container}>
+            <MessageOuterSpacingProvider disableOuterSpacing>
+              <ToolCallExpansionContext.Provider value={toolCallExpansion}>
+                <UserMessageExpansionContext.Provider value={userMessageExpansion}>
+                  {streamRenderStrategy.render({
+                    readingRowReplacements: presentation.readingRowReplacements,
+                    agentId,
+                    segments: renderModel.segments,
+                    historyRowRevision,
+                    liveHeadRowRevision: expandedToolCallGroups,
+                    boundary,
+                    renderers,
+                    listEmptyComponent,
+                    pluginFooters,
+                    viewportRef,
+                    routeBottomAnchorRequest,
+                    isAuthoritativeHistoryReady,
+                    isInitialHistoryLoading,
+                    revealInitialHistory,
+                    onInitialHistoryVisibilityChange,
+                    onNearBottomChange: nearBottom.set,
+                    onReadingPositionChange: handleReadingPositionChange,
+                    onNearHistoryStart: loadOlder,
+                    isLoadingOlderHistory: isLoadingOlder,
+                    hasOlderHistory: hasOlder,
+                    olderHistoryProgressKey: progressKey,
+                    scrollEnabled: streamScrollEnabled,
+                    listStyle: stylesheet.list,
+                    baseListContentContainerStyle: isMobile
+                      ? stylesheet.listContentContainerCompact
+                      : stylesheet.listContentContainerWide,
+                    forwardListContentContainerStyle: stylesheet.forwardListContentContainer,
+                    contentMaxWidth,
+                    outlineInset,
+                  })}
+                </UserMessageExpansionContext.Provider>
+              </ToolCallExpansionContext.Provider>
+            </MessageOuterSpacingProvider>
+            {outlineInset > 0 && chatOutline.prompts.length >= 2 ? (
+              <ChatOutlineRail
+                prompts={chatOutline.prompts}
+                activePrompt={chatOutline.activePrompt}
+                onJumpToPrompt={chatOutline.jumpToPrompt}
               />
-            </AssistantSelectionCopySurface>
-          </ToolCallSheetProvider>
-        </ConversationScope>
+            ) : null}
+            <ScrollToBottomButton
+              nearBottom={nearBottom}
+              isTimelineDetached={isTimelineDetached}
+              bottomOffset={scrollToBottomOffset}
+              onPress={scrollToBottom}
+            />
+          </AssistantSelectionCopySurface>
+        </ToolCallSheetProvider>
       </ChatFind>
     );
   },
@@ -1957,14 +1945,13 @@ const permissionStyles = StyleSheet.create((theme) => ({
   container: {
     marginVertical: theme.spacing[3],
     padding: theme.spacing[3],
-    borderRadius: theme.borderRadius.xl,
+    borderRadius: theme.spacing[2],
     borderWidth: 1,
     gap: theme.spacing[2],
     backgroundColor: theme.colors.surface1,
     borderColor: theme.colors.border,
   },
   title: {
-    fontWeight: theme.fontWeight.semibold,
     fontSize: theme.fontSize.base,
     lineHeight: 22,
     color: theme.colors.foreground,
@@ -1999,8 +1986,6 @@ const permissionStyles = StyleSheet.create((theme) => ({
   // Buttons sit in a wrapping row on desktop. Capping them at the row width lets a long
   // option label wrap inside its button instead of running past the card.
   optionButton: {
-    minHeight: 44,
-    justifyContent: "center",
     maxWidth: "100%",
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
@@ -2033,7 +2018,6 @@ const permissionStyles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
   },
   optionTextPrimary: {
-    fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },
 }));

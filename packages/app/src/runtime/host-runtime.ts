@@ -130,7 +130,7 @@ import {
 } from "@/timeline/viewed-timeline-sync";
 import { projectIconCache } from "@/projects/icon-cache";
 import { createPerformanceTrace } from "@/performance/native-trace";
-import { revokePushNotifications } from "@/oh-my-paseo/push";
+import { revokePushNotifications } from "@/push-notifications";
 import { createAppFrameCodecs } from "./frame-codecs";
 import { createAppWebSocketFactory } from "./websocket-factory";
 
@@ -2262,8 +2262,7 @@ export class HostRuntimeStore {
 
     if (override) {
       this.bootstrapConfiguredOverride(override);
-    } else if (typeof window === "undefined" || window.location?.protocol !== "https:") {
-      // A hosted HTTPS client should only use explicit connections and paired hosts.
+    } else {
       await this.bootstrapDefaultLocalhost();
     }
   }
@@ -2718,7 +2717,6 @@ export class HostRuntimeStore {
 
   async upsertConnectionFromListen(input: {
     listenAddress: string;
-    replaceConnectionId?: string;
     serverId: string;
     hostname: string | null;
     prefer?: boolean;
@@ -2731,21 +2729,6 @@ export class HostRuntimeStore {
     }
     if (!serverId) {
       throw new Error("Desktop daemon did not return a server id.");
-    }
-    if (input.replaceConnectionId) {
-      const host = this.hosts.find((candidate) => candidate.serverId === serverId);
-      if (host?.connections.length !== 1 || host.connections[0]?.id !== input.replaceConnectionId) {
-        throw new Error("The saved desktop connection changed during startup.");
-      }
-      const updated = {
-        ...host,
-        connections: [connection],
-        preferredConnectionId: connection.id,
-        updatedAt: new Date().toISOString(),
-      };
-      this.setHostsAndSync(this.hosts.map((entry) => (entry === host ? updated : entry)));
-      await this.persistHosts();
-      return updated;
     }
     return this.upsertHostConnection({
       serverId,

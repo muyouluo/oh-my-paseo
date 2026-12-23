@@ -1,4 +1,3 @@
-import { PhoneActions } from "@/oh-my-paseo/client-slots";
 import Settings from "lucide-react-native/icons/settings";
 import { memo, useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -90,7 +89,6 @@ export const PhoneFloatingControls = memo(function PhoneFloatingControls({
               >
                 <ThemedSearch size={glyphSize} uniProps={foregroundIconColorMapping} />
               </ToolbarButton>
-              <PhoneActions glyphSize={glyphSize} />
               <ToolbarButton
                 size="floating"
                 compact

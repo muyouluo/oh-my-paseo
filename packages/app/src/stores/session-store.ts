@@ -143,7 +143,6 @@ export interface WorkspaceDescriptor {
   pinnedAt?: string | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
-  terminalStatus?: WorkspaceDescriptorPayload["terminalStatus"];
   status: WorkspaceDescriptorPayload["status"];
   statusEnteredAt: Date | null;
   /** What the workspace's agents wait on in total. Absent from older daemons. */
@@ -215,7 +214,6 @@ export function normalizeWorkspaceDescriptor(
     // COMPAT(workspaceLabels): old daemons omit assignments.
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
-    terminalStatus: payload.terminalStatus,
     status: payload.status,
     statusEnteredAt: parseOptionalIsoDate(payload.statusEnteredAt),
     waitingOn: payload.waitingOn,
@@ -237,7 +235,6 @@ export interface ProjectDescriptor {
   projectDisplayName: string;
   projectCustomName: string | null;
   projectCustomIconRevision?: string | null;
-  projectAppearance?: WorkspaceProjectDescriptorPayload["projectAppearance"];
   projectIconRevision?: string;
   projectRootPath: string;
   projectKind: WorkspaceProjectDescriptorPayload["projectKind"];
@@ -252,7 +249,6 @@ export function normalizeProjectDescriptor(
     projectDisplayName: payload.projectDisplayName,
     projectCustomName: payload.projectCustomName ?? null,
     projectCustomIconRevision: payload.projectCustomIconRevision ?? null,
-    projectAppearance: payload.projectAppearance,
     projectIconRevision: payload.projectIconRevision,
     projectRootPath: payload.projectRootPath,
     projectKind: payload.projectKind,
@@ -430,7 +426,6 @@ export interface AgentFileExplorerState {
 }
 
 export interface DaemonServerInfo {
-  ohMyPaseoRevision?: number;
   serverId: string;
   hostname: string | null;
   version: string | null;
@@ -449,9 +444,6 @@ export function toDaemonServerInfo(serverInfo: ServerInfoStatusPayload): DaemonS
     serverId: serverInfo.serverId,
     hostname: serverInfo.hostname ?? null,
     version: serverInfo.version ?? null,
-    ...(serverInfo.ohMyPaseoRevision !== undefined
-      ? { ohMyPaseoRevision: serverInfo.ohMyPaseoRevision }
-      : {}),
     ...(serverInfo.machineKind !== undefined ? { machineKind: serverInfo.machineKind } : {}),
     ...(serverInfo.desktopManaged !== undefined
       ? { desktopManaged: serverInfo.desktopManaged }
@@ -1056,7 +1048,6 @@ function isSessionServerInfoUnchanged(input: {
   currentServerInfo: SessionState["serverInfo"] | undefined;
   nextHostname: string | null;
   nextVersion: string | null;
-  nextRevision: number | undefined;
   nextMachineKind: string | null;
   nextDesktopManaged: boolean | undefined;
   nextPasswordConfigured: boolean | undefined;
@@ -1078,7 +1069,6 @@ function isSessionServerInfoUnchanged(input: {
     currentServerInfo.serverId === input.nextServerId &&
     prevHostname === input.nextHostname &&
     prevVersion === input.nextVersion &&
-    currentServerInfo.ohMyPaseoRevision === input.nextRevision &&
     prevMachineKind === input.nextMachineKind &&
     currentServerInfo.desktopManaged === input.nextDesktopManaged &&
     areServerInfoAuthFieldsEqual(currentServerInfo, input) &&
@@ -1232,7 +1222,6 @@ export const useSessionStore = create<SessionStore>()(
               currentServerInfo: session.serverInfo,
               nextHostname,
               nextVersion,
-              nextRevision: info.ohMyPaseoRevision,
               nextMachineKind,
               nextDesktopManaged,
               nextPasswordConfigured,
@@ -1257,9 +1246,6 @@ export const useSessionStore = create<SessionStore>()(
                   serverId: info.serverId,
                   hostname: nextHostname,
                   version: nextVersion,
-                  ...(info.ohMyPaseoRevision !== undefined
-                    ? { ohMyPaseoRevision: info.ohMyPaseoRevision }
-                    : {}),
                   ...(nextMachineKind !== null ? { machineKind: nextMachineKind } : {}),
                   ...(nextDesktopManaged !== undefined
                     ? { desktopManaged: nextDesktopManaged }

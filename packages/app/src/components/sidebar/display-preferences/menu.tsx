@@ -61,7 +61,7 @@ import {
   type SidebarLabelFilter,
 } from "@/stores/sidebar-view-store";
 import { workspaceLabelKey, type WorkspaceLabelColor } from "@getpaseo/protocol/workspace-labels";
-import { useAppSettings, type WorkspaceTitleSource } from "@/hooks/use-settings";
+import type { WorkspaceTitleSource } from "@/hooks/use-settings";
 import {
   offeredSidebarSorts,
   resolveSidebarSort,
@@ -718,10 +718,6 @@ function OptionList<Value extends string>({
  * column you are running down with your eyes ticking things on and off.
  */
 function ShowPage({ preferences }: { preferences: Preferences }): ReactElement {
-  const { settings, updateSettings } = useAppSettings();
-  const toggleBrand = useCallback(() => {
-    void updateSettings({ showConversationBrands: !settings.showConversationBrands });
-  }, [settings.showConversationBrands, updateSettings]);
   const { t } = useTranslation();
   return (
     <>
@@ -738,14 +734,6 @@ function ShowPage({ preferences }: { preferences: Preferences }): ReactElement {
         />
       ))}
       <ChecksSubTrigger />
-      <MenuItem
-        selected={settings.showConversationBrands}
-        closeOnSelect={false}
-        onSelect={toggleBrand}
-        testID="sidebar-model-brands"
-      >
-        {t("workbenchIcons.showBrand")}
-      </MenuItem>
       {preferences.pluginRowBadgeItems.length > 0 ? (
         <MenuSeparator testID="sidebar-plugin-row-badge-items-separator" />
       ) : null}

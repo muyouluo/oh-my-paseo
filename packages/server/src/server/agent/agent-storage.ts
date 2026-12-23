@@ -542,24 +542,23 @@ export class AgentStorage {
           await fs.unlink(filePath);
         } catch (error) {
           const code = (error as NodeJS.ErrnoException).code;
-          if (code !== "ENOENT") {
-            this.abandonDelete(agentId);
-            throw error;
+          if (code && code !== "ENOENT") {
+            this.logger.warn(
+              { err: error, agentId, filePath },
+              "Failed to remove agent record file",
+            );
           }
         }
       }),
     );
 
     const workspaceId = this.workspaceById.get(agentId);
-    const previousTime = this.promptTimeByAgent.get(agentId);
     this.workspaceById.delete(agentId);
     this.promptTimeByAgent.delete(agentId);
     this.activeIds.delete(agentId);
     if (workspaceId) {
       this.unindexWorkspaceMember(workspaceId, agentId);
-      if (previousTime && previousTime === this.promptTimes.get(workspaceId)) {
-        this.refreshPromptTime(workspaceId);
-      }
+      this.refreshPromptTime(workspaceId);
     }
     const removed = this.cache.get(agentId) ?? null;
     this.cache.delete(agentId);

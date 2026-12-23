@@ -16,18 +16,6 @@ const STEER_DEFAULT_MIGRATION = "steer-default";
 /** Existing mobile installs materialized the old 15px content default in storage. */
 const MOBILE_CONTENT_16_MIGRATION = "mobile-content-16";
 
-// Preview 2 saved project: false even on untouched profiles. Show the owner once when
-// upgrading to the new sidebar. Any later choice in Display remains authoritative.
-const OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION = "oh-my-paseo-sidebar-project";
-
-// R15 persisted the timestamp even when the user never opened Display.
-// Apply the quieter default once so explicitly enabling it later survives a restart.
-const OH_MY_PASEO_HIDE_WORKSPACE_TIME = "oh-my-paseo-hide-workspace-time";
-
-// R18 persisted false even for untouched profiles. Change the default once, keeping
-// all saved conversation symbols available when the user switches back.
-const OH_MY_PASEO_AGENT_ICONS = "oh-my-paseo-agent-icons";
-
 /**
  * Brings stored settings up to date, returning what the caller should use. Owns both writes so
  * the marker can only ever be written after the settings it describes: a failed marker write
@@ -38,7 +26,7 @@ export async function migrateAppSettings(
   settings: AppSettings,
   storage: KeyValueStorage,
   stored?: PersistedAppSettings,
-  options: { native?: boolean; ohMyPaseo?: boolean } = {},
+  options: { native?: boolean } = {},
 ): Promise<AppSettings> {
   const migrationMarker = await readValidatedJson(
     storage,
@@ -60,31 +48,6 @@ export async function migrateAppSettings(
     migrated = migrated.contentFontSize === 15 ? { ...migrated, contentFontSize: 16 } : migrated;
     applied.add(MOBILE_CONTENT_16_MIGRATION);
     addedMigration = true;
-  }
-
-  if (options.ohMyPaseo) {
-    if (!applied.has(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION)) {
-      if (!migrated.sidebarRowItems.project) {
-        migrated = { ...migrated, sidebarRowItems: { ...migrated.sidebarRowItems, project: true } };
-      }
-      applied.add(OH_MY_PASEO_SIDEBAR_PROJECT_MIGRATION);
-      addedMigration = true;
-    }
-
-    if (!applied.has(OH_MY_PASEO_HIDE_WORKSPACE_TIME)) {
-      if (migrated.sidebarWorkspaceTrailing === "timestamp") {
-        migrated = { ...migrated, sidebarWorkspaceTrailing: "none" };
-      }
-      applied.add(OH_MY_PASEO_HIDE_WORKSPACE_TIME);
-      addedMigration = true;
-    }
-
-    if (!applied.has(OH_MY_PASEO_AGENT_ICONS)) {
-      if (!migrated.showConversationBrands)
-        migrated = { ...migrated, showConversationBrands: true };
-      applied.add(OH_MY_PASEO_AGENT_ICONS);
-      addedMigration = true;
-    }
   }
 
   if (!addedMigration) {

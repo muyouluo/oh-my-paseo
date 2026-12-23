@@ -40,19 +40,18 @@ export function useCommandCenterPointerHover(): boolean {
  */
 export function useQueryHighlightRanges(
   text: string,
-  options?: { typoTolerant?: boolean; agentQuery?: boolean },
+  options?: { typoTolerant?: boolean },
 ): readonly MatchRange[] {
   const interaction = useContext(RowStateContext);
-  const agentQuery = options?.agentQuery;
   const typoTolerant = options?.typoTolerant ?? false;
   const selectRanges = useCallback(
     (snapshot: ReturnType<CommandCenterInteraction["getSnapshot"]>) =>
       findHighlightRanges(
-        agentQuery ? snapshot.projectedQuery.trimStart().slice(1).trim() : snapshot.projectedQuery,
+        snapshot.projectedQuery,
         text,
         typoTolerant ? { typoTolerant: true } : undefined,
       ),
-    [text, typoTolerant, agentQuery],
+    [text, typoTolerant],
   );
   return useSyncExternalStoreWithSelector(
     interaction.subscribe,

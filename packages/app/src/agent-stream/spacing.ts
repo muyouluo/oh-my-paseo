@@ -30,8 +30,7 @@ export function getGapBetweenStreamItems(
     return SPACING[1];
   }
   if (isUserMessageItem(item)) {
-    // The prompt already reserves a line for its timestamp and actions.
-    return SPACING[1];
+    return SPACING[4];
   }
   if (isWorkItem(item) && isWorkItem(belowItem)) {
     return 0;

@@ -4678,10 +4678,7 @@ describe("HostRuntimeStore", () => {
       "immediate",
     );
     fakeClient.agentUpdate({ kind: "remove", agentId: "agent-b" });
-    // Consecutive removals share one directory projection on the next frame.
-    await vi.waitFor(() =>
-      expect(useSessionStore.getState().sessions[host.serverId]?.agents.has("agent-b")).toBe(false),
-    );
+    expect(useSessionStore.getState().sessions[host.serverId]?.agents.has("agent-b")).toBe(false);
 
     store.syncHosts([]);
     useSessionStore.getState().clearSession(host.serverId);
@@ -5288,19 +5285,6 @@ describe("HostRuntimeStore", () => {
       });
 
       expect(store.getHosts().find((h) => h.serverId === "srv_desktop")?.label).toBe("mac-dev");
-
-      const refreshed = await store.upsertConnectionFromListen({
-        listenAddress: "127.0.0.1:51777",
-        serverId: "srv_desktop",
-        hostname: advertisedHostname,
-        replaceConnectionId: "direct:localhost:6767",
-      });
-      expect(refreshed.label).toBe("mac-dev");
-      expect(refreshed.preferredConnectionId).toBe("direct:localhost:51777");
-      expect(refreshed.connections.map((connection) => connection.id)).toEqual([
-        "direct:localhost:51777",
-      ]);
-      expect(store.getHosts()).toEqual([refreshed]);
     } finally {
       store.syncHosts([]);
     }
@@ -6335,20 +6319,6 @@ describe("HostRuntimeStore", () => {
     expect(requests).toEqual([]);
     expect(store.getHosts().map((host) => host.serverId)).toEqual(["srv_offer"]);
     store.syncHosts([]);
-  });
-
-  it("skips the default localhost probe on hosted HTTPS pages", async () => {
-    const probe = vi.fn(() => "srv_local");
-    const store = createPairingStore({ serverIdForHost: probe });
-    vi.stubGlobal("window", { location: { protocol: "https:" } });
-    try {
-      await store.boot();
-      expect(probe).not.toHaveBeenCalled();
-      expect(store.getHosts()).toEqual([]);
-    } finally {
-      vi.unstubAllGlobals();
-      store.syncHosts([]);
-    }
   });
 
   it("adds hosts by address and the default localhost without asking", async () => {

@@ -134,47 +134,6 @@ function writePiResponse(
 }
 
 describe("PiCliRuntime", () => {
-  test.runIf(process.platform === "win32")(
-    "launches Pi from npm outside PATH and exchanges RPC messages",
-    async () => {
-      const root = await mkdtemp(path.join(os.tmpdir(), "pi user "));
-      try {
-        const bin = path.join(root, "npm");
-        await mkdir(bin);
-        const script = path.join(bin, "fixture.cjs");
-        await writeFile(
-          script,
-          [
-            'require("node:readline").createInterface({ input: process.stdin }).on("line", line => {',
-            "  const { id, type } = JSON.parse(line);",
-            '  const data = { sessionId: "outside-path", argv: process.argv.slice(2) };',
-            '  console.log(JSON.stringify({type: "response", id, command: type, success: true, data}));',
-            "});",
-          ].join("\n"),
-        );
-        await writeFile(path.join(bin, "pi.cmd"), `@"${process.execPath}" "${script}" %*\r\n`);
-        const runtime = new PiCliRuntime({
-          logger: pino({ level: "silent" }),
-          command: ["pi"],
-          runtimeSettings: {
-            env: { PATH: root, APPDATA: root, LOCALAPPDATA: root, USERPROFILE: root },
-          },
-        });
-        const session = await runtime.startSession({ cwd: root });
-        try {
-          await expect(session.getState()).resolves.toMatchObject({
-            sessionId: "outside-path",
-            argv: ["--mode", "rpc"],
-          });
-        } finally {
-          await session.close();
-        }
-      } finally {
-        await rm(root, { recursive: true, force: true, maxRetries: 6 });
-      }
-    },
-  );
-
   test("starts pi in rpc mode and resolves command responses", async () => {
     const child = createPiChild();
     replyToCommands(child, (command) =>

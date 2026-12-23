@@ -38,8 +38,6 @@ import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
-import Star from "lucide-react-native/icons/star";
-import { modelScope, useModelShortcuts } from "@/stores/model-shortcuts-store";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
@@ -62,7 +60,6 @@ import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProviderIcon } from "@/components/provider-icons";
 import { isNative } from "@/constants/platform";
-import { POINTER_MODEL_ROW_HEIGHT } from "@/components/model-browser-panes-view";
 import { usesDesktopPopoverSpacing } from "@/constants/presentation";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
@@ -72,7 +69,7 @@ import {
   type KeyboardInputEvent,
 } from "@/keyboard";
 import {
-  modelDetail,
+  buildProviderQualifiedDescription,
   buildSelectedTriggerLabel,
   getAllProviderModelRows,
   getProviderModelRows,
@@ -113,10 +110,7 @@ const DESKTOP_PROVIDER_VIEW_BASE_HEIGHT = 80;
 const DESKTOP_MODEL_ROW_HEIGHT = 40;
 
 /** Fixed picker row heights so virtualized lists can mount directly at the selected row via `getItemLayout`. */
-export const MODEL_SHEET_ROW_HEIGHT = 44;
-export const MODEL_PICKER_ROW_HEIGHT = usesDesktopPopoverSpacing
-  ? POINTER_MODEL_ROW_HEIGHT
-  : MODEL_SHEET_ROW_HEIGHT;
+export const MODEL_PICKER_ROW_HEIGHT = usesDesktopPopoverSpacing ? 36 : 44;
 export const MODEL_PICKER_HEADING_HEIGHT = 32;
 
 const ThemedAlertTriangle = withUnistyles(AlertTriangle);
@@ -125,11 +119,6 @@ const ThemedChevronRight = withUnistyles(ChevronRight);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedPencil = withUnistyles(Pencil);
 const ThemedPlus = withUnistyles(Plus);
-const ThemedStar = withUnistyles(Star);
-const starredMapping = (theme: Theme) => ({
-  color: theme.colors.accentBright,
-  fill: theme.colors.accentBright,
-});
 const ThemedSearch = withUnistyles(Search);
 
 function ProviderSettingsAction({
@@ -241,7 +230,6 @@ const ModelBrowserNavContext = createContext<ModelBrowserNavContextValue>({
   onActivateKey: () => {},
 });
 
-const selectedMapping = (theme: Theme) => ({ color: theme.colors.accentBright });
 const foregroundMutedMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
@@ -740,6 +728,7 @@ export function ModelBrowserRow({
   selectionIndicator = false,
   tone = "default",
   labelMuted = false,
+  spacing = "model",
   onPress,
   onFocus,
   activeItemRef,
@@ -756,27 +745,28 @@ export function ModelBrowserRow({
   tone?: ModelBrowserRowTone;
   /** For rows that offer an action rather than name a thing you can pick. */
   labelMuted?: boolean;
+  spacing?: "model" | "provider";
   onPress: () => void;
   onFocus?: () => void;
   activeItemRef?: RefObject<View | null>;
   onActiveLayout?: () => void;
   testID?: string;
 }) {
-  const isCompact = useIsCompactFormFactor();
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.browserRow,
-      isCompact && styles.sheetRow,
+      spacing === "model" && styles.browserModelRow,
       (Boolean(hovered) || active) &&
         (tone === "elevated" ? styles.browserRowHoveredElevated : styles.browserRowHovered),
       pressed && (tone === "default" ? styles.browserRowPressed : styles.browserRowPressedElevated),
     ],
-    [active, isCompact, tone],
+    [active, spacing, tone],
   );
   const contentStyle = useMemo(
     () => [styles.browserRowText, description && styles.browserRowTextInline],
     [description],
   );
+  const isCompact = useIsCompactFormFactor();
   const hasTrailing = selected || trailingSlot;
 
   return (
@@ -866,43 +856,8 @@ function ModelRowProfileAction({
   );
 }
 
-function FavoriteModelButton({
-  row,
-  serverId,
-  hovered,
-}: {
-  row: ProviderSelectionModelRow;
-  serverId: string | null;
-  hovered: boolean;
-}) {
-  const { t } = useTranslation();
-  const scope = modelScope(serverId, row.provider);
-  const favorite = useModelShortcuts(
-    (state) => state.shortcuts[scope]?.favorites.includes(row.modelId) ?? false,
-  );
-  const toggle = useCallback(() => {
-    useModelShortcuts.getState().record(serverId, row.provider, row.modelId, "favorite");
-  }, [serverId, row.provider, row.modelId]);
-  return (
-    <ModelRowProfileAction
-      hovered={hovered || favorite}
-      onPress={toggle}
-      label={t(favorite ? "workbench.unstarModel" : "workbench.starModel", {
-        name: row.modelLabel,
-      })}
-      testID={`model-favorite-${row.provider}-${row.modelId}`}
-    >
-      <ThemedStar
-        size={ICON_SIZE.xs}
-        uniProps={favorite ? starredMapping : foregroundMutedMapping}
-      />
-    </ModelRowProfileAction>
-  );
-}
-
 export function ModelRow({
   row,
-  allowFavorite = false,
   serverId,
   isSelected,
   isActive = false,
@@ -920,7 +875,6 @@ export function ModelRow({
   row: ProviderSelectionModelRow;
   serverId: string | null;
   isSelected: boolean;
-  allowFavorite?: boolean;
   isActive?: boolean;
   showProviderLabel?: boolean;
   /** A short note beside the label, such as the fold a search result comes from. */
@@ -941,8 +895,7 @@ export function ModelRow({
     [row.provider, serverId],
   );
 
-  const showFavorite = allowFavorite && row.modelId.length > 0;
-  const description = showProviderLabel ? row.providerLabel : modelDetail(row);
+  const description = showProviderLabel ? buildProviderQualifiedDescription(row) : row.description;
   const primary = profiledRows[profiledRows.length - 1];
 
   const handleCreateProfile = useCallback(() => {
@@ -1039,20 +992,19 @@ export function ModelRow({
     t,
   ]);
 
-  const isCompact = useIsCompactFormFactor();
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.browserRow,
-      isCompact && styles.sheetRow,
       (Boolean(hovered) || isActive) && styles.browserRowHovered,
       pressed && styles.browserRowPressed,
     ],
-    [isActive, isCompact],
+    [isActive],
   );
 
+  const isCompact = useIsCompactFormFactor();
   return (
     <View
-      style={styles.modelRowHoverBoundary}
+      style={[styles.modelRowHoverBoundary, styles.browserModelRow]}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
@@ -1073,13 +1025,9 @@ export function ModelRow({
             isCompact ? styles.browserRowContentCompact : styles.browserRowContentWide,
           ]}
         >
-          {showProviderLabel ? <View style={styles.browserRowLeading}>{leadingSlot}</View> : null}
+          <View style={styles.browserRowLeading}>{leadingSlot}</View>
           <View style={[styles.browserRowText, description && styles.browserRowTextInline]}>
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="middle"
-              style={[styles.browserRowLabel, isSelected && styles.chosenLabel]}
-            >
+            <Text numberOfLines={1} style={styles.browserRowLabel}>
               {row.modelLabel}
             </Text>
             {tag ? (
@@ -1096,57 +1044,30 @@ export function ModelRow({
             ) : null}
           </View>
           <View style={styles.browserRowTrailing}>
-            {isSelected ? (
-              <View style={styles.browserRowSelection}>
-                <ThemedCheck size={ICON_SIZE.sm} uniProps={selectedMapping} />
-              </View>
-            ) : null}
-            {showFavorite ? <View style={styles.rowIconButton} /> : null}
+            <View style={styles.browserRowSelection}>
+              {isSelected ? (
+                <ThemedCheck size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
+              ) : null}
+            </View>
             {profileAction ? <View style={styles.rowIconButton} /> : null}
           </View>
         </View>
       </ModelBrowserPressable>
-      <ModelRowActions
-        row={row}
-        serverId={serverId}
-        showFavorite={showFavorite}
-        hovered={isHovered || isActive}
-        profileAction={profileAction}
-        isCompact={isCompact}
-      />
-    </View>
-  );
-}
-
-// Web buttons must be siblings. The main row reserves space for these controls.
-function ModelRowActions({
-  row,
-  serverId,
-  showFavorite,
-  hovered,
-  profileAction,
-  isCompact,
-}: {
-  row: ProviderSelectionModelRow;
-  serverId: string | null;
-  showFavorite: boolean;
-  hovered: boolean;
-  profileAction: React.ReactNode;
-  isCompact: boolean;
-}) {
-  if (!profileAction && !showFavorite) return null;
-  return (
-    <View
-      style={[
-        styles.modelRowProfileActionSlot,
-        isCompact ? styles.modelRowProfileActionSlotCompact : styles.modelRowProfileActionSlotWide,
-      ]}
-      pointerEvents="box-none"
-    >
-      {showFavorite ? (
-        <FavoriteModelButton row={row} serverId={serverId} hovered={hovered} />
+      {/* The row renders a <button> on web, so its profile action sits beside it,
+          over the slot reserved above, rather than inside it. */}
+      {profileAction ? (
+        <View
+          style={[
+            styles.modelRowProfileActionSlot,
+            isCompact
+              ? styles.modelRowProfileActionSlotCompact
+              : styles.modelRowProfileActionSlotWide,
+          ]}
+          pointerEvents="box-none"
+        >
+          {profileAction}
+        </View>
       ) : null}
-      {profileAction}
     </View>
   );
 }
@@ -1465,6 +1386,7 @@ function GroupProviderButton({
       leadingSlot={leadingSlot}
       trailingSlot={trailingSlot}
       tone="drillDown"
+      spacing="provider"
       active={activeKey === rowKey}
       activeItemRef={activeItemRef}
       onActiveLayout={onActiveLayout}
@@ -2171,17 +2093,12 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     height: MODEL_PICKER_ROW_HEIGHT,
-    borderRadius: theme.borderRadius.md,
-    marginHorizontal: theme.spacing[1],
   },
   modelRowHoverBoundary: {
     position: "relative",
   },
   modelRowProfileActionSlot: {
     position: "absolute",
-    flexDirection: "row",
-    gap: theme.spacing[1],
-    alignItems: "center",
     top: 0,
     bottom: 0,
     justifyContent: "center",
@@ -2192,7 +2109,7 @@ const styles = StyleSheet.create((theme) => ({
   modelRowProfileActionSlotWide: {
     right: theme.spacing[3],
   },
-  sheetRow: { height: MODEL_SHEET_ROW_HEIGHT },
+  browserModelRow: {},
   browserRowHovered: {
     backgroundColor: theme.colors.surfaceSelected,
   },
@@ -2213,10 +2130,10 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
   },
   browserRowContentCompact: {
-    paddingHorizontal: theme.spacing[3],
+    paddingHorizontal: theme.spacing[4],
   },
   browserRowContentWide: {
-    paddingHorizontal: theme.spacing[2],
+    paddingHorizontal: theme.spacing[3],
   },
   browserRowLeading: {
     width: 16,
@@ -2225,8 +2142,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   browserRowText: {
     flex: 1,
-    minWidth: 0,
     flexShrink: 1,
+    minWidth: 0,
   },
   browserRowTextInline: {
     flexDirection: "row",
@@ -2234,20 +2151,13 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
   },
   browserRowLabel: {
-    fontSize: usesDesktopPopoverSpacing
-      ? (theme.fontSize.sm + theme.fontSize.base) / 2
-      : theme.fontSize.base,
+    fontSize: theme.fontSize.base,
     color: theme.colors.foreground,
-    maxWidth: "100%",
-    flexShrink: 0,
+    flexShrink: 1,
   },
-  chosenLabel: { fontWeight: theme.fontWeight.semibold },
   browserRowLabelMuted: {
-    fontSize: usesDesktopPopoverSpacing
-      ? (theme.fontSize.sm + theme.fontSize.base) / 2
-      : theme.fontSize.base,
+    fontSize: theme.fontSize.base,
     color: theme.colors.foregroundMuted,
-    maxWidth: "100%",
     flexShrink: 1,
   },
   browserRowTag: {

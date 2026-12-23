@@ -2,7 +2,6 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/i18next";
-import { lightTheme } from "@/styles/theme";
 import { UsageWindowBar } from "./window-bar";
 import type { UsageBalance, UsageWindow } from "./types";
 import { UsageBalanceBar } from "./balance-bar";
@@ -10,7 +9,6 @@ import { UsageMeter } from "./meter";
 
 const window: UsageWindow = { id: "session", label: "Session", usedPct: 70 };
 const exhaustedWindow: UsageWindow = { ...window, usedPct: 100 };
-const expiredWindow: UsageWindow = { ...window, resetsAt: "2001-01-01T00:00:00Z" };
 const balance: UsageBalance = { id: "credits", label: "Credits", unit: "usd", remaining: 12 };
 const ignorePin = () => {};
 
@@ -28,26 +26,6 @@ afterEach(async () => {
   container.remove();
   await i18n.changeLanguage("en");
   vi.unstubAllGlobals();
-});
-
-it("stops presenting the old quota when an Antigravity reset passes", () => {
-  act(() =>
-    root.render(
-      <UsageWindowBar
-        window={expiredWindow}
-        expireAtReset
-        forecastAt={null}
-        displayAs="used"
-        pinnable={false}
-        pinned={false}
-        onTogglePin={ignorePin}
-        pinLabel=""
-        pinTestID=""
-      />,
-    ),
-  );
-  expect(container.textContent).toContain("Reading expired");
-  expect(container.textContent).not.toContain("70%");
 });
 
 it("translates mounted usage rows when the language changes", async () => {
@@ -100,14 +78,12 @@ it("colors healthy quota bars green and keeps the warning and danger colors", ()
     container.children,
     (track) => getComputedStyle(track.firstElementChild!).backgroundColor,
   );
-  const quietFill = document.createElement("div");
-  quietFill.style.backgroundColor = lightTheme.colors.surface4;
   expect(colors).toEqual([
     "rgb(21, 128, 61)",
     "rgb(21, 128, 61)",
     "rgb(217, 119, 6)",
     "rgb(185, 28, 28)",
-    quietFill.style.backgroundColor,
+    "rgb(212, 212, 216)",
   ]);
 });
 

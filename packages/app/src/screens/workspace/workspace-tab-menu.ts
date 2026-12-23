@@ -46,9 +46,6 @@ export type WorkspaceTabMenuEntry =
         | "arrow-left-to-line"
         | "arrow-right-to-line"
         | "copy-x"
-        | "archive"
-        | "palette"
-        | "trash"
         | "pencil"
         | "x";
       hint?: string;

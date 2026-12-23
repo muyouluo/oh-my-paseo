@@ -73,7 +73,6 @@ export class WorkspaceAutoName {
     input: {
       workspace: PersistedWorkspaceRecord;
       firstAgentContext: FirstAgentContext;
-      preserveTitle: boolean;
     },
     context: ScheduleContext = {},
   ): void {
@@ -90,27 +89,27 @@ export class WorkspaceAutoName {
     );
   }
 
-  scheduleForDirectory(input: {
-    workspaceId: string;
-    cwd: string;
-    firstAgentContext: FirstAgentContext;
-  }): void {
-    const title = resolveFirstAgentPromptTitle(input.firstAgentContext);
-    if (!title) return;
-    const { workspaceId, cwd } = input;
+  scheduleForDirectory(
+    input: {
+      workspaceId: string;
+      cwd: string;
+      firstAgentContext: FirstAgentContext;
+    },
+    context: ScheduleContext = {},
+  ): void {
     this.schedule(
-      async () => {
-        await this.applyGeneratedWorkspaceTitle(workspaceId, { title });
-        await this.emitWorkspaceUpdateForWorkspaceId(workspaceId);
-      },
-      { cwd, message: "Failed to name directory workspace" },
+      () =>
+        this.maybeAutoNameDirectoryWorkspaceTitle({
+          ...input,
+          currentSelection: context.currentSelection ?? null,
+        }),
+      { cwd: input.cwd, message: "Failed to auto-name directory workspace title" },
     );
   }
 
   private async maybeAutoNameWorkspaceBranchForFirstAgent(input: {
     workspace: PersistedWorkspaceRecord;
     firstAgentContext: FirstAgentContext;
-    preserveTitle: boolean;
     currentSelection: CurrentSelection;
   }): Promise<void> {
     const worktreeRoot = input.workspace.worktreeRoot ?? input.workspace.cwd;
@@ -130,16 +129,15 @@ export class WorkspaceAutoName {
       },
     });
 
-    if (!generated && !input.preserveTitle) {
+    if (!generated) {
       generated = await this.generateFromContext({
         cwd: input.workspace.cwd,
         firstAgentContext: input.firstAgentContext,
         currentSelection: input.currentSelection,
       });
     }
-    // A user-supplied title can match the first line of the prompt exactly.
-    const generatedTitle = input.preserveTitle ? null : (generated?.title ?? null);
-    if (!generatedTitle && !result.renamed) {
+    const generatedTitle = generated?.title ?? null;
+    if (!generatedTitle) {
       return;
     }
 
@@ -158,13 +156,37 @@ export class WorkspaceAutoName {
     await this.emitWorkspaceUpdateForCwd(input.workspace.cwd);
   }
 
+  private async maybeAutoNameDirectoryWorkspaceTitle(input: {
+    workspaceId: string;
+    cwd: string;
+    firstAgentContext: FirstAgentContext;
+    currentSelection: CurrentSelection;
+  }): Promise<void> {
+    const generated = await this.generateFromContext({
+      cwd: input.cwd,
+      firstAgentContext: input.firstAgentContext,
+      currentSelection: input.currentSelection,
+    });
+    const title = generated?.title ?? null;
+    if (!title) {
+      return;
+    }
+    // K4: applyGeneratedWorkspaceTitle re-reads from the registry before writing.
+    // Directory workspaces have no branch — write only the title.
+    await this.applyGeneratedWorkspaceTitle(input.workspaceId, {
+      title,
+      promptTitle: resolveFirstAgentPromptTitle(input.firstAgentContext),
+    });
+    await this.emitWorkspaceUpdateForWorkspaceId(input.workspaceId);
+  }
+
   private async applyGeneratedWorkspaceTitle(
     workspaceId: string,
-    input: { title: string | null; branch?: string | null; promptTitle?: string | null },
+    input: { title: string; branch?: string | null; promptTitle?: string | null },
   ): Promise<void> {
     await this.workspaceRegistry.update(workspaceId, (current) => {
       let title = current.title;
-      if (input.title && (!title || (input.promptTitle && title === input.promptTitle))) {
+      if (!title || (input.promptTitle && title === input.promptTitle)) {
         title = input.title;
       }
       return {

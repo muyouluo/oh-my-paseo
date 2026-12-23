@@ -23,7 +23,6 @@ import {
   DropdownMenuTrigger,
   type MenuPageDefinition,
 } from "@/components/ui/dropdown-menu";
-import { useArchiveAction } from "@/oh-my-paseo/client-slots";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import {
   builtinSidebarNavIcon,
@@ -87,7 +86,6 @@ export function PhoneMoreSheet({
   const { closeSidebar, onAddProject } = actions;
   const helpLabel = t("sidebar.help.trigger");
 
-  const archive = useArchiveAction();
   const openArchived = useCallback(() => {
     setCommandCenterOpen(true, { tab: "archived" });
   }, [setCommandCenterOpen]);
@@ -142,9 +140,9 @@ export function PhoneMoreSheet({
         <DropdownMenuItem
           testID="sidebar-more-archived"
           leading={archivedLeading}
-          onSelect={archive?.open ?? openArchived}
+          onSelect={openArchived}
         >
-          {t(archive?.labelKey ?? "sidebar.archived.title")}
+          {t("sidebar.archived.title")}
         </DropdownMenuItem>
         <DropdownMenuItem
           testID="sidebar-schedules"

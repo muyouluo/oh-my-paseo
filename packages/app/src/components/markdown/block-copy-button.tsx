@@ -40,7 +40,6 @@ interface BlockCopyButtonProps {
   onCopy: () => Promise<boolean>;
   /** The block's own reveal state. Keyboard focus shows the button regardless. */
   visible: boolean;
-  inline?: boolean;
   label: string;
 }
 
@@ -51,7 +50,6 @@ interface BlockCopyButtonProps {
 export const BlockCopyButton = memo(function BlockCopyButton({
   onCopy,
   visible,
-  inline = false,
   label,
 }: BlockCopyButtonProps) {
   const { t } = useTranslation();
@@ -92,7 +90,7 @@ export const BlockCopyButton = memo(function BlockCopyButton({
   const shown = visible || focused;
   const Glyph = copied ? ThemedCheck : ThemedCopy;
   return (
-    <View style={inline ? undefined : styles.corner(compact)} dataSet={markdownCopyDataSet.ignore}>
+    <View style={styles.corner(compact)} dataSet={markdownCopyDataSet.ignore}>
       <ToolbarButton
         compact={compact}
         label={copied ? t("message.actions.copied") : label}

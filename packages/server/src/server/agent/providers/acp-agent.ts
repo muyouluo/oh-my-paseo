@@ -134,7 +134,6 @@ import {
   createProviderEnv,
   createProviderEnvSpec,
   resolveProviderLaunch,
-  resolveProviderRuntimeLaunch,
   type ProviderRuntimeSettings,
 } from "../provider-launch-config.js";
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
@@ -1763,7 +1762,7 @@ export class ACPAgentClient implements AgentClient {
     client: ACPClient = this.buildProbeClient(),
     ownsProcessGroup = false,
   ): Promise<ACPProcessTransport> {
-    const { command, args } = await this.resolveLaunchCommand(launchEnv);
+    const { command, args } = await this.resolveLaunchCommand();
     const detached = ownsProcessGroup && process.platform !== "win32";
     const child = spawnProcess(command, args, {
       cwd: process.cwd(),
@@ -2038,14 +2037,11 @@ export class ACPAgentClient implements AgentClient {
     }
   }
 
-  protected async resolveLaunchCommand(
-    launchEnv?: Record<string, string>,
-  ): Promise<{ command: string; args: string[] }> {
-    const prefix = await resolveProviderRuntimeLaunch(
-      this.defaultCommand[0],
-      this.runtimeSettings,
-      launchEnv,
-    );
+  protected async resolveLaunchCommand(): Promise<{ command: string; args: string[] }> {
+    const prefix = await resolveProviderLaunch({
+      commandConfig: this.runtimeSettings?.command,
+      defaultBinary: this.defaultCommand[0],
+    });
     const availability = await checkProviderLaunchAvailable(prefix);
     if (!availability.available) {
       const message = `${this.provider} command '${prefix.command}' not found`;
@@ -2055,10 +2051,7 @@ export class ACPAgentClient implements AgentClient {
       throw await defaultProviderExecutableError(prefix.command, message);
     }
     return {
-      command:
-        process.platform === "win32"
-          ? (availability.resolvedPath ?? prefix.command)
-          : prefix.command,
+      command: prefix.command,
       args: [...prefix.args, ...this.defaultCommand.slice(1)],
     };
   }
@@ -3582,18 +3575,16 @@ export class ACPAgentSession implements AgentSession, ACPClient {
   }
 
   private async spawnProcess(): Promise<SpawnedACPProcess> {
-    const prefix = await resolveProviderRuntimeLaunch(
-      this.defaultCommand[0],
-      this.runtimeSettings,
-      this.launchEnv,
-    );
+    const prefix = await resolveProviderLaunch({
+      commandConfig: this.runtimeSettings?.command,
+      defaultBinary: this.defaultCommand[0],
+    });
     const availability = await checkProviderLaunchAvailable(prefix);
     if (!availability.available) {
       throw new Error(`${this.provider} command '${this.defaultCommand[0]}' not found`);
     }
 
-    const command =
-      process.platform === "win32" ? (availability.resolvedPath ?? prefix.command) : prefix.command;
+    const command = prefix.command;
     const args = [...prefix.args, ...this.defaultCommand.slice(1)];
     const child = spawnProcess(command, args, {
       wrap: this.wrap,

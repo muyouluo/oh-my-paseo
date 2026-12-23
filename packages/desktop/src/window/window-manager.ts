@@ -328,7 +328,7 @@ export interface StandardContextMenuOptions {
 
 function getContextMenuOpenLinkLabel(kind: "web" | "external-protocol" | "internal"): string {
   if (kind === "internal") {
-    return "Open Link in Oh My Paseo";
+    return "Open Link in Paseo";
   }
   if (kind === "external-protocol") {
     return "Open Link in External App";

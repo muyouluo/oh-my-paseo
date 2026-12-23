@@ -291,29 +291,7 @@ function centerX(rect: DOMRect): number {
 }
 
 describe("mobile sidebar project row cleanup", () => {
-  it.each([true, false])(
-    "changes grouping in place without collapsing workspaces, compact=%s",
-    async (compact) => {
-      const container = await mountSidebarList(compact);
-      for (const mode of ["status", "none", "project"] as const) {
-        const control = container.querySelector<HTMLElement>(
-          `[data-testid="sidebar-view-${mode}"]`,
-        )!;
-        expect(control).not.toBeNull();
-        await act(async () => control.click());
-        expect(useSidebarViewStore.getState().groupMode).toBe(mode);
-        const header = container.querySelector('[data-testid="sidebar-workspaces-section-header"]');
-        expect(header?.getAttribute("aria-expanded")).toBe("true");
-        expect(
-          container
-            .querySelector(`[data-testid="sidebar-view-${mode}"]`)
-            ?.getAttribute("aria-selected"),
-        ).toBe("true");
-      }
-    },
-  );
-
-  it("leaves a separate fold button beside the view switcher and aligns phone controls", async () => {
+  it("removes phone project kebab, moves section and project chevrons inline, and aligns right-rail controls on x=368 with zero overlap", async () => {
     const container = await mountSidebarList(true);
 
     // 1. Touch-only ProjectKebabMenu is deleted.
@@ -321,7 +299,7 @@ describe("mobile sidebar project row cleanup", () => {
       container.querySelector(`[data-testid="sidebar-project-kebab-${PROJECT_ID}"]`),
     ).toBeNull();
 
-    // 2. The arrow retains an accessible name without duplicating the label on screen.
+    // 2. Workspaces header chevron is inline after title and visible without hover; Sliders moved out of Workspaces header on compact.
     const workspacesTitle = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-workspaces-section-header-title"]',
     );
@@ -331,51 +309,37 @@ describe("mobile sidebar project row cleanup", () => {
     const sliders = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-display-preferences-menu"]',
     );
-    expect(workspacesTitle).toBeNull();
+    expect(workspacesTitle).not.toBeNull();
     expect(workspacesChevron).not.toBeNull();
     expect(sliders).toBeNull();
 
-    const fold = container.querySelector<HTMLElement>(
-      '[data-testid="sidebar-workspaces-section-header"]',
-    )!;
-    const views = container.querySelector<HTMLElement>('[data-testid="sidebar-views"]')!;
-    expect(fold.getAttribute("aria-label")).toBeTruthy();
-    expect(fold.getBoundingClientRect().right).toBeLessThanOrEqual(
-      views.getBoundingClientRect().left,
-    );
+    const workspacesTitleRect = workspacesTitle!.getBoundingClientRect();
+    const workspacesChevronRect = workspacesChevron!.getBoundingClientRect();
+    expect(workspacesChevronRect.left).toBeGreaterThanOrEqual(workspacesTitleRect.right);
 
-    // Only project rows fold. The workspace add button uses the freed trailing slot.
+    // 3. Project header chevron is inline after project name (not on right edge).
     const projectRow = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-row-${PROJECT_ID}"]`,
     )!;
     const projectChevron = projectRow.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`,
     );
-    const more = projectRow.querySelector<HTMLElement>(
-      `[data-testid="sidebar-project-more-${PROJECT_ID}"]`,
-    )!;
-    expect(
-      projectRow.querySelector(`[data-testid="sidebar-project-new-worktree-${PROJECT_ID}"]`),
-    ).toBeNull();
-    const projectAdd = projectRow.querySelector<HTMLElement>(
-      `[data-testid="sidebar-project-add-workspace-${PROJECT_ID}"]`,
-    )!;
-    const menuRect = more.getBoundingClientRect();
-    const projectAddRect = projectAdd.getBoundingClientRect();
-    expect(projectAddRect.width).toBeCloseTo(44, 0);
-    expect(projectAddRect.right).toBeLessThanOrEqual(menuRect.left);
+    const newWorktreeButton = projectRow.querySelector<HTMLElement>(
+      `[data-testid="sidebar-project-new-worktree-${PROJECT_ID}"]`,
+    );
+    expect(projectChevron).not.toBeNull();
+    expect(newWorktreeButton).not.toBeNull();
+    // Trailing SidebarGroupChevron is not rendered on touch project headers.
+    expect(projectRow.querySelector('[data-testid="sidebar-group-chevron"]')).toBeNull();
+
+    const plusRect = newWorktreeButton!.getBoundingClientRect();
     const projectChevronRect = projectChevron!.getBoundingClientRect();
-    expect(menuRect.right).toBeLessThanOrEqual(projectChevronRect.left);
-    expect(menuRect.width).toBeCloseTo(44, 0);
-    expect(menuRect.height).toBeCloseTo(44, 0);
-    expect(centerX(projectChevronRect)).toBeCloseTo(368, 1);
-    const add = container.querySelector<HTMLElement>(
-      `[data-testid="sidebar-new-chat-${SERVER_ID}:ws-main"]`,
-    )!;
-    const addRect = add.getBoundingClientRect();
-    expect(addRect.width).toBeCloseTo(44, 0);
-    expect(addRect.right).toBeLessThanOrEqual(projectRow.getBoundingClientRect().right);
-    expect(addRect.right).toBeGreaterThan(centerX(projectChevronRect));
+    expect(projectChevronRect.right).toBeLessThan(plusRect.left);
+    expect(plusRect.width).toBeCloseTo(44, 0);
+    expect(plusRect.height).toBeCloseTo(44, 0);
+    expect(centerX(plusRect)).toBeCloseTo(368, 1);
+
+    // 4. Workspace row kebab visual box is 32x32 centered at x=368.
     const workspaceKebab1 = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-workspace-kebab-${SERVER_ID}:ws-main"]`,
     );
@@ -388,17 +352,17 @@ describe("mobile sidebar project row cleanup", () => {
     const kebab2Rect = workspaceKebab2!.getBoundingClientRect();
     expect(kebab1Rect.width).toBeCloseTo(32, 0);
     expect(kebab1Rect.height).toBeCloseTo(32, 0);
-    expect(centerX(kebab1Rect)).toBeCloseTo(centerX(kebab2Rect), 1);
-    expect(kebab1Rect.right + 8).toBeLessThanOrEqual(addRect.left);
+    expect(centerX(kebab1Rect)).toBeCloseTo(368, 1);
+    expect(centerX(kebab2Rect)).toBeCloseTo(368, 1);
 
-    // Keep the menu and workspace touch targets separate.
+    // 5. Zero vertical overlap between + (44x44) and workspace kebabs (with top:4, bottom:8 hitSlop).
     const [firstKebabRect, secondKebabRect] = [kebab1Rect, kebab2Rect].sort(
       (a, b) => a.top - b.top,
     );
     const firstKebabHitTop = firstKebabRect!.top - 4;
     const firstKebabHitBottom = firstKebabRect!.bottom + 8;
     const secondKebabHitTop = secondKebabRect!.top - 4;
-    expect(menuRect.bottom).toBeLessThanOrEqual(firstKebabHitTop + 0.5);
+    expect(plusRect.bottom).toBeLessThanOrEqual(firstKebabHitTop + 0.5);
     expect(firstKebabHitBottom).toBeLessThanOrEqual(secondKebabHitTop + 0.5);
   });
 
@@ -411,13 +375,10 @@ describe("mobile sidebar project row cleanup", () => {
     const projectRow = container.querySelector<HTMLElement>(
       `[data-testid="sidebar-project-row-${PROJECT_ID}"]`,
     )!;
-    const chevron = projectRow.querySelector<HTMLElement>(
-      `[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`,
-    )!;
-    expect(chevron).not.toBeNull();
-    expect(projectRow.querySelector('[data-testid^="sidebar-project-more-"]')).toBeNull();
-    expect(container.querySelector('[data-testid^="sidebar-workspace-kebab-"]')).toBeNull();
-    expect(container.querySelector('[data-testid="sidebar-archived-group"]')).toBeNull();
+    expect(projectRow.querySelector('[data-testid="sidebar-group-chevron"]')).not.toBeNull();
+    expect(
+      projectRow.querySelector(`[data-testid="sidebar-project-chevron-${PROJECT_ID}"]`),
+    ).toBeNull();
   });
 });
 

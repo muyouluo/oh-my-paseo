@@ -14,17 +14,11 @@ import {
 } from "@/components/model-browser-view";
 import type { ProviderSelectorProvider } from "@/provider-selection/provider-selection";
 
-/** Leave room for the header, provider bar, search, system insets and four rows.
- * The largest detent also clears the keyboard. Avoid two snaps only a few pixels apart. */
-export function resolveModelSheetSnapPoints(height: number, rowHeight: number): string[] {
-  const minimum = 288 + rowHeight * 4;
-  const first = Math.max(63, Math.ceil((100 * minimum) / height));
-  return first >= 88 ? ["92%"] : [`${first}%`, "92%"];
-}
-
 /**
- * Mobile tabs show one provider or Profiles at a time. A query replaces the current
- * list with ranked results across profiles and every provider, folded models included.
+ * The compact model picker: optional Profiles section and one section per provider, stacked as an
+ * accordion. At most one section is open at a time, and tapping the open section collapses it so
+ * every group can sit closed. A query replaces the accordion with ranked results across profiles
+ * and every provider, folded models included.
  *
  * It delegates model folding, ordering, and search to the desktop picker's projection so both form
  * factors behave identically.
@@ -307,6 +301,7 @@ function buildSectionBody<TProfile extends NavigableProfileRow>(
     {
       query: "",
       railKey: provider.id,
+      focus: "list",
       activeKey: null,
       foldOverrides: state.foldOverrides,
     },
@@ -342,6 +337,7 @@ function toPickerState(state: MobileModelPageState): ModelPickerState {
   return {
     query: state.query,
     railKey: state.expandedKey ?? "",
+    focus: "list",
     activeKey: null,
     foldOverrides: state.foldOverrides,
   };

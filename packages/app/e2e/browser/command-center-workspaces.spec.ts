@@ -2,14 +2,12 @@ import { execFileSync } from "node:child_process";
 import { expect } from "@playwright/test";
 import { test } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
-import { openArchivedListFromSearch } from "../support/helpers/workspace-recovery";
-import { createIdleAgent, createMockIdleAgent } from "../support/helpers/archive-tab";
+import { createIdleAgent } from "../support/helpers/archive-tab";
 import { expectAgentTabActive } from "../support/helpers/launcher";
 import {
   commandCenterSection,
   expectCommandCenterTab,
   openCommandCenter,
-  openCommandCenterWithShortcut,
   selectCommandCenterTab,
 } from "../support/helpers/command-center";
 import { addOfflineHostAndReload } from "../support/helpers/hosts";
@@ -27,36 +25,6 @@ const AGENT_TITLE = "Fix checkout retries";
 
 test.describe("Command center workspaces", () => {
   test.describe.configure({ timeout: 180_000 });
-
-  test("switches directly between sibling chats with @ search", async ({ page }) => {
-    const seeded = await seedWorkspace({ repoPrefix: "command-center-chats-", title: "Checkout" });
-    try {
-      const input = { cwd: seeded.repoPath, workspaceId: seeded.workspaceId };
-      const review = await createMockIdleAgent(seeded.client, {
-        ...input,
-        title: "Review checkout",
-      });
-      const fix = await createMockIdleAgent(seeded.client, { ...input, title: "Fix checkout" });
-      await openAgentRoute(page, { workspaceId: seeded.workspaceId, agentId: fix.id });
-      await expectAgentTabActive(page, fix.id);
-      await openCommandCenterWithShortcut(page);
-      const panel = page.getByTestId("command-center-panel");
-      await expectCommandCenterTab(panel, "All");
-      const search = panel.getByTestId("command-center-input");
-      await search.fill("@checkout");
-      await expect(panel.getByText("Review checkout", { exact: true })).toBeVisible();
-      await expect(panel.getByText("Fix checkout", { exact: true })).toBeVisible();
-      await search.fill("@review");
-      await page.keyboard.press("Enter");
-      await expectAgentTabActive(page, review.id);
-      await openCommandCenterWithShortcut(page);
-      await search.fill("@mock fix");
-      await panel.getByText("Fix checkout", { exact: true }).click();
-      await expectAgentTabActive(page, fix.id);
-    } finally {
-      await seeded.cleanup();
-    }
-  });
 
   test("workspace results overlay live status", async ({ page }) => {
     const workspace = await seedRunningMockAgentWorkspace({
@@ -216,14 +184,14 @@ test.describe("Command center workspaces", () => {
       title: "Billing cleanup",
     });
     try {
-      await createMockIdleAgent(archived.client, {
+      await createIdleAgent(archived.client, {
         cwd: archived.repoPath,
         workspaceId: archived.workspaceId,
         title: "Audit invoice totals",
       });
       expect((await archived.client.archiveWorkspace(archived.workspaceId)).error).toBeNull();
       await gotoAppShell(page);
-      const panel = await openArchivedListFromSearch(page);
+      const panel = await openCommandCenter(page);
       const input = panel.getByTestId("command-center-input");
       const activeRow = panel.getByTestId(
         `command-center-workspace-${getServerId()}:${active.workspaceId}`,
@@ -231,13 +199,6 @@ test.describe("Command center workspaces", () => {
       const archivedRow = panel.getByTestId(
         `command-center-workspace-${getServerId()}:${archived.workspaceId}`,
       );
-
-      await test.step("search can list all archives without a permanent sidebar group", async () => {
-        await expect(page.getByTestId("sidebar-archived-group")).toHaveCount(0);
-        await expect(archivedRow).toBeVisible({ timeout: 30_000 });
-        await expect(activeRow).toHaveCount(0);
-        await expect(input).toHaveValue("");
-      });
 
       await test.step("an empty query previews archived workspaces after the active ones", async () => {
         await selectCommandCenterTab(panel, "Workspaces");

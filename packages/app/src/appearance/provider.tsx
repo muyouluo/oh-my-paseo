@@ -24,7 +24,6 @@ import {
   type PluginThemeOption,
 } from "@/plugins/themes";
 import { useHostRegistryLoaded, useHosts } from "@/runtime/host-runtime";
-import { ComposerThemeContext } from "./composer-theme";
 import { PLUGIN_THEME_NAMES, PLUGIN_THEME_PREFERENCE, THEME_TO_UNISTYLES } from "@/styles/theme";
 import { applyAppearance } from "./apply";
 import { AppearanceSystemBars } from "./system-bars";
@@ -157,9 +156,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   return (
     <ContributedThemesContext.Provider value={value}>
       <AppearanceSystemBars />
-      <ComposerThemeContext.Provider value={selected?.contribution.composer}>
-        {children}
-      </ComposerThemeContext.Provider>
+      {children}
     </ContributedThemesContext.Provider>
   );
 }

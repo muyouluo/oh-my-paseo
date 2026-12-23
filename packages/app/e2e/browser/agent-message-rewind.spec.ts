@@ -15,7 +15,7 @@ import { holdRewindCompletion } from "../support/helpers/agent-timeline-gate";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { userScrollsTimelineToHistoryStart } from "../support/helpers/timeline-pagination";
 import {
-  archiveAgentFromTab,
+  closeWorkspaceAgentTab,
   fetchAgentArchivedAt,
   primeAdditionalPage,
   resetSeededPageState,
@@ -78,11 +78,11 @@ async function reloadAgentFromTabMenu(page: Page, agentId: string): Promise<void
   await page.getByTestId(`workspace-tab-context-agent_${agentId}-reload-agent`).click();
 }
 
-async function archiveAgentFromTabMenu(
+async function archiveAgentByClosingTab(
   page: Page,
   agent: Awaited<ReturnType<typeof seedMockAgentWorkspace>>,
 ): Promise<void> {
-  await archiveAgentFromTab(page, agent.agentId);
+  await closeWorkspaceAgentTab(page, agent.agentId);
   await expect.poll(() => fetchAgentArchivedAt(agent.client, agent.agentId)).not.toBeNull();
 }
 
@@ -221,7 +221,7 @@ test.describe("Agent message rewind", () => {
       });
 
       await test.step("the archived chat shows the rewound conversation", async () => {
-        await archiveAgentFromTabMenu(page, agent);
+        await archiveAgentByClosingTab(page, agent);
         await openAgentRoute(page, agent);
         await expect(page.getByText("This agent is archived", { exact: true })).toBeVisible({
           timeout: 30_000,

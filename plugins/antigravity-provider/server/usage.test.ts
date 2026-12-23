@@ -16,7 +16,6 @@ it("discovers the resolved account and maps the CLI's quota buckets", async () =
   await writeFile(
     cli,
     `
-    if (process.env.AGY_CLI_DISABLE_AUTO_UPDATE !== 'true') process.exit(1);
     if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(['-p', '/usage', '--output-format', 'json'])) process.exit(2);
     console.log(JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [
       { name: 'Gemini Models', buckets: [
@@ -63,13 +62,6 @@ it("discovers the resolved account and maps the CLI's quota buckets", async () =
   });
   expect(other[0]?.key).not.toBe(accounts[0]?.key);
   expect(other[0]?.input).not.toEqual(accounts[0]?.input);
-  for (const key of ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "GEMINI_API_KEY"]) {
-    const differentMode = await source.discover({
-      kind: "global",
-      launch: { ...launch, env: { ...launch.env, [key]: "test-only" } },
-    });
-    expect(differentMode[0]?.key).not.toBe(accounts[0]?.key);
-  }
   expect(await source.fetch(accounts[0]!.input)).toMatchObject({
     status: "available",
     windows: [

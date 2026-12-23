@@ -3,15 +3,15 @@ import { join, relative } from "node:path";
 import { createInstance } from "i18next";
 import { describe, expect, it } from "vitest";
 import type { SupportedLocale } from "./locales";
-import { ar } from "../oh-my-paseo/locales/ar";
-import { en } from "../oh-my-paseo/locales/en";
-import { es } from "../oh-my-paseo/locales/es";
-import { fr } from "../oh-my-paseo/locales/fr";
-import { ja } from "../oh-my-paseo/locales/ja";
-import { ko } from "../oh-my-paseo/locales/ko";
-import { ptBR } from "../oh-my-paseo/locales/pt-BR";
-import { ru } from "../oh-my-paseo/locales/ru";
-import { zhCN } from "../oh-my-paseo/locales/zh-CN";
+import { ar } from "./resources/ar";
+import { en } from "./resources/en";
+import { es } from "./resources/es";
+import { fr } from "./resources/fr";
+import { ja } from "./resources/ja";
+import { ko } from "./resources/ko";
+import { ptBR } from "./resources/pt-BR";
+import { ru } from "./resources/ru";
+import { zhCN } from "./resources/zh-CN";
 
 const locales = { ar, es, fr, ja, ko, "pt-BR": ptBR, ru, "zh-CN": zhCN } satisfies Record<
   Exclude<SupportedLocale, "en">,
@@ -369,6 +369,7 @@ describe("translation resources", () => {
         "mcpServer.connect.url",
         "mcpServer.urls.customUrlPlaceholder",
         "message.backgroundWork.shell",
+        "newWorkspace.worktreePicker.title",
         "onboarding.setup.steps.phone.appStore",
         "onboarding.setup.steps.phone.googlePlay",
         "onboarding.setup.title",
@@ -589,7 +590,7 @@ describe("translation resources", () => {
     expect(en.shell.menu.toggleSidebar).toBe("Toggle sidebar");
     expect(en.shell.menu.open).toBe("Open menu");
     expect(en.shell.menu.close).toBe("Close menu");
-    expect(en.shell.commandCenter.placeholder).toContain("@agents");
+    expect(en.shell.commandCenter.placeholder).toBe("Search workspaces and actions...");
     expect(en.shell.commandCenter.filePlaceholder).toBe("Search files...");
     expect(en.shell.commandCenter.modelPlaceholder).toBe("Search models...");
     expect(en.shell.commandCenter.profilePlaceholder).toBe("Search profiles...");
@@ -734,7 +735,7 @@ describe("translation resources", () => {
   });
 
   it("includes onboarding and direct connection keys for the Batch 4E migration", () => {
-    expect(en.onboarding.title).toBe("Welcome to Oh My Paseo");
+    expect(en.onboarding.title).toBe("Welcome to Paseo");
     expect(en.onboarding.actions.settings).toBe("Settings");
     expect(en.pairing.direct.title).toBe("Direct connection");
     expect(en.pairing.direct.fields.host).toBe("Host");
@@ -950,7 +951,7 @@ describe("translation resources", () => {
     expect(en.message.compaction.completed).toBe("Context compacted");
     expect(en.agentPanel.archived.callout).toBe("This agent is archived");
     expect(en.agentPanel.archived.unarchive).toBe("Unarchive");
-    expect(en.desktop.quitting.title).toBe("Quitting Oh My Paseo...");
+    expect(en.desktop.quitting.title).toBe("Quitting Paseo...");
     expect(en.desktop.quitting.detail).toBe("Stopping the local daemon.");
     expect(en.composer.attachments.dropImagesHere).toBe("Drop images here");
   });
@@ -1011,7 +1012,7 @@ describe("translation resources", () => {
     );
     expect(en.desktop.rosetta.title).toBe("Download the Apple Silicon build");
     expect(en.desktop.rosetta.runningIntel).toBe(
-      "You're running the Intel build of Oh My Paseo under Rosetta on Apple Silicon.",
+      "You're running the Intel build of Paseo under Rosetta on Apple Silicon.",
     );
     expect(en.desktop.rosetta.highCpu).toBe(
       "This causes high CPU usage. Download the Apple Silicon build to fix it.",
@@ -1039,7 +1040,7 @@ describe("translation resources", () => {
     expect(en.desktop.permissions.empty.notifications).toBe(
       "Notification status has not been checked yet.",
     );
-    expect(en.desktop.permissions.testNotification.title).toBe("Oh My Paseo notification test");
+    expect(en.desktop.permissions.testNotification.title).toBe("Paseo notification test");
     expect(en.desktop.permissions.testNotification.failed).toBe("Failed to send notification.");
   });
 
@@ -1060,9 +1061,7 @@ describe("translation resources", () => {
       "Failed to fetch daemon status: {{message}}",
     );
     expect(en.desktop.daemon.loadFailed).toBe("Unable to load desktop daemon status.");
-    expect(en.desktop.integrations.cli.installFailed).toBe(
-      "Unable to install the Oh My Paseo CLI.",
-    );
+    expect(en.desktop.integrations.cli.installFailed).toBe("Unable to install the Paseo CLI.");
   });
 
   it("includes remaining utility chrome keys for the Batch 4T migration", () => {
@@ -1107,27 +1106,11 @@ describe("translation resources", () => {
   it("localizes project removal danger zone keys across all 9 locales", () => {
     expect(en.settings.project.dangerZone).toBe("Danger zone");
     expect(en.settings.project.removeHint).toBe(
-      "Removes this project from Oh My Paseo without deleting files on disk",
+      "Removes this project from Paseo without deleting files on disk",
     );
     for (const resource of [ar, es, fr, ja, ko, ptBR, ru, zhCN]) {
       expect(resource.settings.project.dangerZone).not.toBe(en.settings.project.dangerZone);
       expect(resource.settings.project.removeHint).not.toBe(en.settings.project.removeHint);
     }
   });
-});
-
-describe("Oh My Paseo product name", () => {
-  it.each([en, ar, es, fr, ja, ko, ptBR, ru, zhCN])(
-    "labels onboarding and pairing in each locale",
-    (locale) => {
-      expect(locale.workbench.welcome).toContain("Oh My Paseo");
-      expect(locale.workbench.scanHelp).toContain("Oh My Paseo");
-      expect(locale.workbench.scanHelp).toContain(locale.devices.title);
-      expect(locale.workbench.scanHelp).toContain(locale.settings.host.pairDevices.rowTitle);
-      expect(locale.onboarding.title).toContain("Oh My Paseo");
-      const labels = Object.values(flattenStrings(locale)).join("\\n");
-      expect(labels.replaceAll("Oh My Paseo", "")).not.toContain("Paseo");
-      expect(labels).not.toContain("Oh My Oh My Paseo");
-    },
-  );
 });

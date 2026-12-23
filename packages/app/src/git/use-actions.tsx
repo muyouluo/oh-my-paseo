@@ -27,10 +27,14 @@ import { deriveMergeCapability } from "@/git/merge-capability";
 import type { CheckoutPrMergeMethod } from "@getpaseo/protocol/messages";
 import { openForgeUrl } from "@/git/open-forge-url";
 import { useToast } from "@/contexts/toast-context";
-import { useSessionStore } from "@/stores/session-store";
+import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
 import { redirectIfArchivingActiveWorkspace } from "@/utils/sidebar-workspace-archive-redirect";
 import { getFocusedWorkspaceSelection } from "@/navigation/workspace-route-navigation";
 import { selectGitActionsWorkspace } from "@/git/actions-workspace";
+import {
+  createWorktreeArchiveWarningLabels,
+  type WorktreeArchiveWarningLabels,
+} from "@/git/worktree-archive-warning";
 import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
 import { readValidatedString } from "@/storage/validated-storage";
 
@@ -221,6 +225,29 @@ interface UseWorkspaceScreenArchiveControllerInput {
   workspaceId: string | null | undefined;
   workspaceDirectory: string | null | undefined;
   branchLabel: string;
+  gitStatus: CheckoutStatusPayload | null;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}
+
+function resolveWorkspaceArchiveRisk(
+  workspace: WorkspaceDescriptor | null,
+  gitStatus: CheckoutStatusPayload | null,
+): { isDirty: boolean | null | undefined; aheadOfOrigin: number | null | undefined } {
+  return {
+    isDirty: gitStatus?.isDirty ?? workspace?.gitRuntime?.isDirty,
+    aheadOfOrigin: gitStatus?.aheadOfOrigin ?? workspace?.gitRuntime?.aheadOfOrigin,
+  };
+}
+
+function canArchiveWorkspace(
+  workspace: WorkspaceDescriptor | null,
+  risk: ReturnType<typeof resolveWorkspaceArchiveRisk>,
+): boolean {
+  return (
+    workspace !== null &&
+    (workspace.workspaceKind !== "worktree" ||
+      (risk.isDirty !== undefined && risk.aheadOfOrigin !== undefined))
+  );
 }
 
 function availableArchive(
@@ -235,11 +262,14 @@ function useWorkspaceScreenArchiveController({
   workspaceId,
   workspaceDirectory,
   branchLabel,
+  gitStatus,
+  t,
 }: UseWorkspaceScreenArchiveControllerInput) {
   const workspaceDescriptor = useSessionStore((state) =>
     selectGitActionsWorkspace(state, { serverId, workspaceId, workspaceDirectory }),
   );
   const [isHidingWorkspace, setIsHidingWorkspace] = useState(false);
+  const archiveRisk = resolveWorkspaceArchiveRisk(workspaceDescriptor, gitStatus);
 
   const controller = useWorkspaceArchive({
     serverId,
@@ -248,6 +278,7 @@ function useWorkspaceScreenArchiveController({
     workspaceDirectory: workspaceDescriptor?.workspaceDirectory ?? "",
     name: workspaceDescriptor?.name ?? branchLabel,
     diffStat: workspaceDescriptor?.diffStat ?? null,
+    warningLabels: getWorktreeArchiveWarningLabels(t),
     onSetHiding: setIsHidingWorkspace,
     onArchiveStarted: (archived) => {
       redirectIfArchivingActiveWorkspace({
@@ -263,7 +294,7 @@ function useWorkspaceScreenArchiveController({
       workspaceDescriptor?.archivingAt != null || isHidingWorkspace || controller.isConfirming,
     showArchiveIndicator:
       workspaceDescriptor?.archivingAt != null || controller.isShowingArchiveIndicator,
-    canArchive: workspaceDescriptor !== null,
+    canArchive: canArchiveWorkspace(workspaceDescriptor, archiveRisk),
   };
 }
 
@@ -596,6 +627,8 @@ export function useGitActions({
     workspaceId,
     workspaceDirectory: status?.cwd,
     branchLabel,
+    gitStatus,
+    t,
   });
 
   const handleArchiveWorkspace = useCallback(() => {
@@ -1062,4 +1095,10 @@ function translateGitActionUnavailableMessage(
   }
   const key = keyByMessage[message];
   return key ? t(key) : message;
+}
+
+function getWorktreeArchiveWarningLabels(
+  t: (key: string, options?: Record<string, unknown>) => string,
+): WorktreeArchiveWarningLabels {
+  return createWorktreeArchiveWarningLabels(t);
 }

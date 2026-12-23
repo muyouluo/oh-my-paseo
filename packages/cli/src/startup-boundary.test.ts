@@ -100,8 +100,7 @@ describe("CLI startup import boundary", () => {
       });
 
       expect(run.status, run.stderr).toBe(0);
-      expect(run.stdout).toContain("Usage: ompaseo");
-      expect(run.stdout).toContain("Oh My Paseo CLI");
+      expect(run.stdout).toContain("Usage: paseo");
     },
   );
 
@@ -123,14 +122,14 @@ describe("CLI startup import boundary", () => {
             writeSync(2, loaded.map((url) => "LOAD:" + url + "\\n").join(""));
           }
         });
-        process.argv = ["node", "ompaseo", "--version"];
-        await import(${JSON.stringify(pathToFileURL(distEntry).href)});
+        process.argv = ["node", "paseo", "--version"];
+        await import(${JSON.stringify(distEntry)});
       `;
       const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
         encoding: "utf8",
       });
 
-      expect(run.status, run.stderr).toBe(0);
+      expect(run.status).toBe(0);
       expect(run.stdout.trim()).toBe(pkg.version);
       const loadedFileUrls = run.stderr
         .split("\n")

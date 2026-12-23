@@ -297,24 +297,13 @@ describe("NewTabPanel spacing and plugin panel grouping", () => {
     const renderedRowIds = Array.from(
       host.querySelectorAll('[data-new-tab-launcher-row="true"]'),
     ).map((node) => node.getAttribute("data-testid"));
-    expect(renderedRowIds.slice(0, 6)).toEqual([
+    expect(renderedRowIds.slice(0, 5)).toEqual([
       "workspace-new-tab-agent",
       "workspace-new-tab-terminal",
       "workspace-new-tab-diff",
       "workspace-new-tab-browser",
       "workspace-new-tab-plugin:launcher-plugin:decision",
-      "workspace-new-tab-conversations",
     ]);
-
-    for (const [id, label] of [
-      ["agent", "New agent"],
-      ["terminal", "New terminal"],
-      ["browser", "New browser"],
-    ]) {
-      const row = host.querySelector(`[data-testid="workspace-new-tab-${id}"]`);
-      expect(row?.textContent).toContain(label);
-      expect(row?.getAttribute("aria-label")).toBe(label);
-    }
 
     const box = (selector: string) => {
       const node = host.querySelector(selector);
@@ -326,7 +315,6 @@ describe("NewTabPanel spacing and plugin panel grouping", () => {
     const terminalBox = box('[data-testid="workspace-new-tab-terminal"]');
     const browserBox = box('[data-testid="workspace-new-tab-browser"]');
     const decisionBox = box('[data-testid="workspace-new-tab-plugin:launcher-plugin:decision"]');
-    const conversationsBox = box('[data-testid="workspace-new-tab-conversations"]');
     const firstProfileBox = box('[data-testid="workspace-new-tab-terminal-profile:claude"]');
     const profileLabel = Array.from(host.querySelectorAll("*")).find(
       (node) => node.children.length === 0 && node.textContent === "Terminal profiles",
@@ -336,8 +324,7 @@ describe("NewTabPanel spacing and plugin panel grouping", () => {
 
     expect(Math.round(terminalBox.top - agentBox.bottom)).toBe(4);
     expect(Math.round(decisionBox.top - browserBox.bottom)).toBe(4);
-    expect(Math.round(conversationsBox.top - decisionBox.bottom)).toBe(4);
-    expect(Math.round(profileHeaderBox.top - conversationsBox.bottom)).toBe(32);
+    expect(Math.round(profileHeaderBox.top - decisionBox.bottom)).toBe(32);
     expect(Math.round(firstProfileBox.top - profileHeaderBox.bottom)).toBe(4);
   });
 

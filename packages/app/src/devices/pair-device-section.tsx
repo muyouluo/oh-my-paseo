@@ -42,7 +42,7 @@ function canOfferSetPassword(
   onOpenPassword: (() => void) | undefined,
 ): boolean {
   if (!onOpenPassword) return false;
-  // COMPAT(daemonPasswordManagement): added in v0.20.0, remove gate after 2027-06-15.
+  // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
   if (serverFeatures?.daemonPasswordManagement !== true) return false;
   if (serverInfo?.passwordManagedByEnv === true) return false;
   const permissions = serverInfo?.permissions;

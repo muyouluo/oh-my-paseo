@@ -1,9 +1,9 @@
 import { useAddHost } from "@/hosts/add-host";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { StyleSheet } from "react-native-unistyles";
+import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import QrCode from "lucide-react-native/icons/qr-code";
 import Link2 from "lucide-react-native/icons/link-2";
 import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
@@ -16,20 +16,17 @@ import { Button } from "@/components/ui/button";
 import { resolveAppVersion } from "@/utils/app-version";
 import { formatVersionWithPrefix } from "@/desktop/updates/desktop-updates";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
-import { OhMyPaseoWordmark } from "@/components/icons/oh-my-paseo-mark";
-import { DensityIcon } from "@/components/ui/density-icon";
-import { PressHighlight } from "@/components/ui/press-highlight";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { PaseoLogo } from "@/components/icons/paseo-logo";
 import { openExternalUrl } from "@/utils/open-external-url";
-import { isFdroidBuild, isOhMyPaseoBuild } from "@/constants/build-profile";
-import { isNative } from "@/constants/platform";
-import { useIsCompactFormFactor } from "@/constants/layout";
+import { isFdroidBuild } from "@/constants/build-profile";
+import { isWeb, isNative } from "@/constants/platform";
 import { isElectronRuntime } from "@/desktop/host";
 
 interface WelcomeAction {
   key: "scan-qr" | "direct-connection" | "remote-ssh" | "paste-pairing-link";
   label: string;
   testID: string;
+  primary: boolean;
   icon: typeof QrCode;
   onPress: () => void;
 }
@@ -42,102 +39,126 @@ const styles = StyleSheet.create((theme) => ({
   scrollView: {
     flex: 1,
   },
-  container: (top: number, bottom: number) => ({
+  container: {
     flexGrow: 1,
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[6] + top,
-    paddingBottom: theme.spacing[6] + bottom,
+    padding: theme.spacing[6],
+    paddingBottom: 0,
     alignItems: "center",
-    justifyContent: "center",
-  }),
+  },
   content: {
     width: "100%",
-    maxWidth: 418,
     flexGrow: 1,
     justifyContent: "center",
-    alignItems: "stretch",
+    alignItems: "center",
   },
   title: {
-    fontSize: theme.fontSize["4xl"],
-    letterSpacing: -0.4,
     color: theme.colors.foreground,
-    fontWeight: theme.fontWeight.semibold,
-    marginTop: theme.spacing[6],
-    marginBottom: theme.spacing[2],
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
+    textAlign: "center",
   },
-  subtitle: { fontSize: theme.fontSize.lg, lineHeight: 24, color: theme.colors.foregroundMuted },
+  subtitle: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.base,
+    textAlign: "center",
+  },
+  copyBlock: {
+    alignItems: "center",
+    gap: theme.spacing[2],
+    marginBottom: theme.spacing[12],
+  },
   actions: {
-    marginTop: theme.spacing[6],
-    backgroundColor: theme.colors.surface1,
-    overflow: "hidden",
-    borderRadius: theme.borderRadius["2xl"],
+    width: "100%",
+    maxWidth: 420,
+    gap: theme.spacing[3],
+  },
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: theme.spacing[3],
+    paddingVertical: theme.spacing[4],
+    borderRadius: theme.borderRadius.xl,
+    backgroundColor: theme.colors.surface2,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: theme.colors.border,
-    marginLeft: theme.spacing[12],
+  actionButtonPrimary: {
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
   },
-  actionButton: {
-    minHeight: 68,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: theme.spacing[3.5],
-    paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[3],
-  },
-  hover: { backgroundColor: theme.colors.surfaceHover },
-  actionCopy: { flex: 1, gap: theme.spacing[1] },
   actionText: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
   },
-  actionDetail: {
-    fontSize: theme.fontSize.sm,
-    lineHeight: 19,
-    color: theme.colors.foregroundMuted,
+  actionTextPrimary: {
+    color: theme.colors.accentForeground,
   },
-  footer: {
-    marginTop: theme.spacing[6],
+  setupLink: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    justifyContent: "center",
+    gap: 6,
   },
-  setupLink: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: theme.spacing[1] },
-  setupLinkText: { color: theme.colors.accentBright, fontSize: theme.fontSize.base },
+  setupLinkText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
+  },
   versionLabel: {
-    color: theme.colors.foregroundExtraMuted,
+    color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
     textAlign: "center",
+    marginTop: theme.spacing[6],
+  },
+  settingsButton: {
+    alignSelf: "center",
     marginTop: theme.spacing[6],
   },
 }));
 
 function useAnyHostOnline(serverIds: string[]): string | null {
   const runtime = getHostRuntimeStore();
-  const subscribe = useCallback((notify: () => void) => runtime.subscribeAll(notify), [runtime]);
-  const getOnlineServer = () => {
-    let firstOnlineServerId: string | null = null;
-    let firstOnlineAt: string | null = null;
-    for (const serverId of serverIds) {
-      const snapshot = runtime.getSnapshot(serverId);
-      const lastOnlineAt = snapshot?.lastOnlineAt ?? null;
-      if (!isHostRuntimeConnected(snapshot) || !lastOnlineAt) {
-        continue;
+  return useSyncExternalStore(
+    (onStoreChange) => runtime.subscribeAll(onStoreChange),
+    () => {
+      let firstOnlineServerId: string | null = null;
+      let firstOnlineAt: string | null = null;
+      for (const serverId of serverIds) {
+        const snapshot = runtime.getSnapshot(serverId);
+        const lastOnlineAt = snapshot?.lastOnlineAt ?? null;
+        if (!isHostRuntimeConnected(snapshot) || !lastOnlineAt) {
+          continue;
+        }
+        if (!firstOnlineAt || lastOnlineAt < firstOnlineAt) {
+          firstOnlineAt = lastOnlineAt;
+          firstOnlineServerId = serverId;
+        }
       }
-      if (!firstOnlineAt || lastOnlineAt < firstOnlineAt) {
-        firstOnlineAt = lastOnlineAt;
-        firstOnlineServerId = serverId;
+      return firstOnlineServerId;
+    },
+    () => {
+      let firstOnlineServerId: string | null = null;
+      let firstOnlineAt: string | null = null;
+      for (const serverId of serverIds) {
+        const snapshot = runtime.getSnapshot(serverId);
+        const lastOnlineAt = snapshot?.lastOnlineAt ?? null;
+        if (!isHostRuntimeConnected(snapshot) || !lastOnlineAt) {
+          continue;
+        }
+        if (!firstOnlineAt || lastOnlineAt < firstOnlineAt) {
+          firstOnlineAt = lastOnlineAt;
+          firstOnlineServerId = serverId;
+        }
       }
-    }
-    return firstOnlineServerId;
-  };
-  return useSyncExternalStore(subscribe, getOnlineServer, getOnlineServer);
+      return firstOnlineServerId;
+    },
+  );
 }
 
 export function WelcomeScreen() {
+  const { theme } = useUnistyles();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -171,134 +192,134 @@ export function WelcomeScreen() {
   const handleOpenPasteLink = useAddHost({ method: "link", onAdded: finishOnboarding });
   const handleScanQr = useAddHost({ method: "scan", onAdded: finishOnboarding });
 
-  const compact = useIsCompactFormFactor();
-  const canScan = isNative && !isFdroidBuild;
-  const direct: WelcomeAction = {
-    key: "direct-connection",
-    label: t("pairing.connectionMethods.direct.title"),
-    testID: "welcome-direct-connection",
-    icon: Link2,
-    onPress: handleOpenDirect,
-  };
-  const paste: WelcomeAction = {
-    key: "paste-pairing-link",
-    label: t("pairing.connectionMethods.pasteLink.title"),
-    testID: "welcome-paste-pairing-link",
-    icon: ClipboardPaste,
-    onPress: handleOpenPasteLink,
-  };
-  // Keep relay pairing methods together on a phone. The browser cannot scan.
-  const actions: WelcomeAction[] = compact || canScan ? [paste, direct] : [direct, paste];
-  if (canScan)
-    actions.unshift({
-      key: "scan-qr",
-      label: t("pairing.connectionMethods.scanQr.title"),
-      testID: "welcome-scan-qr",
-      icon: QrCode,
-      onPress: handleScanQr,
-    });
-  if (isElectronRuntime())
-    actions.push({
+  const actions: WelcomeAction[] =
+    isWeb || isFdroidBuild
+      ? [
+          {
+            key: "direct-connection",
+            label: t("pairing.connectionMethods.direct.title"),
+            testID: "welcome-direct-connection",
+            primary: true,
+            icon: Link2,
+            onPress: handleOpenDirect,
+          },
+          {
+            key: "paste-pairing-link",
+            label: t("pairing.connectionMethods.pasteLink.title"),
+            testID: "welcome-paste-pairing-link",
+            primary: false,
+            icon: ClipboardPaste,
+            onPress: handleOpenPasteLink,
+          },
+        ]
+      : [
+          {
+            key: "scan-qr",
+            label: t("pairing.connectionMethods.scanQr.title"),
+            testID: "welcome-scan-qr",
+            primary: true,
+            icon: QrCode,
+            onPress: handleScanQr,
+          },
+          {
+            key: "direct-connection",
+            label: t("pairing.connectionMethods.direct.title"),
+            testID: "welcome-direct-connection",
+            primary: false,
+            icon: Link2,
+            onPress: handleOpenDirect,
+          },
+          {
+            key: "paste-pairing-link",
+            label: t("pairing.connectionMethods.pasteLink.title"),
+            testID: "welcome-paste-pairing-link",
+            primary: false,
+            icon: ClipboardPaste,
+            onPress: handleOpenPasteLink,
+          },
+        ];
+
+  if (isElectronRuntime()) {
+    actions.splice(1, 0, {
       key: "remote-ssh",
       label: t("pairing.connectionMethods.remoteSsh.title"),
       testID: "welcome-remote-ssh",
+      primary: false,
       icon: Terminal,
       onPress: handleOpenRemoteSsh,
     });
+  }
+
+  const scrollContentContainerStyle = useMemo(
+    () => [styles.container, { paddingBottom: theme.spacing[6] + insets.bottom }],
+    [theme.spacing, insets.bottom],
+  );
 
   return (
     <View style={styles.root}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.container(insets.top, insets.bottom)}
+        contentContainerStyle={scrollContentContainerStyle}
         showsVerticalScrollIndicator={false}
         testID="welcome-screen"
       >
         <View style={styles.content}>
-          <OhMyPaseoWordmark />
-          <Text accessibilityRole="header" style={styles.title}>
-            {t("workbench.connect")}
-          </Text>
-          <Text style={styles.subtitle}>
-            {canScan ? t("workbench.connectBody") : t("workbench.connectHost")}
-          </Text>
-          <View style={styles.actions}>
-            {actions.map((action, index) => (
-              <WelcomeActionButton key={action.key} action={action} first={index === 0} />
-            ))}
-          </View>
-
-          <View style={styles.footer}>
-            <Button
-              variant="ghost"
-              leftIcon={Settings}
-              onPress={handleOpenSettings}
-              testID="welcome-open-settings"
-            >
-              {t("onboarding.actions.settings")}
-            </Button>
+          <PaseoLogo size={96} />
+          <View style={styles.copyBlock}>
+            <Text style={styles.title}>{t("onboarding.title")}</Text>
+            <Text style={styles.subtitle}>{t("onboarding.subtitle")}</Text>
             {isNative ? (
-              <Pressable
-                accessibilityRole="link"
-                style={styles.setupLink}
-                onPress={handleOpenPaseoSite}
-              >
+              <Pressable style={styles.setupLink} onPress={handleOpenPaseoSite}>
                 <Text style={styles.setupLinkText}>paseo.sh</Text>
-                <DensityIcon icon={ExternalLink} size="sm" color="accentBright" />
+                <ExternalLink size={14} color={theme.colors.accent} />
               </Pressable>
             ) : null}
           </View>
+
+          <View style={styles.actions}>
+            {actions.map((action) => (
+              <WelcomeActionButton key={action.key} action={action} />
+            ))}
+          </View>
+
+          <Button
+            variant="ghost"
+            leftIcon={Settings}
+            onPress={handleOpenSettings}
+            style={styles.settingsButton}
+            testID="welcome-open-settings"
+          >
+            {t("onboarding.actions.settings")}
+          </Button>
         </View>
-        <Text style={styles.versionLabel}>
-          {isOhMyPaseoBuild ? "Oh My Paseo" : "Paseo"} {appVersionText}
-        </Text>
+        <Text style={styles.versionLabel}>{appVersionText}</Text>
       </ScrollView>
     </View>
   );
 }
 
 interface WelcomeActionButtonProps {
-  first: boolean;
   action: WelcomeAction;
 }
 
-const methodDescription = {
-  "scan-qr": "workbench.scanHelp",
-  "paste-pairing-link": "pairing.connectionMethods.pasteLink.description",
-  "direct-connection": "pairing.connectionMethods.direct.description",
-  "remote-ssh": "pairing.connectionMethods.remoteSsh.description",
-} as const;
-
-function WelcomeActionButton({ action, first }: WelcomeActionButtonProps) {
-  const { t } = useTranslation();
-  const [hovered, setHovered] = useState(false);
-  const hover = useCallback(() => setHovered(true), []);
-  const leave = useCallback(() => setHovered(false), []);
-  const description = t(methodDescription[action.key]);
+function WelcomeActionButton({ action }: WelcomeActionButtonProps) {
+  const { theme } = useUnistyles();
+  const Icon = action.icon;
+  const buttonStyle = useMemo(
+    () => [styles.actionButton, action.primary ? styles.actionButtonPrimary : null],
+    [action.primary],
+  );
+  const textStyle = useMemo(
+    () => [styles.actionText, action.primary ? styles.actionTextPrimary : null],
+    [action.primary],
+  );
   return (
-    <View onPointerEnter={hover} onPointerLeave={leave}>
-      {first ? null : <View style={styles.separator} />}
-      <PressHighlight
-        style={[styles.actionButton, hovered && styles.hover]}
-        highlightStyle={styles.hover}
-        onPress={action.onPress}
-        testID={action.testID}
-        accessibilityRole="button"
-        accessibilityLabel={action.label}
-        accessibilityHint={description}
-      >
-        <DensityIcon
-          icon={action.icon}
-          size="lg"
-          color={first ? "accentBright" : "foregroundMuted"}
-          strokeWidth={1.8}
-        />
-        <View style={styles.actionCopy}>
-          <Text style={styles.actionText}>{action.label}</Text>
-          <Text style={styles.actionDetail}>{description}</Text>
-        </View>
-        <DensityIcon icon={ChevronRight} size="sm" color="foregroundExtraMuted" />
-      </PressHighlight>
-    </View>
+    <Pressable style={buttonStyle} onPress={action.onPress} testID={action.testID}>
+      <Icon
+        size={18}
+        color={action.primary ? theme.colors.accentForeground : theme.colors.foreground}
+      />
+      <Text style={textStyle}>{action.label}</Text>
+    </Pressable>
   );
 }

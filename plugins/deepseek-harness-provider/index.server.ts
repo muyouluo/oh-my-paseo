@@ -4,7 +4,9 @@ import type { ProviderLaunch } from "@getpaseo/plugin/server/provider";
 import { withImageProfile } from "./server/launch.js";
 
 export default function contribute(
-  server: Pick<PluginServerContext, "registerProvider" | "pluginDirectory">,
+  // A stock host only exposes registerProvider. Use dsh's own ACP profile
+  // unless the host explicitly supplies a directory for the bundled overlay.
+  server: Pick<PluginServerContext, "registerProvider"> & { pluginDirectory?: string },
 ) {
   const provider = runAcpProvider({
     id: "deepseek-harness",

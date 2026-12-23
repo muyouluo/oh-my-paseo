@@ -145,23 +145,10 @@ export function UsageOptions({
               <SettingsSwitch
                 label={t("providerUsage.checkUsage")}
                 hint={t("providerUsage.checkUsageHint", { host: hostLabel })}
-                disabled={!setting.ready || setting.saving}
+                disabled={!setting.ready}
                 value={setting.enabled}
                 onValueChange={setting.setEnabled}
               />
-            ) : null}
-            {setting.supportsAfterTurn &&
-            (setting.afterTurn || reports.some((entry) => entry.sourceId === "antigravity")) ? (
-              <View style={settingsStyles.rowBorder}>
-                <SettingsSwitch
-                  label={t("providerUsage.antigravityAfterTurn")}
-                  hint={t("providerUsage.antigravityAfterTurnHint")}
-                  disabled={!setting.ready || setting.saving || !setting.enabled}
-                  value={setting.afterTurn}
-                  onValueChange={setting.setAfterTurn}
-                  testID="usage-antigravity-after-turn"
-                />
-              </View>
             ) : null}
             <View style={setting.supported ? settingsStyles.rowBorder : undefined}>
               <SettingsSwitch

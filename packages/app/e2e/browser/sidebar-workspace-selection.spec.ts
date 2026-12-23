@@ -122,16 +122,14 @@ async function exerciseMouseDownOpen(page: Page, rows: readonly Locator[]) {
   await page.keyboard.press("Escape");
   await expect(second).toHaveAttribute("aria-selected", "false");
 
-  // The hover action leaves selection alone. More actions are on right-click.
+  // The kebab inside a row opens its menu, not the row.
   await third.hover();
-  await expect(third.getByTestId(/^sidebar-workspace-kebab-/)).toHaveCount(0);
-  await third.click({ button: "right" });
-  await expect(
-    page
-      .getByTestId(/^sidebar-workspace-context-menu-/)
-      .filter({ visible: true })
-      .first(),
-  ).toBeVisible();
+  const kebab = third.getByTestId(/^sidebar-workspace-kebab-/);
+  await expect(kebab).toBeVisible();
+  await kebab.hover();
+  await page.mouse.down();
+  await expect(third).toHaveAttribute("aria-selected", "false");
+  await page.mouse.up();
   await page.keyboard.press("Escape");
   await expect(third).toHaveAttribute("aria-selected", "false");
 

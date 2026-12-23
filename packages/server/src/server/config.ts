@@ -628,7 +628,6 @@ function resolveStaticLoadConfigSettings(
     mcpEnabled,
     mcpInjectIntoAgents: tools.enabled,
     usageEnabled: resolveUsageEnabled(persisted),
-    antigravityUsageAfterTurn: persisted.daemon?.usage?.antigravityAfterTurn === true,
     browserToolsEnabled: tools.groups.browser,
     autoArchiveAfterMerge: persisted.daemon?.autoArchiveAfterMerge ?? false,
     appendSystemPrompt: resolveAppendSystemPrompt(persisted),
@@ -659,7 +658,6 @@ export type ResolvedDaemonSettings = Pick<
   | "mcpEnabled"
   | "mcpInjectIntoAgents"
   | "usageEnabled"
-  | "antigravityUsageAfterTurn"
   | "browserToolsEnabled"
   | "git"
   | "autoArchiveAfterMerge"

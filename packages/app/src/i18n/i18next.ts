@@ -2,20 +2,20 @@ import { createInstance, type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { observeI18nInit } from "./init";
 import type { SupportedLocale } from "./locales";
-import { en } from "../oh-my-paseo/locales/en";
+import { en } from "./resources/en";
 
 // English is the bundled fallback. Every other locale sits behind a literal dynamic
 // import so web downloads only the selected locale chunk, while native keeps all of them
 // inside the single offline bundle and evaluates a locale only when it is selected.
 const localeLoaders: Record<Exclude<SupportedLocale, "en">, () => Promise<object>> = {
-  ar: async () => (await import("../oh-my-paseo/locales/ar")).ar,
-  es: async () => (await import("../oh-my-paseo/locales/es")).es,
-  fr: async () => (await import("../oh-my-paseo/locales/fr")).fr,
-  ja: async () => (await import("../oh-my-paseo/locales/ja")).ja,
-  ko: async () => (await import("../oh-my-paseo/locales/ko")).ko,
-  "pt-BR": async () => (await import("../oh-my-paseo/locales/pt-BR")).ptBR,
-  ru: async () => (await import("../oh-my-paseo/locales/ru")).ru,
-  "zh-CN": async () => (await import("../oh-my-paseo/locales/zh-CN")).zhCN,
+  ar: async () => (await import("./resources/ar")).ar,
+  es: async () => (await import("./resources/es")).es,
+  fr: async () => (await import("./resources/fr")).fr,
+  ja: async () => (await import("./resources/ja")).ja,
+  ko: async () => (await import("./resources/ko")).ko,
+  "pt-BR": async () => (await import("./resources/pt-BR")).ptBR,
+  ru: async () => (await import("./resources/ru")).ru,
+  "zh-CN": async () => (await import("./resources/zh-CN")).zhCN,
 };
 
 const bundledTranslations: BackendModule = {

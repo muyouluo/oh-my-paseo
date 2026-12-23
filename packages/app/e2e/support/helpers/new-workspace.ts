@@ -190,9 +190,8 @@ export async function openNewWorkspaceComposer(
   const projectViewKey = projectEquivalenceViewKey(input.projectKey);
   const projectRow = page.getByTestId(`sidebar-project-row-${projectViewKey}`).first();
   await expect(projectRow).toBeVisible({ timeout: 30_000 });
-  const more = projectRow.getByTestId(/^sidebar-project-more-/);
-  if (await more.isVisible()) await more.click();
-  else await projectRow.click({ button: "right" });
+  await projectRow.hover();
+
   const button = page.getByTestId(`sidebar-project-new-worktree-${projectViewKey}`).first();
   await expect(button).toBeVisible({ timeout: 30_000 });
   await button.click();
@@ -203,7 +202,9 @@ export async function openNewWorkspaceComposer(
 }
 
 export async function openGlobalNewWorkspaceComposer(page: Page): Promise<void> {
-  await page.keyboard.press("ControlOrMeta+n");
+  // The shell keeps a hidden copy of the other layout's sidebar mounted.
+  await page.locator('[data-testid="sidebar-global-new-workspace"]:visible').first().click();
+
   await expect(page).toHaveURL(/\/new(?:\?.*)?$/, {
     timeout: 30_000,
   });
@@ -313,7 +314,7 @@ export async function submitNewWorkspacePrompt(
   await composer.fill(prompt);
   const createButton = page
     .getByTestId("message-input-root")
-    .getByRole("button", { name: prompt.trim() ? "Send message" : "Create", exact: true });
+    .getByRole("button", { name: "Create" });
   await expect(createButton).toBeVisible({ timeout: 30_000 });
   await createButton.click();
 }

@@ -1,4 +1,3 @@
-import { ChatGlyph, type Identity } from "@/workbench-icons/identity";
 import type { Theme } from "@/styles/theme";
 import { StatusIcon } from "@/components/status-icon";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
@@ -18,7 +17,6 @@ import type { WorkspaceRef } from "@/workspace/ref";
 
 export interface WorkspaceTabPresentation {
   key: string;
-  chat?: Identity;
   kind: WorkspaceTabDescriptor["kind"];
   label: string;
   subtitle: string;
@@ -88,10 +86,6 @@ function WorkspaceTabPresentationResolverInner({
   const presentation = useMemo(
     () => ({
       key: tab.key,
-      chat:
-        tab.target.kind === "agent"
-          ? { serverId, workspaceId, agentId: tab.target.agentId }
-          : undefined,
       kind: tab.kind,
       label,
       subtitle: descriptor.subtitle,
@@ -111,9 +105,6 @@ function WorkspaceTabPresentationResolverInner({
       descriptor.titleState,
       tab.key,
       tab.kind,
-      tab.target,
-      serverId,
-      workspaceId,
       modified,
       registration.showCloseButton,
     ],
@@ -149,7 +140,6 @@ export function WorkspaceTabIcon({
 }: WorkspaceTabIconProps): ReactElement {
   const Icon = presentation.icon;
   const iconColor = active ? styles.iconActive.color : styles.iconInactive.color;
-  const glyph = <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />;
   return (
     <StatusIcon
       statusBucket={presentation.statusBucket}
@@ -157,7 +147,7 @@ export function WorkspaceTabIcon({
       statusDotBorderColor={statusDotBorderColor}
       backdrop={backdrop}
     >
-      {presentation.chat ? <ChatGlyph {...presentation.chat}>{glyph}</ChatGlyph> : glyph}
+      <Icon size={size} color={iconColor} strokeWidth={strokeWidth} />
     </StatusIcon>
   );
 }
@@ -178,8 +168,6 @@ export function WorkspaceTabOptionRow({
   trailingAccessory,
 }: WorkspaceTabOptionRowProps): ReactElement {
   const { t } = useTranslation();
-  const label =
-    presentation.titleState === "loading" ? t("workspace.tabs.loading") : presentation.label;
   const isOptionActive = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) =>
       Boolean(hovered) || pressed || active,
@@ -198,14 +186,7 @@ export function WorkspaceTabOptionRow({
   );
   return (
     <View style={optionRowStyle}>
-      <Pressable
-        testID={`workspace-tab-option-${presentation.key}`}
-        accessibilityRole="tab"
-        accessibilityLabel={label}
-        aria-selected={selected}
-        onPress={onPress}
-        style={pressableStyle}
-      >
+      <Pressable onPress={onPress} style={pressableStyle}>
         {(state) => {
           const optionActive = isOptionActive(state);
           return (
@@ -219,7 +200,9 @@ export function WorkspaceTabOptionRow({
               </View>
               <View style={styles.optionContent}>
                 <Text numberOfLines={1} style={styles.optionLabel}>
-                  {label}
+                  {presentation.titleState === "loading"
+                    ? t("workspace.tabs.loading")
+                    : presentation.label}
                 </Text>
               </View>
             </>
@@ -251,18 +234,16 @@ const styles = StyleSheet.create((theme) => ({
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
+    minHeight: 36,
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[1],
-    paddingVertical: theme.spacing[0.5],
-    borderRadius: theme.borderRadius.lg,
-    marginHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[1],
+    borderRadius: 0,
+    marginHorizontal: theme.spacing[1],
     marginBottom: theme.spacing[1],
   },
   optionMainPressable: {
     flex: 1,
-    borderRadius: theme.borderRadius.md,
-    minHeight: 44,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",

@@ -223,8 +223,6 @@ export class DirectorySync {
     source: DirectorySourceToken;
     delta: WorkspaceDirectoryDelta;
   }> = [];
-  private pendingAgentRemovals: Array<Extract<AgentDirectoryDelta, { kind: "remove" }>> = [];
-  private removalFlush: WorkspaceDeltaFlushHandle | null = null;
   private workspaceDeltaFlush: WorkspaceDeltaFlushHandle | null = null;
   private stopObservingReplies: (() => void) | null = null;
 
@@ -322,7 +320,6 @@ export class DirectorySync {
   dispose(): void {
     this.stopObservingReplies?.();
     this.stopObservingReplies = null;
-    this.flushAgentRemovals();
     this.cancelPendingWorkspaceDeltas();
     this.flushAbortedTransactions();
     this.abortPendingSessionWaits();
@@ -335,7 +332,6 @@ export class DirectorySync {
   }
 
   private releaseSubscriptions(): void {
-    this.flushAgentRemovals();
     this.subscriptionGeneration += 1;
     for (const subscription of [
       this.agentSubscription,
@@ -356,30 +352,9 @@ export class DirectorySync {
     this.scriptStatusSubscription = null;
   }
 
-  // A workspace deletion streams one removal per tab. Rebuild the activity index
-  // once per frame, while preserving the cursor order and the reply boundary.
-  private flushAgentRemovals(): void {
-    if (!this.pendingAgentRemovals.length) return;
-    this.removalFlush?.cancel();
-    this.removalFlush = null;
-    const batch = this.pendingAgentRemovals;
-    this.pendingAgentRemovals = [];
-    this.agents.applyRemovals(new Set(batch.map((delta) => delta.agentId)));
-    if (this.extendsRefreshedBaseline(this.connection.source)) {
-      for (const delta of batch) this.noteLiveCursor("agents", delta);
-    }
-    this.persistCheckpoint();
-  }
-
   private receiveAgentDelta(source: DirectorySourceToken, delta: AgentDirectoryDelta): void {
     this.revision += 1;
     if (this.agentTransactions.record(source, delta)) return;
-    if (delta.kind === "remove") {
-      this.pendingAgentRemovals.push(delta);
-      this.removalFlush ??= scheduleWorkspaceDeltaFlush(() => this.flushAgentRemovals());
-      return;
-    }
-    this.flushAgentRemovals();
     this.agents.applyDelta(delta);
     if (this.extendsRefreshedBaseline(source)) this.noteLiveCursor("agents", delta);
     this.persistCheckpoint();
@@ -391,7 +366,6 @@ export class DirectorySync {
   ): void {
     this.revision += 1;
     this.workspaceRevision += 1;
-    this.flushAgentRemovals();
     if (this.workspaceTransactions.record(source, delta)) return;
     const isWorkspaceUpdate =
       delta.kind !== "script_status" && !("projectId" in delta || "project" in delta);
@@ -420,7 +394,6 @@ export class DirectorySync {
   }
 
   private flushPendingWorkspaceDeltas(): void {
-    this.flushAgentRemovals();
     if (this.workspaceDeltaFlush) {
       this.workspaceDeltaFlush.cancel();
       this.workspaceDeltaFlush = null;
@@ -544,7 +517,6 @@ export class DirectorySync {
     this.demandRefresh = refresh
       .then(() => {
         if (this.subscriptionGeneration === subscriptionGeneration) {
-          this.flushAgentRemovals();
           this.satisfiedDemandSource = source;
         }
         return undefined;
@@ -573,11 +545,9 @@ export class DirectorySync {
 
   async loadCachedAgent(agentId: string): Promise<void> {
     if (!this.checkpoints) return;
-    this.flushAgentRemovals();
     if (useSessionStore.getState().sessions[this.serverId]?.agents.has(agentId)) return;
     const token = this.agents.captureCache(agentId);
     const agent = await this.checkpoints.readAgent(this.serverId, agentId);
-    this.flushAgentRemovals();
     if (!agent) return;
     const session = useSessionStore.getState().sessions[this.serverId];
     if (!session || session.agents.has(agentId)) return;
@@ -640,12 +610,10 @@ export class DirectorySync {
     agentId: string,
     transition: TurnLivenessTransition | readonly TurnLivenessTransition[],
   ): void {
-    this.flushAgentRemovals();
     this.agents.applyTurnLiveness(agentId, transition);
   }
 
   acceptAgent(agent: Agent): Agent {
-    this.flushAgentRemovals();
     return this.agents.accept(agent);
   }
 
@@ -658,10 +626,8 @@ export class DirectorySync {
     request: Parameters<DaemonClient["fetchAgentTimeline"]>[1],
   ): Promise<Awaited<ReturnType<DaemonClient["fetchAgentTimeline"]>>> {
     const { client } = this.requireOnline();
-    this.flushAgentRemovals();
     const token = this.agents.captureTimeline(agentId);
     const page = await fetchAgentTimelineOnce(client, agentId, request);
-    this.flushAgentRemovals();
     if (page.agent && this.agents.submitTimelineAgent(token, page.agent)) {
       this.revision += 1;
       this.persistCheckpoint();
@@ -676,10 +642,8 @@ export class DirectorySync {
   captureSubscribedAgents(
     agentIds: string[],
   ): (agents: Record<string, AgentSnapshotPayload>) => void {
-    this.flushAgentRemovals();
     const tokens = new Map(agentIds.map((id) => [id, this.agents.captureTimeline(id)]));
     return (agents) => {
-      this.flushAgentRemovals();
       let accepted = false;
       for (const [agentId, agent] of Object.entries(agents)) {
         const token = tokens.get(agentId);
@@ -714,7 +678,6 @@ export class DirectorySync {
       };
     }
     const { client, source } = onlineConnection;
-    this.flushAgentRemovals();
     const transaction = this.agentTransactions.begin(source, () => ({
       entries: [],
       subscriptionId: null,
@@ -881,7 +844,6 @@ export class DirectorySync {
   }
 
   archiveAgent(agentId: string, archivedAt: string): void {
-    this.flushAgentRemovals();
     this.agents.archive(agentId, archivedAt);
   }
 
@@ -906,7 +868,6 @@ export class DirectorySync {
   }
 
   removeAgent(agentId: string): void {
-    this.flushAgentRemovals();
     this.agents.remove(agentId);
   }
 
@@ -1007,7 +968,6 @@ export class DirectorySync {
   private primeAgentTransactionForCacheLoad(): void {
     const connection = this.getOnlineConnection();
     if (!connection) return;
-    this.flushAgentRemovals();
     this.agentTransactions.begin(connection.source, () => ({
       entries: [],
       subscriptionId: null,

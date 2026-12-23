@@ -320,8 +320,8 @@ function createRootProgram(): Command {
   const program = new Command();
 
   program
-    .name("ompaseo")
-    .description("Oh My Paseo CLI - control your AI coding agents from the command line")
+    .name("paseo")
+    .description("Paseo CLI - control your AI coding agents from the command line")
     .version(VERSION, "-v, --version", "output the version number");
   return addGlobalCliOptions(program);
 }

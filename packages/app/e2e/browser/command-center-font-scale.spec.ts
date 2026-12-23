@@ -9,7 +9,7 @@ import {
 import { getServerId } from "../support/helpers/server-id";
 import {
   archiveInOrder,
-  openArchivedTabWithShortcut,
+  openArchivedTabFromSidebarFooter,
   seedRepo,
 } from "../support/helpers/sidebar-archived";
 
@@ -51,7 +51,9 @@ async function setInterfaceSize(page: Page, size: number) {
 async function openWorkspaceRow(page: Page, tab: Tab, target: WorkspaceRows[Tab], size: number) {
   await setInterfaceSize(page, size);
   const panel =
-    tab === "Archived" ? await openArchivedTabWithShortcut(page) : await openCommandCenter(page);
+    tab === "Archived"
+      ? await openArchivedTabFromSidebarFooter(page)
+      : await openCommandCenter(page);
   if (tab === "Archived") {
     await expectCommandCenterTab(panel, tab);
   } else {

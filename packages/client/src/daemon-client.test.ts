@@ -1265,30 +1265,6 @@ test("sends a password containing spaces in hello without an invalid WebSocket s
   });
 });
 
-test("uses the upgrade credential only for a pre-IPC daemon without a saved password", async () => {
-  for (const password of [undefined, "saved-password"]) {
-    const mock = createMockTransport();
-    const client = new DaemonClient({
-      url: "ws://127.0.0.1:6767/ws",
-      clientId: "desktop-upgrade",
-      password,
-      legacyLocalCredential: "pre-ipc-token",
-      reconnect: { enabled: false },
-      transportFactory: () => mock.transport,
-    });
-    clients.push(client);
-    const connected = client.connect();
-    mock.triggerOpen({ preserveSent: true });
-    await connected;
-    expect(JSON.parse(assertStr(mock.sent[0]))).toMatchObject({
-      type: "hello",
-      auth: password
-        ? { kind: "password", password }
-        : { kind: "localCredential", token: "pre-ipc-token" },
-    });
-  }
-});
-
 test("uses the saved host password", async () => {
   const mock = createMockTransport();
   const transportFactory = vi.fn(() => mock.transport);

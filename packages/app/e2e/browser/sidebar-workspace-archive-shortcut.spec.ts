@@ -31,7 +31,8 @@ async function collapseProjectSection(page: Page, project: SeededWorkspace): Pro
 
   await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "false", { timeout: 10_000 });
-  await expect(workspaceRow(page, project.workspaceId)).toHaveCount(0);
+  // The open workspace's row stays under the folded header; nothing else does.
+  await expect(workspaceRow(page, project.workspaceId)).toHaveCount(1);
 }
 
 async function collapseStatusGroupContaining(page: Page, workspaceId: string): Promise<void> {
@@ -47,7 +48,7 @@ async function collapseStatusGroupContaining(page: Page, workspaceId: string): P
   const header = page.getByTestId(`sidebar-status-group-${bucket}`);
   await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "false", { timeout: 10_000 });
-  await expect(workspaceRow(page, workspaceId)).toHaveCount(0);
+  await expect(workspaceRow(page, workspaceId)).toHaveCount(1);
 }
 
 async function expectArchived(page: Page, workspace: SeededWorkspace, workspaceUrl: string) {

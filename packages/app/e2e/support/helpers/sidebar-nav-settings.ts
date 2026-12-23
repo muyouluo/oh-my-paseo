@@ -246,6 +246,7 @@ const FOOTER_ICON_TEST_IDS = [
   "sidebar-usage-icon",
   "sidebar-hosts-trigger",
   "sidebar-schedules",
+  "sidebar-archived",
   "sidebar-help",
   "sidebar-settings",
 ];
@@ -294,7 +295,7 @@ export async function expectFooterSeparator(page: Page, _shown: boolean): Promis
     "border-top-width",
     "1px",
   );
-  await expect(page.locator('[data-testid="sidebar-footer"]:visible')).not.toHaveCSS(
+  await expect(page.locator('[data-testid="sidebar-footer"]:visible')).toHaveCSS(
     "border-top-color",
     "rgba(0, 0, 0, 0)",
   );

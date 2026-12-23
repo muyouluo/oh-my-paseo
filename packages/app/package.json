@@ -208,13 +208,6 @@
     "enableVideo": false
   },
   "expo": {
-    "autolinking": {
-      "android": {
-        "buildFromSource": [
-          "expo-camera"
-        ]
-      }
-    },
     "install": {
       "exclude": [
         "react-native-reanimated",

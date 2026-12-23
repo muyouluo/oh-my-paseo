@@ -15,18 +15,7 @@ function deriveInitialAgentTitle(prompt: string): string | null {
   if (!normalized) {
     return null;
   }
-  // Titles are visible outside the conversation. Reject likely secrets before truncating.
-  if (
-    /^(?:<chat-history-summary>|\[(?:user|assistant|system)\]|\x60{3}|(?:(?:git|npm|pnpm|curl|ssh|powershell|python)\s|(?:export|set)\s+\w+\s*=)|\$\s)/iu.test(
-      normalized,
-    ) ||
-    /(?:\b(?:authorization|password|passwd|token|secret|api[_-]?key|access[_-]?key)\b|密码|密钥|令牌)\s*[:=：]|\bbearer\s+|-----BEGIN .*PRIVATE KEY|\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{8,}|[A-Za-z0-9+/=_-]{36,}/iu.test(
-      normalized,
-    )
-  ) {
-    return null;
-  }
-  const clamped = [...normalized].slice(0, MAX_INITIAL_AGENT_TITLE_CHARS).join("").trim();
+  const clamped = normalized.slice(0, MAX_INITIAL_AGENT_TITLE_CHARS).trim();
   return clamped.length > 0 ? clamped : null;
 }
 

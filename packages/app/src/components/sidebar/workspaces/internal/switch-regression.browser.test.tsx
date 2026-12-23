@@ -1313,7 +1313,7 @@ describe("sidebar one-way decoupling (selection, visibility, and live entry isol
     expect(harness.getListCommits()).toBe(0);
   });
 
-  it("keeps collapsed and overflow rows hidden with 0 visualStore updates, including while active=false", async () => {
+  it("updates collapsed section peeks and promoted overflow leaders with 0 visualStore updates, including while active=false", async () => {
     const collapsedProjectId = "prj-collapsed";
     const overflowWorkspaces = Array.from({ length: 9 }, (_, index) =>
       makeWorkspace({
@@ -1366,18 +1366,32 @@ describe("sidebar one-way decoupling (selection, visibility, and live entry isol
     expect(queryRow("w-8")).toBeNull();
     expect(queryRow("c-1")).toBeNull();
 
-    // Navigation should never force a row through a fold or a Show more boundary.
+    // Hide drawer (active=false), then navigate into collapsed project: peek appears offscreen with 0 visualStore updates.
     harness.setActive(false);
     harness.resetCounts();
-    for (const id of ["c-1", "c-2", "w-8"]) {
-      act(() => testRouter.setRoute("/h/" + SERVER_A + "/workspace/" + id));
-      expect(queryRow(id)).toBeNull();
-      expect(showMore()?.textContent).toContain("2");
-      expect(harness.getVisualRenders()).toBe(0);
-    }
-    harness.setActive(true);
-    expect(queryRow("w-8")).toBeNull();
+    act(() => testRouter.setRoute(`/h/${SERVER_A}/workspace/c-1`));
+    await expect.poll(() => queryRow("c-1")?.getAttribute("aria-selected")).toBe("true");
+    expect(queryRow("c-2")).toBeNull();
+    expect(harness.getVisualRenders()).toBe(0);
 
+    // Switch inside collapsed project c-1 -> c-2 offscreen.
+    act(() => testRouter.setRoute(`/h/${SERVER_A}/workspace/c-2`));
+    await expect.poll(() => queryRow("c-2")?.getAttribute("aria-selected")).toBe("true");
+    expect(queryRow("c-1")).toBeNull();
+    expect(harness.getVisualRenders()).toBe(0);
+
+    // Switch to promoted overflow row w-8 offscreen: c-2 unpeeks, w-8 promotes above Show more (1 hidden).
+    act(() => testRouter.setRoute(`/h/${SERVER_A}/workspace/w-8`));
+    await expect.poll(() => queryRow("w-8")?.getAttribute("aria-selected")).toBe("true");
+    expect(queryRow("c-2")).toBeNull();
+    expect(showMore()?.textContent).toContain("1");
+    expect(harness.getVisualRenders()).toBe(0);
+
+    // Reopen drawer: promoted overflow row is already mounted and highlighted on frame 1!
+    harness.setActive(true);
+    expect(queryRow("w-8")?.getAttribute("aria-selected")).toBe("true");
+
+    // Leave overflow w-8 -> w-1: w-8 unpromotes, Show more returns to 2 hidden, 0 visualStore updates.
     harness.resetCounts();
     act(() => testRouter.setRoute(`/h/${SERVER_A}/workspace/w-1`));
     await expect.poll(() => queryRow("w-8")).toBeNull();

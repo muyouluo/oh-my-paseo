@@ -1,4 +1,3 @@
-import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useCallback, useMemo } from "react";
 import { View, Text, Pressable, type PressableStateCallbackType } from "react-native";
@@ -26,7 +25,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 interface GitActionsSplitButtonProps {
   gitActions: GitActions;
   hideLabels?: boolean;
-  variant?: "split" | "menu" | "toolbar";
+  menuOnly?: boolean;
 }
 
 interface GitActionMenuItemProps {
@@ -82,7 +81,7 @@ function GitActionMenuItem({
 export function GitActionsSplitButton({
   gitActions,
   hideLabels,
-  variant = "split",
+  menuOnly = false,
 }: GitActionsSplitButtonProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -136,36 +135,28 @@ export function GitActionsSplitButton({
     [isCompact, theme.colors.surface2],
   );
 
-  if (variant !== "split") {
-    const menuOnlyActions = [
-      ...(gitActions.primary ? [gitActions.primary] : []),
-      ...actionsWithoutPrimary(gitActions),
-    ].filter((action) => variant !== "toolbar" || action.id !== "archive-workspace");
+  const menuOnlyActions = [
+    ...(gitActions.primary ? [gitActions.primary] : []),
+    ...actionsWithoutPrimary(gitActions),
+  ];
+
+  if (menuOnly) {
     if (menuOnlyActions.length === 0) {
       return null;
     }
 
     return (
       <DropdownMenu>
-        {variant === "toolbar" ? (
-          <ToolbarButton kind="menu" size="large" testID="workspace-git-actions" label="Git">
-            <GitBranch size={16} color={theme.colors.foregroundMuted} />
-          </ToolbarButton>
-        ) : (
-          <DropdownMenuTrigger
-            testID="changes-actions-menu-trigger"
-            style={menuOnlyTriggerStyle}
-            accessibilityRole="button"
-            accessibilityLabel={t("workspace.header.actions.workspaceActions")}
-          >
-            <GitBranch size={16} color={theme.colors.foregroundMuted} />
-            <ChevronDown size={12} color={theme.colors.foregroundExtraMuted} />
-          </DropdownMenuTrigger>
-        )}
-        <DropdownMenuContent
-          align="end"
-          testID={variant === "toolbar" ? "workspace-git-actions-menu" : "changes-primary-cta-menu"}
+        <DropdownMenuTrigger
+          testID="changes-actions-menu-trigger"
+          style={menuOnlyTriggerStyle}
+          accessibilityRole="button"
+          accessibilityLabel={t("workspace.header.actions.workspaceActions")}
         >
+          <GitBranch size={16} color={theme.colors.foregroundMuted} />
+          <ChevronDown size={12} color={theme.colors.foregroundExtraMuted} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" testID="changes-primary-cta-menu">
           {menuOnlyActions.map((action, index) => (
             <GitActionMenuItem
               key={action.id}
@@ -233,7 +224,7 @@ export function GitActionsSplitButton({
                 accessibilityRole="button"
                 accessibilityLabel={t("workspace.git.actions.moreOptions")}
               >
-                <ChevronDown size={12} color={theme.colors.foregroundExtraMuted} />
+                <ChevronDown size={16} color={theme.colors.foregroundExtraMuted} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" testID="changes-primary-cta-menu">
                 {gitActions.secondary.map((action, index) => (
@@ -296,6 +287,8 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "stretch",
     borderRadius: theme.borderRadius.md,
+    borderWidth: theme.borderWidth[1],
+    borderColor: theme.colors.borderAccent,
     overflow: "hidden",
   },
   splitButtonPrimary: {
@@ -315,6 +308,8 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     gap: theme.spacing[1],
     borderRadius: theme.borderRadius.md,
+    borderWidth: theme.borderWidth[1],
+    borderColor: theme.colors.borderAccent,
   },
   menuOnlyTriggerCompact: {
     width: 48,
@@ -326,9 +321,9 @@ const styles = StyleSheet.create((theme) => ({
     opacity: 0.6,
   },
   splitButtonText: {
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.base,
     lineHeight: theme.fontSize.base * 1.5,
-    color: theme.colors.foregroundMuted,
+    color: theme.colors.foreground,
     fontWeight: theme.fontWeight.normal,
   },
   splitButtonContent: {
@@ -349,7 +344,8 @@ const styles = StyleSheet.create((theme) => ({
     width: HEADER_CONTROL_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: theme.borderRadius.md,
+    borderLeftWidth: theme.borderWidth[1],
+    borderLeftColor: theme.colors.borderAccent,
   },
   iconButton: {
     width: HEADER_CONTROL_HEIGHT,

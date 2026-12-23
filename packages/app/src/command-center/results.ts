@@ -71,12 +71,11 @@ export interface CommandCenterWorkspaceProject {
   iconDataUri: string | null;
 }
 
-/** A searchable chat in a workspace. */
+/** An agent a workspace can be found by. Agents are never results of their own. */
 export interface CommandCenterWorkspaceAgent {
   id: string;
   title: string;
   provider: string;
-  activityAt?: Date;
 }
 
 export interface CommandCenterWorkspaceResult {
@@ -96,8 +95,6 @@ export interface CommandCenterWorkspaceResult {
   agents: readonly CommandCenterWorkspaceAgent[];
   /** The agent the query matched better than the workspace's own text. Drawn as a third line. */
   matchedAgent: CommandCenterWorkspaceAgent | null;
-  /** In an @ search the agent is the primary target, with its own title and icon. */
-  agentProvider?: string;
   archived: boolean;
   /** Started by automation rather than the user. Found by a query, never listed as recent. */
   background: boolean;

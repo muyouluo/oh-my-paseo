@@ -43,11 +43,7 @@ Personal Google sign-in (`oauth-personal`) uses the quota of your Antigravity pl
 
 Paseo shows the quota of your Antigravity plan in **Usage**. To read it, Paseo runs `agy -p "/usage" --output-format json`. This command starts no model turn and uses no model quota, but each run refreshes your quota on Google's backend.
 
-By default, select **Refresh** on the Antigravity card, the Antigravity refresh button beside the sidebar summary, or **Refresh all**. The sidebar button refreshes only the enabled Antigravity cards. Starting the daemon, opening Usage and sidebar polling never run this command.
-
-In Oh My Paseo, **Usage → Settings → Refresh Antigravity after a turn** lets the host check quota after a completed Antigravity turn. This is off by default. Automatic checks share a 30-minute cooldown per CLI home across devices, including after failures and manual checks. Manual refresh stays available during cooldown. No check is queued when a turn falls within the cooldown. Turning off **Check usage** also stops automatic checks.
-
-The host saves the last successful quota windows and check times under `$PASEO_HOME/cache/antigravity-usage`. A window whose reset time has passed shows a dash until the next check. If you change Google accounts in the same CLI home, refresh to replace the previous account's reading.
+Paseo runs the command only when you select **Refresh** on the Antigravity card or **Refresh all**. It never runs the command when the daemon starts, when you open Usage, or on a schedule. Until your first refresh after the daemon starts, the card says that usage is not checked yet. After a refresh, the card keeps the result until you refresh again.
 
 API-key authentication has no subscription quota, so with an API key the Antigravity card shows a message instead of quota.
 

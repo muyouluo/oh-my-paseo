@@ -20,7 +20,6 @@ export const CORE_ACTIONS: readonly CoreActionDefinition[] = [
   { id: "paseo/command-center.archived", title: "Show archived" },
   { id: "paseo/shortcuts-dialog.toggle", title: "Show keyboard shortcuts" },
   { id: "paseo/settings.toggle", title: "Toggle settings" },
-  { id: "paseo/window.toggle", title: "Show or hide the window (global)" },
   { id: "paseo/theme.cycle", title: "Cycle theme" },
   { id: "paseo/sidebar.toggle.left", title: "Toggle left sidebar" },
   { id: "paseo/sidebar.toggle.right", title: "Toggle right sidebar", context: "workspace" },

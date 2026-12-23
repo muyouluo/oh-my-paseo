@@ -2,14 +2,10 @@ import { ActivityIndicator, View, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
-import Folder from "lucide-react-native/icons/folder";
-
 import { archivedMarkStyles, archivedRowRecedes } from "@/components/archived-mark";
 import { projectIconInitial, ProjectIconView } from "@/components/project-icon-view";
 import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
-
-import { densityIconBox } from "@/styles/density";
-import { PROJECT_ICON_SIZE, sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
+import { densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import {
@@ -44,7 +40,9 @@ const STATUS_BADGE_OFFSET = -4;
 //
 // The filled alert occupies the full badge shell so needs-input remains more prominent than
 // the passive status dots.
-const ThemedFolder = withUnistyles(Folder);
+const DensityProjectIconView = withUnistyles(ProjectIconView);
+const projectIconProps = densityIconProps("md", () => ({}));
+
 const ThemedActivityIndicator = withUnistyles(ActivityIndicator);
 const ThemedCircleAlert = withUnistyles(CircleAlert);
 
@@ -79,10 +77,7 @@ export function ProjectLeadingVisual({
 }) {
   if (isArchiving) {
     return (
-      <View
-        style={[styles.projectLeadingVisualSlot, sidebarAppearance.project]}
-        testID="project-status-indicator-archiving"
-      >
+      <View style={styles.projectLeadingVisualSlot} testID="project-status-indicator-archiving">
         <ThemedActivityIndicator size={8} uniProps={foregroundMutedColorMapping} />
       </View>
     );
@@ -99,7 +94,7 @@ export function ProjectLeadingVisual({
   );
 }
 
-// The folder or custom project icon marks a row as a *project* rather than a
+// The project icon (the lettered box) is what marks a row as a *project* rather than a
 // workspace, so it always stays and status annotates it instead of replacing it. Every
 // surfaced bucket lands in the identical corner badge — an amber alert glyph for needs_input,
 // a colored disc for the rest, nothing for done — so the badge reads as one fixed shell and
@@ -134,7 +129,7 @@ export function ProjectStatusIndicator({
 
   return (
     <View
-      style={[styles.projectLeadingVisualSlot, sidebarAppearance.project]}
+      style={styles.projectLeadingVisualSlot}
       testID={
         testID ??
         (statusBucket && statusBucket !== "done"
@@ -162,18 +157,6 @@ export function ProjectStatusIndicator({
   );
 }
 
-export function CornerStatus({
-  bucket,
-  backdrop = "surfaceSidebar",
-}: {
-  bucket: SidebarStateBucket;
-  backdrop?: SidebarSurfaceBackdrop;
-}) {
-  const content = getProjectStatusBadgeContent(bucket);
-  return content ? (
-    <ProjectStatusBadge content={content} statusBucket={bucket} backdrop={backdrop} />
-  ) : null;
-}
 function ProjectStatusBadge({
   content,
   statusBucket,
@@ -245,22 +228,13 @@ function ProjectIcon({
   placeholderInitial: string;
   projectViewKey: string;
 }) {
-  if (!iconDataUri) {
-    return (
-      <ThemedFolder
-        size={PROJECT_ICON_SIZE}
-        strokeWidth={1.6}
-        uniProps={foregroundMutedColorMapping}
-      />
-    );
-  }
   return (
-    <ProjectIconView
+    <DensityProjectIconView
       iconDataUri={iconDataUri}
       initial={placeholderInitial}
       projectViewKey={projectViewKey}
       textStyle={styles.projectIconFallbackText}
-      size={PROJECT_ICON_SIZE}
+      uniProps={projectIconProps}
     />
   );
 }
@@ -299,8 +273,8 @@ const styles = StyleSheet.create((theme) => {
     // Anchors the corner badge to the icon rather than to the taller slot.
     projectIconBox: {
       position: "relative",
-      width: PROJECT_ICON_SIZE,
-      height: PROJECT_ICON_SIZE,
+      width: densityIconBox("md"),
+      height: densityIconBox("md"),
     },
     projectIconFallbackText: {
       fontSize: 9,

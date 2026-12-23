@@ -15,8 +15,7 @@ import type {
 } from "../../agent-sdk-types.js";
 import {
   createProviderEnvSpec,
-  resolveProviderRuntimeLaunch,
-  resolveWindowsProviderCommand,
+  resolveProviderLaunch,
   type ProviderRuntimeSettings,
 } from "../../provider-launch-config.js";
 import { execCommand } from "../../../../utils/spawn.js";
@@ -114,9 +113,11 @@ export class OpenCodeRuntimeClient implements AgentClient {
       }
       let output: string;
       try {
-        const launch = await resolveProviderRuntimeLaunch("opencode", this.settings);
-        const command = await resolveWindowsProviderCommand(launch.command, launch.env);
-        const result = await execCommand(command, [...launch.args, "--version"], {
+        const launch = await resolveProviderLaunch({
+          commandConfig: this.settings?.command,
+          defaultBinary: "opencode",
+        });
+        const result = await execCommand(launch.command, [...launch.args, "--version"], {
           ...createProviderEnvSpec({ runtimeSettings: this.settings }),
           timeout: 5_000,
         });

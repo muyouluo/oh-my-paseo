@@ -71,7 +71,9 @@ const Row = memo(function Row({
 }) {
   const [hover, setHover] = useState(false);
   const provider = useProviderIcon(row.agent.provider, row.serverId);
-  const time = useCompactTimeAgo(row.at);
+  const { t } = useTranslation();
+  const elapsed = useCompactTimeAgo(row.at);
+  const time = elapsed === "now" ? t("devices.time.justNow") : elapsed;
   const enter = useCallback(() => setHover(true), []);
   const leave = useCallback(() => setHover(false), []);
   const choose = useCallback(() => select(row.key), [select, row.key]);

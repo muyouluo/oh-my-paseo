@@ -6,9 +6,9 @@ import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
 import { buildHostWorkspaceRoute } from "@/utils/host-routes";
 import {
-  archiveAgentFromTab,
-  archiveAgentFromDaemon,
   closeActiveAgentWithShortcut,
+  archiveAgentFromDaemon,
+  createIdleAgent,
   createMockIdleAgent,
   expectWorkspaceArchiveOutcome,
   expectWorkspaceTabHidden,
@@ -26,6 +26,7 @@ import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import {
+  expectSubagentRowGone,
   expectSubagentRowVisible,
   openSubagentsTrack,
   seedParentWithCrossWorkspaceSubagent,
@@ -63,7 +64,7 @@ test.describe("Archive tab reconciliation", () => {
     await tempRepo?.cleanup();
   });
 
-  test("restoring an archived agent retains its unsent composer draft after reload", async ({
+  test("restoring a closed agent retains its unsent composer draft after reload", async ({
     page,
   }) => {
     const agent = await seedMockAgentWorkspace({
@@ -77,7 +78,7 @@ test.describe("Archive tab reconciliation", () => {
       await expectAgentIdle(page);
       await fillComposerDraft(page, "Keep this unsent message after closing");
       await expectComposerDraft(page, "Keep this unsent message after closing");
-      await archiveAgentFromTab(page, agent.agentId);
+      await closeActiveAgentWithShortcut(page, agent.agentId);
       await expect.poll(() => fetchAgentArchivedAt(agent.client, agent.agentId)).not.toBeNull();
       await page.reload();
       await openArchivedAgent(page, { agentId: agent.agentId });
@@ -89,12 +90,12 @@ test.describe("Archive tab reconciliation", () => {
   });
 
   test("non-UI archive prunes the archived tab across open pages and reload", async ({ page }) => {
-    const archived = await createMockIdleAgent(client, {
+    const archived = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `cli-archive-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createMockIdleAgent(client, {
+    const surviving = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `cli-control-${randomUUID().slice(0, 8)}`,
@@ -116,7 +117,7 @@ test.describe("Archive tab reconciliation", () => {
         archivedAgentId: archived.id,
         survivingAgentId: surviving.id,
       });
-      await reloadWorkspace(passivePage, surviving);
+      await reloadWorkspace(passivePage, surviving.workspaceId);
       await expectWorkspaceTabHidden(passivePage, archived.id);
     } finally {
       await passivePage.close();
@@ -124,12 +125,12 @@ test.describe("Archive tab reconciliation", () => {
   });
 
   test("UI archive prunes the archived tab across open pages", async ({ page }) => {
-    const archived = await createMockIdleAgent(client, {
+    const archived = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `ui-archive-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createMockIdleAgent(client, {
+    const surviving = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `ui-control-${randomUUID().slice(0, 8)}`,
@@ -142,10 +143,14 @@ test.describe("Archive tab reconciliation", () => {
       await resetSeededPageState(passivePage);
       await openWorkspaceWithAgents(page, [archived, surviving]);
       await openWorkspaceWithAgents(passivePage, [archived, surviving]);
-      await selectWorkspaceAgentTab(page, archived.id);
-      await archiveAgentFromTab(page, archived.id);
+      await page
+        .getByTestId(`workspace-tab-agent_${archived.id}`)
+        .filter({ visible: true })
+        .first()
+        .click();
+      await closeActiveAgentWithShortcut(page, archived.id);
       await expect.poll(() => fetchAgentArchivedAt(client, archived.id)).not.toBeNull();
-      await reloadWorkspace(page, surviving);
+      await reloadWorkspace(page, surviving.workspaceId);
       await expectWorkspaceTabHidden(page, archived.id);
       await expectWorkspaceArchiveOutcome(passivePage, {
         archivedAgentId: archived.id,
@@ -157,12 +162,12 @@ test.describe("Archive tab reconciliation", () => {
   });
 
   test("opening an archived agent navigates without unarchiving it", async ({ page }) => {
-    const archived = await createMockIdleAgent(client, {
+    const archived = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `unarchive-archived-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createMockIdleAgent(client, {
+    const surviving = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `unarchive-control-${randomUUID().slice(0, 8)}`,
@@ -188,12 +193,12 @@ test.describe("Archive tab reconciliation", () => {
     page,
   }) => {
     const gate = await installDaemonWebSocketGate(page);
-    const archived = await createMockIdleAgent(client, {
+    const archived = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `preview-archived-${randomUUID().slice(0, 8)}`,
     });
-    const surviving = await createMockIdleAgent(client, {
+    const surviving = await createIdleAgent(client, {
       cwd: tempRepo.path,
       workspaceId,
       title: `preview-control-${randomUUID().slice(0, 8)}`,
@@ -210,17 +215,18 @@ test.describe("Archive tab reconciliation", () => {
 
     await closeActiveAgentWithShortcut(page, archived.id);
     await expectWorkspaceTabHidden(page, archived.id);
-    await expect(page.getByTestId("chat-archived-toast")).toHaveCount(0);
-    await expect(page.getByTestId("undo-chat-archive")).toHaveCount(0);
+    await expect(page.getByText("Agent archived", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 
-    expect(await fetchAgentArchivedAt(client, archived.id)).not.toBeNull();
+    const settleDeadline = Date.now() + 400;
+    await expect.poll(() => Date.now()).toBeGreaterThanOrEqual(settleDeadline);
     expect(gate.getClientRequestCount("archive_agent_request")).toBe(archiveBefore);
     expect(gate.getClientRequestCount("close_items_request")).toBe(closeItemsBefore);
   });
 });
 
 test.describe("Subagent tab close policy", () => {
-  test("closing a cross-workspace sub-agent tab leaves it in the parent track and keeps the tab closed after reload", async ({
+  test("closing a cross-workspace sub-agent tab archives it, removes it from parent track, and stays closed after reload (#10927)", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -250,17 +256,24 @@ test.describe("Subagent tab close policy", () => {
         },
       ]);
 
+      page.once("dialog", (dialog) => void dialog.accept());
       await selectWorkspaceAgentTab(page, child.id);
       await closeActiveAgentWithShortcut(page, child.id);
-      await expect(page.getByTestId("chat-archived-toast")).toHaveCount(0);
+
+      await expect(page.getByText("Agent archived", { exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect
+        .poll(() => fetchAgentArchivedAt(workspace.client, child.id), { timeout: 15_000 })
+        .not.toBeNull();
 
       await openAgentRoute(page, { workspaceId: workspace.workspaceId, agentId: parent.id });
       await openSubagentsTrack(page);
       await expectSubagentRowVisible(page, survivingSibling.id);
-      await expectSubagentRowVisible(page, child.id);
+      await expectSubagentRowGone(page, child.id);
 
-      await reloadWorkspace(page, keepSibling);
-      expect(await fetchAgentArchivedAt(workspace.client, child.id)).toBeNull();
+      await reloadWorkspace(page, child.workspaceId);
+      await expectWorkspaceTabVisible(page, keepSibling.id);
       await expect(page.getByTestId(`workspace-tab-agent_${child.id}`)).toHaveCount(0);
     } finally {
       await workspace.cleanup();
@@ -295,7 +308,7 @@ test.describe("Subagent tab close policy", () => {
       await expectWorkspaceTabHidden(page, child.id);
       await gate.waitForHeldClientRequest();
       expect(gate.getClientRequestCount("archive_agent_request")).toBe(0);
-      await expect(page.getByTestId("chat-archived-toast")).toHaveCount(0);
+      await expect(page.getByText("Agent archived", { exact: true })).toHaveCount(0);
 
       gate.releaseHeldClientRequest();
       expect(await fetchAgentArchivedAt(workspace.client, child.id)).toBeNull();

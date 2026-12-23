@@ -20,8 +20,6 @@ import {
   type KeybindingRegistry,
 } from "@/keyboard";
 import { useKeyboardShortcutOverrides } from "@/hooks/use-keyboard-shortcut-overrides";
-import { getDesktopHost } from "@/desktop/host";
-import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { CORE_ACTIONS } from "./actions";
 import { APP_SHELL_ACTION_IDS, type AppShellActionId, type AppShellRuns } from "./app-shell-runs";
 import { CORE_BINDINGS } from "./bindings";
@@ -98,33 +96,11 @@ export function CoreActionsProvider({
     const runs: RunsSlot = { current: {} };
     return { runs, ...registerCore(runs, orderOwners) };
   });
-  const { overrides, isLoading } = useKeyboardShortcutOverrides();
-  const capturing = useKeyboardShortcutsStore((state) => state.capturingShortcut);
+  const { overrides } = useKeyboardShortcutOverrides();
 
   useEffect(() => {
     core.keybindings.setOverrides(overrides);
   }, [core, overrides]);
-
-  // Electron owns dispatch even in the foreground. Release the key while
-  // recording an override so the capture field can receive the old combo.
-  useEffect(() => {
-    const register = getDesktopHost()?.menu?.setWindowShortcut;
-    if (!register || isLoading) return;
-    const binding = core.keybindings
-      .getBindings()
-      .find((item) => item.id === "window-toggle-global");
-    const combo = !capturing && binding?.parsedChord.length ? binding.combo : null;
-    let stale = false;
-    void register(combo)
-      .catch(() => false)
-      .then((registered) => {
-        if (!stale) useKeyboardShortcutsStore.setState({ windowShortcutUnavailable: !registered });
-        return registered;
-      });
-    return () => {
-      stale = true;
-    };
-  }, [capturing, core, overrides, isLoading]);
 
   useEffect(() => () => core.keybindings.dispose(), [core]);
 

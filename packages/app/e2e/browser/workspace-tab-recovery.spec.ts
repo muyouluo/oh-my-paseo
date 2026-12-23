@@ -4,7 +4,6 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/fixtures";
 import {
-  archiveAgentFromTab,
   closeWorkspaceAgentTab,
   createMockIdleAgent,
   expectWorkspaceTabHidden,
@@ -147,15 +146,15 @@ test.describe("tab recovery", () => {
         ).toHaveAttribute("aria-selected", "true");
       });
 
-      await test.step("explicitly archiving a conversation shows Undo and restores it live", async () => {
+      await test.step("closing an agent tab shows Agent archived · Undo toast and Undo unarchives live", async () => {
         await selectWorkspaceAgentTab(page, agentA.id);
-        await archiveAgentFromTab(page, agentA.id);
+        await closeWorkspaceAgentTab(page, agentA.id);
         await expectWorkspaceTabHidden(page, agentA.id);
         await expectAgentArchivedState(workspace.client, agentA.id, true);
 
-        const toast = page.getByTestId("chat-archived-toast");
-        const toastText = toast.getByText("Conversation archived", { exact: true });
-        const undoButton = toast.getByTestId("undo-chat-archive");
+        const toast = page.getByTestId("agent-archived-toast");
+        const toastText = page.getByText("Agent archived", { exact: true });
+        const undoButton = page.getByRole("button", { name: /^Undo/ });
         await expect(toastText).toBeVisible({ timeout: 10_000 });
         await expect(undoButton).toBeVisible();
         const plusButton = page
@@ -176,12 +175,11 @@ test.describe("tab recovery", () => {
         await expectAgentArchivedState(workspace.client, agentA.id, false);
       });
 
-      await test.step("Reopen closed tab restores a locally closed conversation without archiving it", async () => {
+      await test.step("pressing the Reopen closed tab shortcut unarchives a closed agent live", async () => {
         await selectWorkspaceAgentTab(page, agentA.id);
         await closeWorkspaceAgentTab(page, agentA.id);
         await expectWorkspaceTabHidden(page, agentA.id);
-        await expectAgentArchivedState(workspace.client, agentA.id, false);
-        await expect(page.getByTestId("chat-archived-toast")).toHaveCount(0);
+        await expectAgentArchivedState(workspace.client, agentA.id, true);
 
         await page.keyboard.press(REOPEN_WEB_SHORTCUT);
         await expectWorkspaceTabVisible(page, agentA.id);
@@ -210,7 +208,7 @@ test.describe("tab recovery", () => {
         await page.keyboard.press("Escape");
       });
 
-      await test.step("Close other tabs keeps conversations live and lets the user reopen chats and files", async () => {
+      await test.step("bulk Close other tabs shows ONE toast with agent count and restores batch on Undo", async () => {
         const menu = await openPlusMenu(page);
         await menu.getByTestId("workspace-new-tab-menu-agent").filter({ visible: true }).click();
         const keepDraft = page
@@ -225,13 +223,9 @@ test.describe("tab recovery", () => {
 
         await expectWorkspaceTabHidden(page, agentA.id);
         await expectWorkspaceTabHidden(page, agentB.id);
-        await expect(page.getByTestId(fileTabTestId)).toHaveCount(0);
-        await expect(page.getByTestId("chat-archived-toast")).toHaveCount(0);
-        await expectAgentArchivedState(workspace.client, agentA.id, false);
-        await expectAgentArchivedState(workspace.client, agentB.id, false);
+        await expect(page.getByText("2 agents archived", { exact: true })).toHaveCount(1);
 
-        for (let step = 0; step < 3; step += 1) await page.keyboard.press(REOPEN_WEB_SHORTCUT);
-        await expect(page.getByTestId(fileTabTestId).filter({ visible: true })).toBeVisible();
+        await page.getByRole("button", { name: /^Undo/ }).click();
         await expectWorkspaceTabVisible(page, agentA.id);
         await expectWorkspaceTabVisible(page, agentB.id);
         await expectAgentArchivedState(workspace.client, agentA.id, false);
@@ -320,7 +314,9 @@ test.describe("tab recovery", () => {
 test.describe("compact phone tab recovery", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("closes the phone tab locally and restores it from the workspace menu", async ({ page }) => {
+  test("shows Agent archived · Undo toast without shortcut hint and places Reopen closed tab in the ... sheet", async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     const workspace = await seedWorkspace({ repoPrefix: "tab-recovery-phone-" });
     try {
@@ -342,8 +338,12 @@ test.describe("compact phone tab recovery", () => {
         .click();
       await page.getByRole("menuitem", { name: "Close", exact: true }).click();
 
-      await expect(page.getByTestId("chat-archived-toast")).toHaveCount(0);
-      await expectAgentArchivedState(workspace.client, agent.id, false);
+      const toast = page.getByText("Agent archived", { exact: true });
+      const undo = page.getByRole("button", { name: "Undo", exact: true });
+      await expect(toast).toBeVisible({ timeout: 10_000 });
+      await expect(undo).toBeVisible();
+      await expect(undo).toHaveText("Undo");
+      await expectAgentArchivedState(workspace.client, agent.id, true);
 
       // Dismiss the tab switcher sheet by tapping the backdrop near the top edge, then open `...`.
       const backdrop = page.getByRole("button", { name: "Bottom sheet backdrop" });
@@ -356,10 +356,7 @@ test.describe("compact phone tab recovery", () => {
       await expect(reopenRow).toBeVisible();
       await expect(archivedRow).toBeVisible();
       await reopenRow.click();
-      await page.getByTestId("workspace-tab-switcher-trigger").click();
-      await expect(
-        page.getByRole("button", { name: /Open menu for Mobile Recovery Agent/i }).first(),
-      ).toBeVisible();
+
       await expectAgentArchivedState(workspace.client, agent.id, false);
     } finally {
       await workspace.cleanup();
@@ -368,7 +365,7 @@ test.describe("compact phone tab recovery", () => {
 });
 
 test.describe("tab recovery reconciliation", () => {
-  test("rapid close and reopen keeps tab position and unsent text without lifecycle requests", async ({
+  test("rapid Alt+Shift+w and Alt+Shift+T bursts collapse cleanly across grace, closed, and in-flight straddle", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -401,7 +398,7 @@ test.describe("tab recovery reconciliation", () => {
       const composer = page.getByRole("textbox", { name: "Message agent..." }).first();
       await expect(composer).toBeVisible({ timeout: 10_000 });
 
-      // Ending open keeps the composer active.
+      // Step 1: 10x rapid toggle ending open in <1s fires 0 lifecycle RPCs and keeps composer active.
       for (let step = 0; step < 5; step += 1) {
         await page.keyboard.press("Alt+Shift+w");
         await page.keyboard.press(REOPEN_WEB_SHORTCUT);
@@ -413,12 +410,14 @@ test.describe("tab recovery reconciliation", () => {
       await expect(page.getByTestId("agent-unarchiving-callout")).toHaveCount(0);
       await expect.poll(() => getVisibleWorkspaceAgentTabIds(page)).toEqual(expectedTabOrder);
 
+      const settleDeadline = Date.now() + 400;
+      await expect.poll(() => Date.now()).toBeGreaterThanOrEqual(settleDeadline);
       expect(gate.getClientRequestCount("archive_agent_request")).toBe(0);
       expect(gate.getClientRequestCount("agent.unarchive.request")).toBe(0);
       expect(gate.getClientRequestCount("refresh_agent_request")).toBe(0);
       await expectAgentArchivedState(workspace.client, agentTarget.id, false);
 
-      // Ending closed hides the tab locally and leaves the conversation live.
+      // Step 2: 11x rapid toggle ending closed fires 1 archive RPC and reopens live.
       for (let step = 0; step < 5; step += 1) {
         await page.keyboard.press("Alt+Shift+w");
         await page.keyboard.press(REOPEN_WEB_SHORTCUT);
@@ -426,33 +425,47 @@ test.describe("tab recovery reconciliation", () => {
       await page.keyboard.press("Alt+Shift+w");
 
       await expectWorkspaceTabHidden(page, agentTarget.id);
-      await expectAgentArchivedState(workspace.client, agentTarget.id, false);
-      expect(gate.getClientRequestCount("archive_agent_request")).toBe(0);
+      await expect.poll(() => gate.getClientRequestCount("archive_agent_request")).toBe(1);
       expect(gate.getClientRequestCount("agent.unarchive.request")).toBe(0);
+      await expectAgentArchivedState(workspace.client, agentTarget.id, true);
 
       await page.keyboard.press(REOPEN_WEB_SHORTCUT);
       await expectWorkspaceTabVisible(page, agentTarget.id);
       await expect.poll(() => getVisibleWorkspaceAgentTabIds(page)).toEqual(expectedTabOrder);
       await expect(composer).toBeVisible();
       await expect(page.getByTestId("agent-archived-callout")).toHaveCount(0);
-      await composer.fill("Keep this draft across local close");
+      await expect.poll(() => gate.getClientRequestCount("agent.unarchive.request")).toBe(1);
+      await expectAgentArchivedState(workspace.client, agentTarget.id, false);
+
+      // Step 3: reopening while archive_agent_request is in flight preserves position and serializes <=2 RPCs.
+      const archiveBefore = gate.getClientRequestCount("archive_agent_request");
+      const unarchiveBefore = gate.getClientRequestCount("agent.unarchive.request");
+      await selectWorkspaceAgentTab(page, agentTarget.id);
+
+      gate.holdNextClientRequest("archive_agent_request");
       await page.keyboard.press("Alt+Shift+w");
-      await expectWorkspaceTabHidden(page, agentTarget.id);
+      await gate.waitForHeldClientRequest();
+
       await page.keyboard.press(REOPEN_WEB_SHORTCUT);
       await expectWorkspaceTabVisible(page, agentTarget.id);
       await expect.poll(() => getVisibleWorkspaceAgentTabIds(page)).toEqual(expectedTabOrder);
-      await expect(composer).toHaveValue("Keep this draft across local close");
-      await expectAgentArchivedState(workspace.client, agentTarget.id, false);
-      expect(gate.getClientRequestCount("archive_agent_request")).toBe(0);
-      expect(gate.getClientRequestCount("agent.unarchive.request")).toBe(0);
-      expect(gate.getClientRequestCount("close_items_request")).toBe(0);
+      await expect(composer).toBeVisible();
+      await expect(page.getByTestId("agent-archived-callout")).toHaveCount(0);
+      await expect(page.getByTestId("agent-unarchiving-callout")).toHaveCount(0);
+
+      gate.releaseHeldClientRequest();
+      await expect
+        .poll(() => gate.getClientRequestCount("agent.unarchive.request") - unarchiveBefore)
+        .toBe(1);
+      expect(gate.getClientRequestCount("archive_agent_request") - archiveBefore).toBe(1);
       expect(gate.getClientRequestCount("refresh_agent_request")).toBe(0);
+      await expectAgentArchivedState(workspace.client, agentTarget.id, false);
     } finally {
       await workspace.cleanup();
     }
   });
 
-  test("Close to the right keeps mixed chats and cross-workspace sub-agents live and restores them in reverse order", async ({
+  test("bulk Close to the right across mixed normal and cross-workspace sub-agent tabs fires one close_items_request and immediate Alt+Shift+T reopens last closed tab", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -513,6 +526,7 @@ test.describe("tab recovery reconciliation", () => {
           `workspace-tab-agent_${child.id}`,
         ]);
 
+      gate.holdNextClientRequest("close_items_request");
       const confirmBulk = acceptNextDialog(page);
       await page
         .getByTestId(`workspace-tab-agent_${anchorLeft.id}`)
@@ -524,17 +538,18 @@ test.describe("tab recovery reconciliation", () => {
 
       await expectWorkspaceTabHidden(page, middleNormal.id);
       await expectWorkspaceTabHidden(page, child.id);
-      await expectAgentArchivedState(childWorkspace.client, middleNormal.id, false);
-      await expectAgentArchivedState(childWorkspace.client, child.id, false);
+      await gate.waitForHeldClientRequest();
+      expect(gate.getClientRequestCount("close_items_request")).toBe(1);
 
+      // Reopen the last closed tab immediately while close_items_request is still in flight.
       await page.keyboard.press(REOPEN_WEB_SHORTCUT);
       await expectWorkspaceTabVisible(page, child.id);
       await expectWorkspaceTabHidden(page, middleNormal.id);
-      await page.keyboard.press(REOPEN_WEB_SHORTCUT);
-      await expectWorkspaceTabVisible(page, middleNormal.id);
-      expect(gate.getClientRequestCount("close_items_request")).toBe(0);
-      expect(gate.getClientRequestCount("archive_agent_request")).toBe(0);
-      expect(gate.getClientRequestCount("agent.unarchive.request")).toBe(0);
+
+      gate.releaseHeldClientRequest();
+      await expectAgentArchivedState(childWorkspace.client, middleNormal.id, true);
+      await expectAgentArchivedState(childWorkspace.client, child.id, false);
+      expect(gate.getClientRequestCount("close_items_request")).toBe(1);
     } finally {
       await childWorkspace.cleanup();
       await parentWorkspace.cleanup();

@@ -130,41 +130,6 @@ describe("SessionAuthorization", () => {
     expect(authorization.allowsOutbound(outboundMessage("agent_update"))).toBe(false);
   });
 
-  test("only workspace managers can request or receive a checked archive preview", () => {
-    const preview = {
-      type: "workspace.archive.inspect.request" as const,
-      requestId: "inspect",
-      workspaceId: "ws",
-    };
-    const response = {
-      type: "workspace.archive.inspect.response" as const,
-      payload: { requestId: preview.requestId, impact: null },
-    };
-    const manager = new SessionAuthorization(["workspace.manage"]);
-    expect(manager.allowsInbound(preview)).toBe(true);
-    expect(manager.allowsOutbound(response)).toBe(true);
-    const batch = {
-      type: "workspace.archive.inspect.request" as const,
-      requestId: "warnings",
-      workspaceIds: ["ws"],
-    };
-    for (const permission of ["workspace.read", "hub.execute"] as const) {
-      const reader = new SessionAuthorization([permission]);
-      expect(reader.allowsInbound(preview)).toBe(false);
-      expect(reader.allowsOutbound(response)).toBe(false);
-      expect(reader.allowsInbound(batch)).toBe(true);
-      expect(
-        reader.allowsOutbound({
-          type: response.type,
-          payload: { requestId: batch.requestId, results: [], error: null },
-        }),
-      ).toBe(true);
-      expect(reader.allowsInbound(inboundMessage("workspace.archive.apply.request"))).toBe(false);
-      expect(reader.allowsInbound(inboundMessage("workspace.worktree.clean.request"))).toBe(false);
-      expect(reader.allowsInbound(inboundMessage("workspace.records.delete.request"))).toBe(false);
-    }
-  });
-
   test("correlated authorization errors can always be emitted", () => {
     const authorization = new SessionAuthorization([]);
 

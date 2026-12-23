@@ -39,7 +39,7 @@ function reloadableConfig(
   return {
     relay: relayConfig(persisted, options),
     mcp: { enabled: true, injectIntoAgents: false },
-    usage: { ...daemon.usage, enabled: usageEnabled(persisted) },
+    usage: { enabled: usageEnabled(persisted) },
     browserTools: { enabled: daemon.browserTools?.enabled ?? false },
     providers: (agents.providers ?? {}) as MutableDaemonConfig["providers"],
     metadataGeneration: { providers: agents.metadataGeneration?.providers ?? [] },
@@ -2254,15 +2254,11 @@ test("usage policy persists across restart and live reload", async () => {
         }),
       },
     });
-    expect(loadConfig(paseoHome, { env: {} }).antigravityUsageAfterTurn).toBe(false);
-    await store.patch({ usage: { antigravityAfterTurn: true } });
-    expect(store.get().usage).toEqual({ enabled: true, antigravityAfterTurn: true });
     await store.patch({ usage: { enabled: false } });
-    expect(loadConfig(paseoHome, { env: {} }).antigravityUsageAfterTurn).toBe(true);
     expect(loadConfig(paseoHome, { env: {} }).usageEnabled).toBe(false);
     const persisted = loadPersistedConfig(paseoHome);
     const restarted = new DaemonConfigStore(paseoHome, reloadableConfig(persisted));
-    expect(restarted.get().usage).toEqual({ enabled: false, antigravityAfterTurn: true });
+    expect(restarted.get().usage).toEqual({ enabled: false });
     writeFileSync(
       path.join(paseoHome, "config.json"),
       JSON.stringify({ daemon: { usage: { enabled: true } } }),

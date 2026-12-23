@@ -89,7 +89,7 @@ function AddHostSessionView({ session }: { session: AddHostSession }) {
           snapPoints={SCAN_SNAP_POINTS}
           desktopHeight="85%"
         >
-          <PairScanContent onConnected={scanned} onClose={back} onPaste={link} />
+          <PairScanContent onConnected={scanned} onClose={back} />
         </AdaptiveModalSheet>
       ) : null}
     </>

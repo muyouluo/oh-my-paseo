@@ -3,26 +3,6 @@ protectConsoleStreams();
 
 process.emitWarning = (() => {}) as typeof process.emitWarning;
 
-import path from "node:path";
-import { app, globalShortcut } from "electron";
-import { createWindowShortcut } from "./window/global-shortcut.js";
-import { isOhMyPaseoDesktop, OH_MY_PASEO_PRODUCT } from "./distribution.js";
-import { ensurePreviewConfig, preparePreview } from "./preview.js";
-
-const previewId =
-  isOhMyPaseoDesktop && process.platform === "win32"
-    ? preparePreview(process.env, process.execPath)
-    : null;
-
-const forcedUserDataDir = process.env.PASEO_ELECTRON_USER_DATA_DIR?.trim();
-if (forcedUserDataDir) {
-  app.setPath("userData", forcedUserDataDir);
-  if (previewId) {
-    app.setPath("sessionData", forcedUserDataDir);
-    app.setAppLogsPath(path.join(forcedUserDataDir, "logs"));
-  }
-}
-
 import log from "electron-log/main";
 log.transports.console.level = "info";
 log.initialize({ spyRendererConsole: true });
@@ -30,11 +10,13 @@ log.initialize({ spyRendererConsole: true });
 import { inheritLoginShellEnv } from "./login-shell-env.js";
 
 import { createBrowserProfileCatalog } from "./features/browser-profile-catalog.js";
+import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import {
+  app,
   autoUpdater as electronAutoUpdater,
   BrowserWindow,
   ClipboardItem,
@@ -68,7 +50,6 @@ import {
 import { setupDarwinCompositorWatchdog } from "./window/compositor-watchdog/index.js";
 import { reloadWhenRendererExits } from "./window/renderer-recovery.js";
 import { showWindowWhenReady } from "./window/show-when-ready.js";
-import { createCloseToTray } from "./window/close-to-tray.js";
 import { resolveDesktopWindowChromeMode, windowChromeModeArgument } from "./window/chrome.js";
 import { registerDialogHandlers, showExternalProtocolPrompt } from "./features/dialogs.js";
 import { createExternalProtocolPolicy } from "./features/external-protocol-policy.js";
@@ -153,8 +134,7 @@ import { APP_PRIVILEGED_SCHEME, APP_SCHEME, createAppProtocolHandler } from "./a
 const DEV_SERVER_URL = process.env.EXPO_DEV_URL ?? "http://localhost:8081";
 const PASEO_DEBUG = process.env.PASEO_DEBUG === "1";
 const DISABLE_SINGLE_INSTANCE_LOCK = process.env.PASEO_DISABLE_SINGLE_INSTANCE_LOCK === "1";
-const APP_NAME =
-  process.env.PASEO_TEST_APP_NAME?.trim() || (isOhMyPaseoDesktop ? OH_MY_PASEO_PRODUCT : "Paseo");
+const APP_NAME = process.env.PASEO_TEST_APP_NAME?.trim() || "Paseo";
 const DESKTOP_WINDOW_CHROME_MODE = resolveDesktopWindowChromeMode({
   platform: process.platform,
   override: process.env.PASEO_DESKTOP_WINDOW_CONTROLS,
@@ -173,13 +153,8 @@ const bootstrapComplete = new Promise<void>((resolve) => {
   resolveBootstrapComplete = resolve;
 });
 let bootstrapIsComplete = false;
-let windowTray: ReturnType<typeof createCloseToTray> | undefined;
 
 app.setName(APP_NAME);
-if (isOhMyPaseoDesktop && process.platform === "win32") {
-  const appId = "io.github.muyouluo.ohmypaseo";
-  app.setAppUserModelId(previewId ? `${appId}.preview.${previewId}` : appId);
-}
 log.info("[desktop] app startup", {
   version: app.getVersion(),
   platform: process.platform,
@@ -362,10 +337,10 @@ function installBrowserWindowOpenHandler(input: {
 // In dev mode, detect git worktrees and isolate each instance so multiple
 // Electron windows can run side-by-side (separate userData = separate lock).
 let devWorktreeName: string | null = null;
+const forcedUserDataDir = process.env.PASEO_ELECTRON_USER_DATA_DIR?.trim();
 if (forcedUserDataDir) {
+  app.setPath("userData", forcedUserDataDir);
   log.info("[dev-user-data] forced userData dir:", forcedUserDataDir);
-} else if (isOhMyPaseoDesktop) {
-  app.setPath("userData", path.join(app.getPath("appData"), OH_MY_PASEO_PRODUCT));
 } else if (!app.isPackaged) {
   try {
     const topLevel = execFileSync("git", ["rev-parse", "--show-toplevel"], {
@@ -410,7 +385,7 @@ if (electronFlags) {
 
 if (process.platform === "linux") {
   // Keep the desktop/dock identity independent of the wrapped Electron filename.
-  app.setDesktopName(isOhMyPaseoDesktop ? "oh-my-paseo.desktop" : "Paseo.desktop");
+  app.setDesktopName("Paseo.desktop");
   if (!app.commandLine.hasSwitch("class")) app.commandLine.appendSwitch("class", "Paseo");
   log.info("[linux-sandbox]", {
     enabled: !app.commandLine.hasSwitch("no-sandbox"),
@@ -879,29 +854,6 @@ const ownedDesktopWindows = createOwnedWindowRegistry<BrowserWindow>({
   isDestroyed: (win) => win.isDestroyed(),
 });
 
-const enableWindowShortcut = isOhMyPaseoDesktop && process.platform === "win32" && !previewId;
-if (enableWindowShortcut) {
-  const setShortcut = createWindowShortcut(globalShortcut, () => windowTray?.toggle());
-  ipcMain.handle("paseo:menu:window-shortcut", (event, combo: unknown) => {
-    if (!windowTray?.owns(event.sender) || event.senderFrame !== event.sender.mainFrame)
-      return false;
-    return setShortcut(combo);
-  });
-  app.once("will-quit", () => setShortcut(null));
-}
-
-function registerTrayWindow(win: BrowserWindow, iconPath: string | null, title: string) {
-  if (!isOhMyPaseoDesktop || process.platform !== "win32" || !iconPath) return;
-  try {
-    const trayTitle = previewId ? title + " · Preview " + previewId.slice(0, 6) : title;
-    windowTray ??= createCloseToTray(iconPath, trayTitle);
-    windowTray.register(win);
-  } catch (error) {
-    // A failed tray must never leave a window with no way to restore it.
-    log.warn("[window] close to tray unavailable", error);
-  }
-}
-
 async function createWindow(
   options: {
     initialRoute?: string | null;
@@ -941,7 +893,6 @@ async function createWindow(
       preload: getPreloadPath(),
       additionalArguments: [
         windowChromeModeArgument(DESKTOP_WINDOW_CHROME_MODE),
-        ...(enableWindowShortcut ? ["--paseo-window-shortcut"] : []),
         `--paseo-device-name=${browserHostComputerName}`,
         ...(desktopOsVersion ? [`--paseo-os-version=${desktopOsVersion}`] : []),
         `--paseo-browser-host-label=${browserHostLabel}`,
@@ -952,16 +903,7 @@ async function createWindow(
       webviewTag: true,
     },
   });
-  if (previewId) {
-    const suffix = ` · Preview ${previewId.slice(0, 6)}`;
-    mainWindow.setTitle(title + suffix);
-    mainWindow.on("page-title-updated", (event, pageTitle) => {
-      event.preventDefault();
-      mainWindow.setTitle((pageTitle || title) + suffix);
-    });
-  }
   applyDesktopWindowChromeMode({ win: mainWindow, mode: DESKTOP_WINDOW_CHROME_MODE });
-  registerTrayWindow(mainWindow, iconPath, title);
 
   const webContentsId = mainWindow.webContents.id;
   ownedDesktopWindows.add(mainWindow);
@@ -1207,18 +1149,6 @@ function setupSingleInstanceLock(): boolean {
       isDefaultApp: false,
     });
     log.info("[open-project] second-instance openProjectPath:", openProjectPath);
-    if (!openProjectPath && windowTray?.restoreHidden()) return;
-    if (previewId && !openProjectPath) {
-      void bootstrapComplete
-        .then(() => {
-          const win = BrowserWindow.getAllWindows()[0];
-          if (win?.isMinimized()) win.restore();
-          win?.show();
-          return win?.focus();
-        })
-        .catch((error) => log.error("[window] failed to focus preview", error));
-      return;
-    }
     // Relaunching the app (CLI `paseo [path]`, double-click, etc.) opens a new
     // window rather than focusing the existing one. Wait for bootstrap (not just
     // app.whenReady) so the protocol + IPC handlers exist before the window loads.
@@ -1254,7 +1184,6 @@ async function bootstrap(): Promise<void> {
   if (!setupSingleInstanceLock()) {
     return;
   }
-  if (previewId) ensurePreviewConfig(process.env.PASEO_HOME!);
 
   await app.whenReady();
   installAppSessionPermissions(session.defaultSession, {
@@ -1360,9 +1289,7 @@ async function bootstrap(): Promise<void> {
 }
 
 void runDesktopStartup({
-  hasPendingGuiLaunchRequest: Boolean(
-    previewId || pendingOpenProjectPath || pendingInternalNavigation,
-  ),
+  hasPendingGuiLaunchRequest: Boolean(pendingOpenProjectPath || pendingInternalNavigation),
   runCliPassthroughIfRequested,
   inheritLoginShellEnv,
   bootstrapGui: bootstrap,

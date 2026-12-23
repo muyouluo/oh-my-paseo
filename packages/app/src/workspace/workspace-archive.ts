@@ -18,7 +18,6 @@ import { i18n } from "@/i18n/i18next";
 import type { WorkspaceArchiveWarning } from "@getpaseo/protocol/messages";
 
 export interface WorkspaceArchiveTarget {
-  impactRevision?: string;
   serverId: string;
   workspaceId: string;
 }
@@ -76,10 +75,8 @@ export function subscribeWorkspaceArchiveAttempts(listener: () => void): () => v
 /** Checks and starts one archive at a time for a workspace. */
 export async function runWorkspaceArchiveAttempt(input: {
   workspace: WorkspaceArchiveTarget;
-  confirm?: (
-    context: WorkspaceArchiveConfirmContext,
-  ) => Promise<{ force: boolean; impactRevision?: string } | null>;
-  archive: (options?: { force: boolean; impactRevision?: string }) => Promise<void>;
+  confirm?: (context: WorkspaceArchiveConfirmContext) => Promise<{ force: boolean } | null>;
+  archive: (options?: { force: boolean }) => Promise<void>;
 }): Promise<void> {
   const key = archiveAttemptKey(input.workspace);
   if (pendingArchiveAttempts.has(key)) return;
@@ -138,7 +135,7 @@ export interface WorkspaceArchiveClient {
   archiveWorkspace: (
     workspaceId: string,
     requestId?: string,
-    options?: { force?: boolean; impactRevision?: string },
+    options?: { force?: boolean },
   ) => Promise<{
     error: string | null;
     canceled?: boolean;
@@ -276,14 +273,10 @@ function invalidateAgentHistory(serverId: string): void {
 async function archiveWorkspaceOrThrow(input: {
   client: WorkspaceArchiveClient;
   workspaceId: string;
-  impactRevision?: string;
   force?: boolean;
 }): Promise<WorkspaceArchiveOutcome> {
-  let options;
-  if (input.impactRevision !== undefined) options = { impactRevision: input.impactRevision };
-  else if (input.force) options = { force: true };
-  const payload = options
-    ? await input.client.archiveWorkspace(input.workspaceId, undefined, options)
+  const payload = input.force
+    ? await input.client.archiveWorkspace(input.workspaceId, undefined, { force: true })
     : await input.client.archiveWorkspace(input.workspaceId);
   if (payload.canceled) {
     return { status: "canceled" };
@@ -295,11 +288,7 @@ async function archiveWorkspaceOrThrow(input: {
     );
   }
   if (payload.error) {
-    throw new Error(
-      payload.error === "workspace_archive_changed"
-        ? i18n.t("archiveBin.archiveChanged")
-        : payload.error,
-    );
+    throw new Error(payload.error);
   }
   return { status: "archived", directoryLeftBehind: payload.directoryLeftBehind ?? null };
 }
@@ -319,7 +308,6 @@ export function beginOptimisticWorkspaceArchive(input: {
       const outcome = await archiveWorkspaceOrThrow({
         client: input.client,
         workspaceId: input.workspace.workspaceId,
-        impactRevision: input.workspace.impactRevision,
         force: input.force,
       });
       if (outcome.status === "canceled") {

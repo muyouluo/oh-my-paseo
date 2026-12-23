@@ -70,35 +70,22 @@ fun buildWindowGeometryPayload(
   separatingFoldBoundsPx: List<RectPx>,
   density: Float,
   fontScale: Float,
-  contentWidthPx: Int = windowBoundsPx.width,
-  navigationLeftPx: Int = 0,
-  navigationRightPx: Int = 0,
 ): WindowGeometryPayload? {
   if (density <= 0f || windowBoundsPx.width <= 0 || windowBoundsPx.height <= 0) {
     return null
   }
-  // On some Android devices the activity content already excludes a side
-  // navigation bar. The probe fills that content, while WindowMetrics and
-  // the decor insets describe the full window. Only consume a matching
-  // horizontal gap. A rotation or the keyboard can resize the probe too.
-  val navigationWidth = navigationLeftPx + navigationRightPx
-  val excludedNavigation = navigationWidth > 0 && contentWidthPx > 0 &&
-    windowBoundsPx.width - contentWidthPx == navigationWidth
-  val consumedLeft = if (excludedNavigation) navigationLeftPx else 0
-  val consumedRight = if (excludedNavigation) navigationRightPx else 0
-  val contentRight = windowBoundsPx.width - consumedRight
   val scale = density.toDouble()
   val bounds = RectDp(
     x = 0.0,
     y = 0.0,
-    width = (contentRight - consumedLeft) / scale,
+    width = windowBoundsPx.width / scale,
     height = windowBoundsPx.height / scale,
   )
   val safeAreaInsets = InsetsDp(
     top = insetsPx.top.coerceAtLeast(0) / scale,
-    right = (insetsPx.right - consumedRight).coerceAtLeast(0) / scale,
+    right = insetsPx.right.coerceAtLeast(0) / scale,
     bottom = insetsPx.bottom.coerceAtLeast(0) / scale,
-    left = (insetsPx.left - consumedLeft).coerceAtLeast(0) / scale,
+    left = insetsPx.left.coerceAtLeast(0) / scale,
   )
   // androidx.window DisplayFeature.bounds are already in activity window-relative coordinates
   // (origin at 0,0 within the window), even for split-screen/freeform windows with non-zero
@@ -109,15 +96,13 @@ fun buildWindowGeometryPayload(
         fold.top >= 0 &&
         fold.right <= windowBoundsPx.width &&
         fold.bottom <= windowBoundsPx.height
-    val left = maxOf(fold.left, consumedLeft)
-    val right = minOf(fold.right, contentRight)
-    if (right <= left || fold.height <= 0 || !fitsWindow) {
+    if (fold.width <= 0 || fold.height <= 0 || !fitsWindow) {
       null
     } else {
       RectDp(
-        x = (left - consumedLeft) / scale,
+        x = fold.left / scale,
         y = fold.top / scale,
-        width = (right - left) / scale,
+        width = fold.width / scale,
         height = fold.height / scale,
       )
     }

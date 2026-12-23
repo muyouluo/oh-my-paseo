@@ -1,4 +1,5 @@
 import { buildHostWorkspaceRoute } from "../../src/utils/host-routes";
+import { zhCN } from "../../src/i18n/resources/zh-CN";
 import { expect, test, type Page } from "../support/fixtures";
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
 import { addConnectedHostAndReload } from "../support/helpers/hosts";
@@ -183,7 +184,10 @@ test("compares replies from two hosts and stages an editable draft on the chosen
     await page.screenshot({ path: testInfo.outputPath("relay-compare.png") });
     await page.getByTestId("relay-draft").click();
     await expectAppRoute(page, buildHostWorkspaceRoute(secondary.serverId, vega.workspaceId));
-    const draft = page.getByRole("textbox", { name: "输入消息", exact: true });
+    const draft = page.getByRole("textbox", {
+      name: zhCN.composer.input.accessibilityLabel,
+      exact: true,
+    });
     await expect(draft).toBeEditable();
     await expect(draft).toHaveValue(/Atlas.+应在首次提交前生成幂等键.+Vega.+断网 30 秒后恢复连接/s);
     const text = await draft.inputValue();

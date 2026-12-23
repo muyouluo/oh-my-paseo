@@ -26,8 +26,13 @@ import {
   waitForSidebarHydration,
 } from "../support/helpers/workspace-ui";
 
-// The shortcut opens New Workspace globally. The project context menu preselects
-// its project, including when the New Workspace screen is already mounted.
+// Model B entry points into the New Workspace screen. The surviving entries are
+// the global button (universal) and each project's per-row New workspace icon
+// (preselects that project) — shown for git projects and for non-git projects on
+// a multiplicity-capable host. These specs prove the global entry opens the
+// screen, the project icon preselects the right project across the reused 'new'
+// screen, and non-git projects never offer the worktree Isolation control.
+
 function projectRow(page: import("@playwright/test").Page, projectKey: string) {
   return page.getByTestId(`sidebar-project-row-${projectEquivalenceViewKey(projectKey)}`);
 }
@@ -45,7 +50,7 @@ test.describe("New workspace entry points", () => {
     await client?.close().catch(() => undefined);
   });
 
-  test("the global new-workspace shortcut opens the New Workspace screen", async ({ page }) => {
+  test("the global new-workspace button opens the New Workspace screen", async ({ page }) => {
     const seeded: SeededWorkspace = await seedWorkspace({ repoPrefix: "entry-global-button-" });
 
     try {
@@ -74,7 +79,7 @@ test.describe("New workspace entry points", () => {
       });
 
       const globalButton = page.getByTestId("sidebar-global-new-workspace");
-      await expect(globalButton).toHaveCount(0);
+      await expect(globalButton).toBeVisible({ timeout: 30_000 });
 
       await openGlobalNewWorkspaceComposer(page);
       await expect(page.getByTestId("host-chooser")).toHaveCount(0);

@@ -10,14 +10,14 @@ export function RelaySidebarScope({
   onNavigate,
 }: {
   children: ReactNode;
-  onNavigate: () => void;
+  onNavigate?: () => void;
 }) {
   const [open, setOpen, enabled] = useRelayDeskState(false);
   const show = useCallback(() => setOpen(true), [setOpen]);
   const close = useCallback(() => setOpen(false), [setOpen]);
   const navigate = useCallback(() => {
     close();
-    onNavigate();
+    onNavigate?.();
   }, [close, onNavigate]);
   return (
     <openDesk.Provider value={enabled ? show : null}>

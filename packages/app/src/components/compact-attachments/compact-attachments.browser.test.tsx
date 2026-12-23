@@ -131,7 +131,6 @@ function CappedComposer() {
       <ComposerInputPresentation
         fullscreen={false}
         controlSizing="touch"
-        backdrop={null}
         surface={text}
         toolbar={toolbar}
         send={null}

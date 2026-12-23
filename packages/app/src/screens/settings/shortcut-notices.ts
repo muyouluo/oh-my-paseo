@@ -5,7 +5,6 @@ import type { CaptureCheck, KeybindingConflict, KeybindingRegistry } from "@/key
 /** What a row says about its keys beyond showing them. */
 export type ShortcutNotice =
   | { kind: "refused" }
-  | { kind: "windowShortcut" }
   | { kind: "collision"; actionLabels: readonly string[] };
 
 /** The name of an action in a notice: its Settings row's label, else its registered title. */

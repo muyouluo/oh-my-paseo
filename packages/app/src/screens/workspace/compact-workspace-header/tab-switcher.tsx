@@ -1,6 +1,3 @@
-import { openConversations } from "@/workspace-tabs/conversations";
-import { useConversationActions } from "@/workspace-tabs/chat-actions";
-import { sessionSheetSnapPoints } from "./session-tab-layout";
 import { workspaceTabSwitcherPopoverLayout } from "../workspace-tab-layout";
 import { memo, useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
@@ -256,14 +253,6 @@ function MobileWorkspaceTabOption({
     [t],
   );
   const menuTestIDBase = `workspace-tab-menu-${tab.tabId}`;
-  const chatActions = useConversationActions(
-    {
-      serverId: workspace.serverId,
-      workspaceId: workspace.workspaceId,
-      agentId: tab.target.kind === "agent" ? tab.target.agentId : undefined,
-    },
-    onDismissSwitcher,
-  );
   const menuEntries = buildWorkspaceTabMenuEntries({
     surface: "mobile",
     tab,
@@ -280,7 +269,7 @@ function MobileWorkspaceTabOption({
     onCloseTabsAfter: onCloseTabsBelow,
     onCloseOtherTabs,
     labels: tabMenuLabels,
-  }).concat(chatActions);
+  });
 
   const fallbackLabels = useMemo(
     () => ({
@@ -375,10 +364,6 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
   );
 
   const tabByKey = useMemo(() => new Map(tabs.map((tab) => [tab.key, tab])), [tabs]);
-  const mobileSnapPoints = useCallback(
-    (height: number) => sessionSheetSnapPoints(tabs.length, height),
-    [tabs.length],
-  );
   const triggerStyle = useIconButtonChromeStyle({ size: "large" });
   // The badge stands in for a header glyph, so it outlines at the line those glyphs draw.
   const iconStrokeWidth = useIconStrokeWidth();
@@ -414,44 +399,31 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
     onCreateTerminal({ paneId });
   }, [onCreateTerminal, paneId]);
 
-  const showConversations = useCallback(() => {
-    setIsOpen(false);
-    openConversations(workspace.serverId, workspace.workspaceId);
-  }, [workspace.serverId, workspace.workspaceId]);
   const footer = useMemo(
     () => (
-      <View style={styles.switcherActions}>
+      <View style={styles.tabSwitcherFooter}>
         <Button
-          testID="workspace-switcher-conversations"
+          testID="workspace-tab-switcher-new-agent"
+          style={styles.tabSwitcherFooterButton}
           variant="secondary"
-          onPress={showConversations}
+          leftIcon={SquarePen}
+          onPress={handleNewAgent}
         >
-          {t("workbenchIcons.allChats")}
+          {t("workspace.header.actions.newAgent")}
         </Button>
-        <View style={styles.tabSwitcherFooter}>
-          <Button
-            testID="workspace-tab-switcher-new-agent"
-            style={styles.tabSwitcherFooterButton}
-            variant="default"
-            leftIcon={SquarePen}
-            onPress={handleNewAgent}
-          >
-            {t("workbenchIcons.new")}
-          </Button>
-          <Button
-            testID="workspace-tab-switcher-new-terminal"
-            style={styles.tabSwitcherFooterButton}
-            variant="secondary"
-            leftIcon={SquareTerminal}
-            disabled={createTerminalDisabled}
-            onPress={handleNewTerminal}
-          >
-            {t("workspace.header.actions.newTerminal")}
-          </Button>
-        </View>
+        <Button
+          testID="workspace-tab-switcher-new-terminal"
+          style={styles.tabSwitcherFooterButton}
+          variant="secondary"
+          leftIcon={SquareTerminal}
+          disabled={createTerminalDisabled}
+          onPress={handleNewTerminal}
+        >
+          {t("workspace.header.actions.newTerminal")}
+        </Button>
       </View>
     ),
-    [createTerminalDisabled, handleNewAgent, handleNewTerminal, showConversations, t],
+    [createTerminalDisabled, handleNewAgent, handleNewTerminal, t],
   );
 
   const dismissSwitcher = useCallback(() => setIsOpen(false), []);
@@ -534,7 +506,6 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
 
       <Combobox
         {...workspaceTabSwitcherPopoverLayout}
-        mobileSnapPoints={mobileSnapPoints}
         options={tabSwitcherOptions}
         value={activeTabKey}
         onSelect={onSelectSwitcherTab}
@@ -552,12 +523,10 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
 });
 
 const styles = StyleSheet.create((theme) => ({
-  switcherActions: {
-    paddingHorizontal: theme.spacing[6],
-  },
   tabSwitcherFooter: {
     flexDirection: "row",
     gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[6],
     paddingVertical: theme.spacing[3],
   },
   tabSwitcherFooterButton: {

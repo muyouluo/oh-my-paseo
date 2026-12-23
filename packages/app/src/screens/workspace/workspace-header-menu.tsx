@@ -1,4 +1,3 @@
-import { openConversations } from "@/workspace-tabs/conversations";
 import type { WorkspaceCompactHeaderActions } from "./adaptive-workspace-chrome";
 import React, { useCallback, useMemo, type ReactElement } from "react";
 import { View } from "react-native";
@@ -6,8 +5,6 @@ import { useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Archive from "lucide-react-native/icons/archive";
 import Copy from "lucide-react-native/icons/copy";
-import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Globe from "lucide-react-native/icons/globe";
 import ImportIcon from "lucide-react-native/icons/import";
@@ -26,11 +23,9 @@ import {
 import {
   extraMutedIconColorMapping,
   iconButtonChromeGlyphSize,
+  iconButtonChromeStyle,
   useIconButtonChromeStyle,
 } from "@/components/ui/icon-button-chrome";
-import ListCollapse from "lucide-react-native/icons/list-collapse";
-import List from "lucide-react-native/icons/list";
-import { useWorkspaceTranscript } from "@/agent-stream/disclosure";
 import { useArchivedAgentsMenu } from "@/archived-agents";
 import { Shortcut } from "@/components/ui/shortcut";
 import { TerminalProfileIcon } from "@/components/terminal-profile-icon";
@@ -50,9 +45,6 @@ import {
 } from "@/screens/workspace/scripts";
 import { usePluginWorkspaceMenu } from "@/plugins";
 
-const ThemedCollapse = withUnistyles(ListCollapse);
-const ThemedList = withUnistyles(List);
-const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedEllipsis = withUnistyles(Ellipsis);
 const ThemedArchive = withUnistyles(Archive);
 const ThemedCopy = withUnistyles(Copy);
@@ -63,13 +55,6 @@ const ThemedSettings = withUnistyles(Settings);
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
-const FOLD_ICON = <ThemedCollapse size={16} uniProps={mutedColorMapping} />;
-const EXPAND_ICON = <ThemedList size={16} uniProps={mutedColorMapping} />;
-const TRANSCRIPT_ACTIONS = {
-  full: "workbench.showSteps",
-  collapseTurns: "workbench.foldSteps",
-  collapseToolCalls: "workbench.restoreGrouped",
-} as const;
 const MENU_NEW_BROWSER_ICON = <ThemedGlobe size={16} uniProps={mutedColorMapping} />;
 const MENU_IMPORT_ICON = <ThemedImport size={16} uniProps={mutedColorMapping} />;
 const MENU_COPY_ICON = <ThemedCopy size={16} uniProps={mutedColorMapping} />;
@@ -122,7 +107,6 @@ interface WorkspaceHeaderWorkspaceActionItemsProps extends WorkspaceHeaderWorksp
   reopenClosedTabItem?: ReactElement | null;
   /** The row leading to the workspace's archived agents, when its host can list them. */
   archivedAgentsTrigger: ReactElement | null;
-  transcript: ReturnType<typeof useWorkspaceTranscript>;
 }
 
 function WorkspaceHeaderWorkspaceActionItems({
@@ -136,23 +120,10 @@ function WorkspaceHeaderWorkspaceActionItems({
   onOpenSetupTab,
   reopenClosedTabItem,
   archivedAgentsTrigger,
-  transcript,
 }: WorkspaceHeaderWorkspaceActionItemsProps) {
   const { t } = useTranslation();
   return (
     <>
-      {transcript ? (
-        <>
-          <DropdownMenuItem
-            testID="workspace-transcript-detail"
-            leading={transcript.next === "collapseTurns" ? FOLD_ICON : EXPAND_ICON}
-            onSelect={transcript.toggle}
-          >
-            {t(TRANSCRIPT_ACTIONS[transcript.next])}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-        </>
-      ) : null}
       <DropdownMenuItem
         testID="workspace-header-copy-path"
         leading={MENU_COPY_ICON}
@@ -196,50 +167,50 @@ function WorkspaceHeaderWorkspaceActionItems({
   );
 }
 
+function workspaceHeaderMenuButtonStyle({
+  hovered,
+  pressed,
+  open,
+}: {
+  hovered: boolean;
+  pressed: boolean;
+  open: boolean;
+}) {
+  return iconButtonChromeStyle({ size: "large", state: { hovered, pressed, open } });
+}
+
 /**
  * Wide layouts make tabs from the tab strip's `+` menu, so this one carries workspace actions only.
  */
 export interface WorkspaceHeaderMenuDesktopProps extends WorkspaceHeaderWorkspaceActions {
-  collapsedPath?: string;
   workspace: WorkspaceRef;
 }
 
 export function WorkspaceHeaderMenuDesktop({
-  collapsedPath,
   workspace,
   ...workspaceActions
 }: WorkspaceHeaderMenuDesktopProps) {
   const { t } = useTranslation();
-  const transcript = useWorkspaceTranscript();
-  const showConversations = useCallback(
-    () => openConversations(workspace.serverId, workspace.workspaceId),
-    [workspace],
-  );
   const archivedAgents = useArchivedAgentsMenu(workspace);
   return (
     <DropdownMenu>
-      <ToolbarButton
-        kind="menu"
-        round
+      <DropdownMenuTrigger
         testID="workspace-header-menu-trigger"
-        label={t("workspace.header.actions.workspaceActions")}
+        style={workspaceHeaderMenuButtonStyle}
+        accessibilityRole="button"
+        accessibilityLabel={t("workspace.header.actions.workspaceActions")}
       >
-        <ThemedChevronDown size={14} uniProps={mutedColorMapping} />
-      </ToolbarButton>
+        <WorkspaceHeaderMenuTriggerIcon />
+      </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
         width={220}
         testID="workspace-header-menu"
         pages={archivedAgents.pages}
       >
-        {collapsedPath ? <DropdownMenuLabel>{collapsedPath}</DropdownMenuLabel> : null}
-        <DropdownMenuItem testID="workspace-menu-conversations" onSelect={showConversations}>
-          {t("workbenchIcons.allChats")}
-        </DropdownMenuItem>
         <WorkspaceHeaderWorkspaceActionItems
           {...workspaceActions}
           archivedAgentsTrigger={archivedAgents.trigger}
-          transcript={transcript}
         />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -339,11 +310,6 @@ export function WorkspaceHeaderMenuMobile({
   }, [archive]);
   const scriptsMenu = useWorkspaceScriptsMenuPages(scripts);
   const pluginMenu = usePluginWorkspaceMenu(serverId, workspaceId);
-  const transcript = useWorkspaceTranscript();
-  const showConversations = useCallback(
-    () => openConversations(workspace.serverId, workspace.workspaceId),
-    [workspace],
-  );
   const archivedAgents = useArchivedAgentsMenu(workspace);
   const reopenShortcutKeys = useShortcutKeys("paseo/workspace.tab.reopen-closed");
   const reopenShortcut = useMemo(
@@ -431,14 +397,10 @@ export function WorkspaceHeaderMenuMobile({
             {t("workspace.header.actions.newBrowser")}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem testID="workspace-menu-conversations" onSelect={showConversations}>
-          {t("workbenchIcons.allChats")}
-        </DropdownMenuItem>
         <WorkspaceHeaderWorkspaceActionItems
           {...workspaceActions}
           reopenClosedTabItem={reopenClosedTabItem}
           archivedAgentsTrigger={archivedAgents.trigger}
-          transcript={transcript}
         />
         <DropdownMenuSeparator />
         <DropdownMenuItem

@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
 import test from "node:test";
 
+import { verifyAdapters } from "./oh-my-paseo/adapters.mjs";
+import resolver from "../packages/app/plugins/oh-my-paseo-resolver.cjs";
 import { baseEdits, verifyBoundaries } from "./oh-my-paseo/boundaries.mjs";
 import { PUBLISH_WORKSPACES } from "./publish-release-packages.mjs";
 
@@ -94,6 +96,27 @@ test("Oh My Paseo release is explicit and calls the public check after publicati
 });
 test("the fork only edits reviewed Paseo paths", () => {
   verifyBoundaries();
+  verifyAdapters();
+});
+
+test("every client language includes the keys used by the workbench", () => {
+  const src = fileURLToPath(new URL("packages/app/src/", repoRoot));
+  const labels = new Set();
+  for (const dir of ["relay-desk", "oh-my-paseo", "desktop/updates"]) {
+    for (const file of readdirSync(join(src, dir))) {
+      if (!/\.tsx?$/.test(file) || file.includes(".test.")) continue;
+      const code = readFileSync(join(src, dir, file), "utf8");
+      for (const match of code.matchAll(/"(?:workbench|relayDesk)\.(\w+)/g)) labels.add(match[1]);
+    }
+  }
+  assert.ok(labels.size > 25);
+  for (const [, , file] of resolver.slots) {
+    if (!file.startsWith("locales/")) continue;
+    const text = readFileSync(join(src, "oh-my-paseo", file), "utf8");
+    for (const label of labels) {
+      assert.match(text, new RegExp("^    " + label + ":", "m"), file + " missing " + label);
+    }
+  }
 });
 
 test("the boundary notices mode changes, removals and edits but ignores new adapters", () => {

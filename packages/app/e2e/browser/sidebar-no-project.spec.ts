@@ -27,7 +27,10 @@ import {
   pinWorkspaceFromSidebar,
   expectWorkspaceAbsentFromSidebar,
 } from "../support/helpers/sidebar";
-import { archivedResult, openArchivedTabWithShortcut } from "../support/helpers/sidebar-archived";
+import {
+  archivedResult,
+  openArchivedTabFromSidebarFooter,
+} from "../support/helpers/sidebar-archived";
 import { unarchiveFromArchivedScreen } from "../support/helpers/workspace-recovery";
 import { openChangesTreePanel, openFilesPanel } from "../support/helpers/workspace-tabs";
 import {
@@ -205,7 +208,7 @@ test.describe("Workspaces with no project", () => {
       await expectWorkspaceAbsentFromSidebar(page, notes.workspaceId);
       await expectDirectoryPresence(notes.directory, false);
 
-      await openArchivedTabWithShortcut(page);
+      await openArchivedTabFromSidebarFooter(page);
       const row = archivedResult(page, notes.workspaceId);
       await expectCommandCenterRowWithoutProject(row);
       await row.click();

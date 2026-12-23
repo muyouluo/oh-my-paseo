@@ -16,7 +16,7 @@ import type { WorkspaceServiceSummary } from "./service-summary";
  */
 export type MetaRowItem =
   | { kind: "branch"; name: string }
-  | { kind: "project"; name: string; iconDataUri?: string | null }
+  | { kind: "project"; name: string }
   | { kind: "host" }
   | { kind: "changeRequest"; hint: PrHint }
   | { kind: "checks"; summary: CheckSummary; label: boolean }
@@ -37,7 +37,6 @@ export type MetaRowItem =
 export function selectMetaRowItems(input: {
   currentBranch: string | null;
   projectName: string | null;
-  projectIconDataUri?: string | null;
   hasHostBadge: boolean;
   prHint: PrHint | null;
   serviceSummary: WorkspaceServiceSummary | null;
@@ -57,11 +56,11 @@ export function selectMetaRowItems(input: {
   } = input;
   const items: MetaRowItem[] = [];
 
-  if (projectName && visible.project) {
-    items.push({ kind: "project", name: projectName, iconDataUri: input.projectIconDataUri });
-  }
   if (currentBranch && visible.branch) {
     items.push({ kind: "branch", name: currentBranch });
+  }
+  if (projectName && visible.project) {
+    items.push({ kind: "project", name: projectName });
   }
   if (hasHostBadge) {
     items.push({ kind: "host" });

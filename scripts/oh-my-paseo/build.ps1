@@ -77,10 +77,6 @@ function Build-OhMyPaseoAndroid {
             Invoke-BuildCommand npm.cmd ci --include=dev --no-audit --no-fund --prefer-offline
             [IO.File]::WriteAllText($marker, 'ok')
         }
-        $camera = 'packages\app\node_modules\expo-camera\android\src\main\java\expo\modules\camera\CameraViewModule.kt'
-        if (!(Select-String -LiteralPath $camera -SimpleMatch 'bundled image analyzer' -Quiet)) {
-            throw 'Missing offline QR patch. Verify the expo-camera dependency and postinstall patches.'
-        }
         Invoke-BuildCommand npm.cmd run build:app-deps
         Set-BuildEnvironment NODE_ENV production
         Set-Location -LiteralPath "$stage\packages\app"

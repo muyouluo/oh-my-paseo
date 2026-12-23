@@ -80,43 +80,6 @@ function shouldAutoOpenAgent(input: {
   return isWorkspaceRootAgent(agent, parentAgent);
 }
 
-// Sidebar rows need the same initial conversations as a first workspace visit, even
-// before that screen has created a layout. Share one directory scan across all rows.
-const autoOpenIndex = new WeakMap<
-  Map<string, Agent>,
-  {
-    details: Map<string, Agent>;
-    byWorkspace: Map<string, string[]>;
-  }
->();
-const NO_AGENT_IDS: readonly string[] = [];
-
-export function workspaceAutoOpenAgentIds(
-  session: { agents: Map<string, Agent>; agentDetails: Map<string, Agent> },
-  workspaceId: string,
-): readonly string[] {
-  const { agents, agentDetails } = session;
-  let index = autoOpenIndex.get(agents);
-  if (!index || index.details !== agentDetails) {
-    const byWorkspace = new Map<string, string[]>();
-    for (const agent of [...agents.values()].sort(compareAgentsByCreation)) {
-      const owner = normalizeWorkspaceOpaqueId(agent.workspaceId);
-      if (
-        !owner ||
-        agent.archivedAt ||
-        !shouldAutoOpenAgent({ agent, sessionAgents: agents, agentDetails })
-      )
-        continue;
-      const ids = byWorkspace.get(owner);
-      if (ids) ids.push(agent.id);
-      else byWorkspace.set(owner, [agent.id]);
-    }
-    index = { details: agentDetails, byWorkspace };
-    autoOpenIndex.set(agents, index);
-  }
-  return index.byWorkspace.get(workspaceId) ?? NO_AGENT_IDS;
-}
-
 interface AgentMapsSnapshot {
   sessions: Record<
     string,

@@ -65,31 +65,6 @@ function makeDeps(
 }
 
 describe("loadAppSettingsFromStorage", () => {
-  it.each([undefined, "true", 1, null])(
-    "keeps Relay Desk off for missing or invalid saved values (%j)",
-    async (relayDeskEnabled) => {
-      const deps = makeDeps({
-        storage: createInMemoryKeyValueStorage({
-          [APP_SETTINGS_KEY]: JSON.stringify({ relayDeskEnabled, vimKeybindings: true }),
-        }),
-      });
-      expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
-        relayDeskEnabled: false,
-        vimKeybindings: true,
-      });
-    },
-  );
-
-  it("starts with Relay Desk off and remembers both choices", async () => {
-    const deps = makeDeps();
-    const queryClient = new QueryClient();
-    expect((await loadAppSettingsFromStorage(deps)).relayDeskEnabled).toBe(false);
-    for (const relayDeskEnabled of [true, false]) {
-      await saveAppSettings({ deps, queryClient, updates: { relayDeskEnabled } });
-      expect((await loadAppSettingsFromStorage(deps)).relayDeskEnabled).toBe(relayDeskEnabled);
-    }
-  });
-
   it("persists file panel associations, including panels absent from this host", async () => {
     const deps = makeDeps();
     const queryClient = new QueryClient();
@@ -829,33 +804,6 @@ describe("saveAppSettings", () => {
       theme: "light",
       contentFontSize: DEFAULT_UI_BASE_FONT_SIZE,
       chatDisplay: "collapseToolCalls",
-    });
-  });
-
-  it("defaults snow on for old settings and remembers turning it off across themes", async () => {
-    const deps = makeDeps();
-    deps.storage.entries.set(APP_SETTINGS_KEY, JSON.stringify({ theme: "light" }));
-    const queryClient = new QueryClient();
-    expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
-      composerSnow: true,
-      composerSnowWhenReduced: false,
-    });
-    await saveAppSettings({
-      queryClient,
-      updates: {
-        theme: "plugin",
-        pluginThemeId: MOCHA_SNAPSHOT.id,
-        pluginThemeSnapshot: MOCHA_SNAPSHOT,
-        composerSnow: false,
-        composerSnowWhenReduced: true,
-      },
-      deps,
-    });
-    await saveAppSettings({ queryClient, updates: { theme: "dark" }, deps });
-    expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
-      theme: "dark",
-      composerSnow: false,
-      composerSnowWhenReduced: true,
     });
   });
 

@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { buildCreateAgentPreferences, buildSeededHost } from "./daemon-registry";
 import { getE2EDaemonPort } from "./daemon-port";
 import { getServerId } from "./server-id";
+import { waitForWorkspaceTabsVisible } from "./workspace-tabs";
 import { buildHostAgentDetailRoute, buildHostWorkspaceRoute } from "@/utils/host-routes";
 
 export interface ArchiveTabAgent {
@@ -186,6 +187,7 @@ export async function openWorkspaceWithAgents(
       { timeout: 60_000 },
     );
 
+    await waitForWorkspaceTabsVisible(page);
     await expectWorkspaceTabVisible(page, agent.id);
   }
 }
@@ -218,15 +220,6 @@ export async function selectWorkspaceAgentTab(page: Page, agentId: string): Prom
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-export async function archiveAgentFromTab(page: Page, agentId: string): Promise<void> {
-  await page
-    .getByTestId(`workspace-tab-agent_${agentId}`)
-    .filter({ visible: true })
-    .click({ button: "right" });
-  await page.getByTestId("workspace-chat-archive").click();
-  await expectWorkspaceTabHidden(page, agentId);
-}
-
 export async function closeActiveAgentWithShortcut(page: Page, agentId: string): Promise<void> {
   await page.keyboard.press("Alt+Shift+w");
   await expectWorkspaceTabHidden(page, agentId);
@@ -242,9 +235,7 @@ export async function closeWorkspaceAgentTab(page: Page, agentId: string): Promi
 }
 
 export async function expectArchivedAgentFocused(page: Page, agentId: string): Promise<void> {
-  await expect(
-    page.getByTestId("workspace-tab-agent_" + agentId).filter({ visible: true }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expectWorkspaceTabVisible(page, agentId);
   await expect(
     page.getByText("This agent is archived").filter({ visible: true }).first(),
   ).toBeVisible({
@@ -256,10 +247,10 @@ export async function unarchiveAgentFromConversation(page: Page): Promise<void> 
   await page.getByRole("button", { name: "Unarchive", exact: true }).click();
 }
 
-export async function reloadWorkspace(page: Page, surviving: ArchiveTabAgent): Promise<void> {
+export async function reloadWorkspace(page: Page, workspaceId: string): Promise<void> {
   const serverId = getServerId();
-  await page.goto(buildHostWorkspaceRoute(serverId, surviving.workspaceId));
-  await expectWorkspaceTabVisible(page, surviving.id);
+  await page.goto(buildHostWorkspaceRoute(serverId, workspaceId));
+  await waitForWorkspaceTabsVisible(page);
 }
 
 export async function openArchivedAgent(

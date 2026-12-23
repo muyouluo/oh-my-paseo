@@ -1542,50 +1542,6 @@ describe("DirectorySync session readiness", () => {
     directory.dispose();
   });
 
-  it("projects a burst of tab removals once and flushes before the delete reply", async () => {
-    const serverId = "delete-workspace-burst";
-    const { client, directory } = createDirectory(serverId);
-    const store = useSessionStore.getState();
-    store.initializeSession(serverId, client as unknown as DaemonClient, 1);
-    store.updateSessionServerInfo(serverId, {
-      serverId,
-      hostname: null,
-      version: "test",
-      features: { workspaceMultiplicity: true, projectList: true },
-    });
-    directory.setDemand({}, true);
-    await directory.refreshDemand();
-    const ids = ["a", "b", "kept"];
-    store.setAgents(serverId, new Map(ids.map((id) => [id, createAgent(serverId, id)])));
-    let projections = 0;
-    const unsubscribe = useSessionStore.subscribe((state, previous) => {
-      if (state.sessions[serverId]?.agents !== previous.sessions[serverId]?.agents) projections++;
-    });
-    try {
-      for (const agentId of ["a", "b"])
-        client.emit({ type: "agent_update", payload: { kind: "remove", agentId } });
-      client.emit({
-        type: "workspace.records.delete.response",
-        payload: { requestId: "delete-1", deleted: true, revision: null, count: 2, error: null },
-      });
-      expect([...useSessionStore.getState().sessions[serverId]!.agents.keys()]).toEqual(["kept"]);
-      expect(projections).toBe(1);
-      client.emit({ type: "agent_update", payload: { kind: "remove", agentId: "kept" } });
-      client.emit({
-        type: "agent_update",
-        payload: {
-          kind: "upsert",
-          agent: projectAgentSnapshot(createAgent(serverId, "kept")),
-          project: deriveProjectPlacementFromCwd("/repo"),
-        },
-      });
-      expect(useSessionStore.getState().sessions[serverId]?.agents.has("kept")).toBe(true);
-    } finally {
-      unsubscribe();
-      directory.dispose();
-    }
-  });
-
   it("buffers workspace and project updates in the same hydration transaction", async () => {
     const serverId = "workspace-project-transaction";
     const { client, directory } = createDirectory(serverId);

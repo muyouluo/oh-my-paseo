@@ -54,9 +54,7 @@ function extractAbsolutePathDirs(rawPath: string | undefined): string[] {
 }
 
 async function enumerateCandidates(name: string, env?: ProcessEnvRecord): Promise<string[]> {
-  // A spread of Windows process.env is case-sensitive and often contains "Path".
-  const rawPath =
-    env?.PATH ?? (process.platform === "win32" ? env?.Path : undefined) ?? process.env.PATH;
+  const rawPath = env?.PATH !== undefined ? env.PATH : process.env.PATH;
   const absolutePathDirs = extractAbsolutePathDirs(rawPath);
   if (absolutePathDirs.length === 0) {
     return [];
@@ -196,8 +194,8 @@ export interface ExecutableResolutionOptions {
   env?: ProcessEnvRecord;
   /** Absolute directories checked in order when a bare command name is missing from PATH. */
   fallbackDirs?: readonly string[];
-  /** False skips --version. Windows launchers can probe only when choosing between installations. */
-  probe?: boolean | "if-ambiguous";
+  /** When false, resolves using the same candidate rules (including Windows WinGet fallback) without spawning `--version`. */
+  probe?: boolean;
 }
 
 function normalizeFallbackDirs(fallbackDirs: readonly string[] | undefined): string[] {
@@ -219,15 +217,14 @@ async function findExecutableUncached(
     probeTimeoutMs: number;
     env?: ProcessEnvRecord;
     fallbackDirs: readonly string[];
-    probe: boolean | "if-ambiguous";
+    probe: boolean;
   },
 ): Promise<string | null> {
   const { probeTimeoutMs, env, fallbackDirs, probe } = options;
-  function checkCandidate(command: string, timeout: number, multiple = false) {
-    return probe === true || (probe === "if-ambiguous" && multiple)
-      ? probeExecutable(command, { probeTimeoutMs: timeout, env })
-      : isLocalExecutable(command);
-  }
+  const checkCandidate = probe
+    ? (command: string, timeout: number) =>
+        probeExecutable(command, { probeTimeoutMs: timeout, env })
+    : (command: string) => isLocalExecutable(command);
 
   if (process.platform === "win32") {
     return windowsExecutableResolution.find(trimmed, {
@@ -235,10 +232,7 @@ async function findExecutableUncached(
       probeExecutable: checkCandidate,
       exists: pathExistsAsync,
       localAppData: env?.LOCALAPPDATA,
-      appData: env?.APPDATA,
-      userProfile: env?.USERPROFILE,
       fallbackDirs,
-      compareInstallations: probe === "if-ambiguous",
       probeTimeoutMs,
     });
   }

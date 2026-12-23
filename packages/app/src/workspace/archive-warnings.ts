@@ -4,9 +4,9 @@ import { useSessionStore } from "@/stores/session-store";
 import { confirmDialog, type ConfirmDialogInput } from "@/utils/confirm-dialog";
 
 type WorkspaceArchiveInspectPayload = Extract<
-  Extract<SessionOutboundMessage, { type: "workspace.archive.inspect.response" }>["payload"],
-  { results: unknown }
->;
+  SessionOutboundMessage,
+  { type: "workspace.archive.inspect.response" }
+>["payload"];
 
 export interface WorkspaceArchiveInspectClient {
   inspectWorkspaceArchive: (

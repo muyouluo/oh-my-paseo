@@ -97,43 +97,6 @@ async function isAgentArchived(agentId: string): Promise<boolean> {
   return entry.agent.archivedAt !== null && entry.agent.archivedAt !== undefined;
 }
 
-test("checked archive keeps the worktree until explicit cleanup and never runs teardown", async () => {
-  const { repoDir, teardownStartedPath, releaseTeardown } = createRepoWithGatedTeardown();
-  releaseTeardown();
-  const created = await ctx.client.createWorkspace({
-    source: { kind: "worktree", cwd: repoDir, worktreeSlug: "retain-archive", baseBranch: "main" },
-  });
-  if (!created.workspace) throw new Error(created.error ?? "Missing workspace");
-  const { id, workspaceDirectory } = created.workspace;
-  const { impact } = await ctx.client.inspectWorkspaceArchive(id);
-  expect(impact).toBeTruthy();
-  const archived = await ctx.client.archiveWorkspace(id, undefined, {
-    impactRevision: impact!.revision,
-  });
-  expect(archived.error).toBeNull();
-  expect(archived.removedDirectory).toBe(false);
-  expect(existsSync(workspaceDirectory)).toBe(true);
-  const list = async () =>
-    (await ctx.client.listArchivedWorkspaces({ limit: 10 })).workspaces.find(
-      (w) => w.workspaceId === id,
-    );
-  expect((await list())?.managedWorktreePath).toBe(workspaceDirectory);
-  const clean = () => ctx.client.cleanArchivedWorktree(id, archived.archivedAt!);
-  const draft = path.join(workspaceDirectory, "local.txt");
-  writeFileSync(draft, "keep");
-  expect((await clean()).removed).toBe(false);
-  expect(readFileSync(draft, "utf8")).toBe("keep");
-  rmSync(draft);
-  expect((await clean()).removed).toBe(true);
-  expect(existsSync(workspaceDirectory)).toBe(false);
-  expect(existsSync(teardownStartedPath)).toBe(false);
-  expect(await list()).toMatchObject({ workspaceId: id });
-  expect((await list())?.managedWorktreePath).toBeUndefined();
-  await ctx.client.undoWorkspaceArchive(id);
-  expect(existsSync(workspaceDirectory)).toBe(true);
-  expect(await isWorkspaceActive(id)).toBe(true);
-}, 30000);
-
 test.skipIf(process.platform === "win32")(
   "an undo while teardown runs cancels the archive before the worktree is deleted",
   async () => {

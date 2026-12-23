@@ -12,7 +12,6 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
-import { ComposerSnowSettings } from "@/appearance/composer-snow-settings";
 import { ThemePicker } from "@/appearance/theme-picker";
 import { FormTextInput } from "@/components/ui/form-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -395,7 +394,6 @@ export function AppearanceSection() {
       <SettingsSection title={t("settings.appearance.theme.title")}>
         <View style={[settingsStyles.card, styles.themeCard]}>
           <ThemePicker />
-          <ComposerSnowSettings />
         </View>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.fonts.title")}>

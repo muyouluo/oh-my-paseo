@@ -39,7 +39,6 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
         noteKey: "settings.shortcuts.helpNotes.showKeyboardShortcuts",
       },
       { actionId: "paseo/settings.toggle", labelKey: "settings.shortcuts.help.toggleSettings" },
-      { actionId: "paseo/window.toggle", labelKey: "settings.shortcuts.help.toggleWindow" },
       { actionId: "paseo/theme.cycle", labelKey: "settings.shortcuts.help.cycleTheme" },
     ],
   },

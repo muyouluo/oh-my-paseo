@@ -11,6 +11,9 @@ import { deriveSidebarStateBucket } from "@/utils/sidebar-agent-state";
 export { resolveAgentLabel };
 
 function formatProviderLabel(provider: Agent["provider"]): string {
+  if (!provider) {
+    return "Agent";
+  }
   return provider
     .split(/[-_\s]+/)
     .filter((part) => part.length > 0)
@@ -34,7 +37,7 @@ export function useAgentDescriptor(
       const session = state.sessions[context.serverId];
       const agent = findAgent(session, target.agentId);
       return {
-        provider: agent?.provider ?? "",
+        provider: agent?.provider ?? "codex",
         title: agent?.title ?? null,
         status: agent?.status ?? null,
         backgroundWork: agent?.backgroundWork,
@@ -72,9 +75,7 @@ export function buildAgentDescriptor(input: {
   isTurnActive: boolean;
   icon: PanelDescriptor["icon"];
 }): PanelDescriptor {
-  const agentLabel = input.provider
-    ? `${formatProviderLabel(input.provider)} agent`
-    : i18n.t("workspace.tabs.fallback.agent");
+  const provider = input.provider;
   const label = resolveAgentLabel(input.title);
   const statusBucket = input.status
     ? deriveSidebarStateBucket({
@@ -89,8 +90,11 @@ export function buildAgentDescriptor(input: {
 
   return {
     label: label ?? "",
-    subtitle: statusBucket === "waiting" ? describeWaiting(input.backgroundWork) : agentLabel,
-    tooltip: label ?? agentLabel,
+    subtitle:
+      statusBucket === "waiting"
+        ? describeWaiting(input.backgroundWork)
+        : `${formatProviderLabel(provider)} agent`,
+    tooltip: label ?? `${formatProviderLabel(provider)} agent`,
     titleState: label ? "ready" : "loading",
     icon: input.icon,
     statusBucket,

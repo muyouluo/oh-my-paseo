@@ -1,84 +1,17 @@
-import { compareHostRevision, readForkUpdate } from "./oh-my-paseo";
-
-describe("connected host build", () => {
-  it("compares only positive R numbers", () => {
-    expect(compareHostRevision(undefined, 10)).toBe("unknown");
-    expect(compareHostRevision(-1, 10)).toBe("unknown");
-    expect(compareHostRevision(9, 10)).toBe("older");
-    expect(compareHostRevision(10, 10)).toBe("same");
-    expect(compareHostRevision(11, 10)).toBe("newer");
-  });
-});
-
-describe("Oh My Paseo releases", () => {
-  const release = {
-    tag_name: "oh-my-paseo-r10",
-    draft: false,
-    prerelease: false,
-    assets: [
-      { name: "Oh-My-Paseo-r10-android.apk", browser_download_url: "https://example.invalid" },
-      { name: "Oh-My-Paseo-r10-windows-x64.zip" },
-    ],
-  };
-  it("orders build numbers numerically and only uses this fork's platform assets", () => {
-    for (const [target, file] of [
-      ["windows", "windows-x64.zip"],
-      ["android", "android.apk"],
-    ] as const) {
-      expect(readForkUpdate(target, release, 9)).toEqual({
-        kind: "download",
-        revision: 10,
-        url:
-          "https://github.com/muyouluo/oh-my-paseo/releases/download/oh-my-paseo-r10/Oh-My-Paseo-r10-" +
-          file,
-      });
-      expect(readForkUpdate(target, release, 10)).toEqual({ kind: "current" });
-      expect(readForkUpdate(target, release, 11)).toEqual({ kind: "current" });
-    }
-  });
-  it("rejects drafts, prereleases, other tags and missing files", () => {
-    for (const patch of [
-      { draft: true },
-      { prerelease: true },
-      { tag_name: "v0.21.1" },
-      { assets: [] },
-    ])
-      expect(() => readForkUpdate("windows", { ...release, ...patch }, 9)).toThrow();
-  });
-  it("checks only the deployed web version, including on a newer client", () => {
-    const web = { product: "Oh My Paseo", revision: 10 };
-    expect(readForkUpdate("web", web, 9)).toEqual({ kind: "reload", revision: 10 });
-    expect(readForkUpdate("web", web, 11)).toEqual({ kind: "current" });
-    expect(() => readForkUpdate("web", release, 9)).toThrow();
-  });
-});
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-async function loadModuleForPlatform(platform: "web" | "ios" | "android", ohMyPaseoBuild = false) {
+async function loadModuleForPlatform(platform: "web" | "ios" | "android") {
   vi.resetModules();
   vi.doMock("react-native", () => ({ Platform: { OS: platform } }));
-  vi.doMock("expo-constants", () => ({ default: { expoConfig: { extra: { ohMyPaseoBuild } } } }));
   return import("./desktop-updates");
 }
 
 describe("desktop-updates helpers", () => {
   afterEach(() => {
     vi.doUnmock("react-native");
-    vi.doUnmock("expo-constants");
-    vi.doUnmock("@/desktop/host");
     vi.restoreAllMocks();
     vi.resetModules();
   });
-
-  it.each([true, false])(
-    "respects the packaged update policy (ohMyPaseo=%s)",
-    async (ohMyPaseo) => {
-      vi.doMock("@/desktop/host", () => ({ isElectronRuntime: () => true }));
-      const { shouldShowDesktopUpdateSection } = await loadModuleForPlatform("web", ohMyPaseo);
-      expect(shouldShowDesktopUpdateSection()).toBe(!ohMyPaseo);
-    },
-  );
 
   it("normalizes versions for app-daemon comparisons", async () => {
     const { normalizeVersionForComparison } = await loadModuleForPlatform("web");

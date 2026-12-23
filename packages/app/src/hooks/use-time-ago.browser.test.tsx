@@ -3,7 +3,6 @@ import { Profiler, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { WorkspaceTimestamp } from "@/components/sidebar/workspace-trailing";
 import { describeCompactTimeAgo } from "@/utils/time";
-import { i18n } from "@/i18n/i18next";
 
 afterEach(cleanup);
 
@@ -26,31 +25,6 @@ function CommittedText({ children }: { children: ReactNode }) {
 }
 
 describe("a relative timestamp", () => {
-  it("uses compact translated units without changing when the clock ticks", async () => {
-    const language = i18n.language;
-    await i18n.changeLanguage("zh-CN");
-    try {
-      const view = render(<WorkspaceTimestamp enteredAt={new Date()} backdrop="surfaceSidebar" />);
-      expect(view.container.textContent).toBe("刚刚");
-      view.rerender(
-        <WorkspaceTimestamp
-          enteredAt={new Date(Date.now() - 31 * MINUTE)}
-          backdrop="surfaceSidebar"
-        />,
-      );
-      expect(view.container.textContent).toBe("31分");
-      view.rerender(
-        <WorkspaceTimestamp
-          enteredAt={new Date(Date.now() - 125 * MINUTE)}
-          backdrop="surfaceSidebar"
-        />,
-      );
-      expect(view.container.textContent).toBe("2小时");
-      view.unmount();
-    } finally {
-      await i18n.changeLanguage(language);
-    }
-  });
   it("shows a row's new time as soon as the row is handed it, never the time it showed before", () => {
     const recent = new Date(Date.now() - 5 * MINUTE);
     const older = new Date(Date.now() - 3 * DAY);

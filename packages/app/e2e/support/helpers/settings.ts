@@ -400,10 +400,16 @@ export async function closeCompactSettings(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/settings(\/|$)/);
 }
 
-export async function leaveSettingsForSidebar(page: Page): Promise<void> {
+export async function openCompactSidebarOverSettings(page: Page): Promise<void> {
   await goBackInSettings(page);
   await expectCompactSidebarListOnScreen(page);
-  await expect(page).not.toHaveURL(/\/settings(\/|$)/);
+  await expectAppRoute(page, buildSettingsRoute());
+}
+
+export async function closeCompactSidebarToSettings(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Close sidebar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Close sidebar", exact: true })).toBeHidden();
+  await expectCompactSettingsList(page);
 }
 
 export async function tapSidebarSettingsToRevealSettings(page: Page): Promise<void> {
@@ -745,7 +751,7 @@ export async function expectProviderNotOnHost(page: Page): Promise<void> {
 }
 
 /**
- * A browser can only open the guide for a missing CLI on the target host. The
+ * The provider page says the provider's CLI is missing, and Install opens the given guide. The
  * guide is served locally so the test never reaches the network.
  */
 export async function expectInstallOpensGuide(page: Page, guideUrl: string): Promise<void> {
@@ -761,8 +767,7 @@ export async function expectInstallOpensGuide(page: Page, guideUrl: string): Pro
     }),
   );
   const guide = page.waitForEvent("popup");
-  await expect(installation.getByRole("button", { name: "Install locally" })).toHaveCount(0);
-  await installation.getByRole("link", { name: "Install instructions", exact: true }).click();
+  await installation.getByRole("button", { name: "Install", exact: true }).click();
   const opened = await guide;
   expect(opened.url()).toBe(guideUrl);
   await opened.close();

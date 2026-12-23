@@ -14,7 +14,7 @@ import { ICON_SIZE, type Theme } from "@/styles/theme";
  * `field` is the compact form: a full-width filled box with the field's label inside, above the
  * value, so the whole field is one tap target.
  */
-export type FieldTriggerVariant = "badge" | "field" | "inline";
+export type FieldTriggerVariant = "badge" | "field";
 
 const ThemedChevronDown = withUnistyles(ChevronDown);
 const extraMutedColor = (theme: Theme) => ({ color: theme.colors.foregroundExtraMuted });
@@ -60,7 +60,7 @@ export function FieldTriggerContent({
       </Text>
     </>
   );
-  if (variant !== "field") {
+  if (variant === "badge") {
     return (
       <>
         {valueLine}
@@ -86,7 +86,6 @@ export function useFieldTriggerStyle(variant: FieldTriggerVariant, disabled: boo
   return useCallback(
     (state: PressableStateCallbackType & { hovered?: boolean }) => [
       variant === "field" ? styles.field : styles.badge,
-      variant === "inline" && styles.inline,
       !disabled && Boolean(state.hovered) && styles.highlighted,
       !disabled &&
         state.pressed &&
@@ -181,7 +180,7 @@ export const FieldTrigger = forwardRef<View, FieldTriggerProps>(function FieldTr
     <ComboboxTrigger
       ref={ref}
       chevron={null}
-      block={content.variant !== "badge"}
+      block={content.variant === "field"}
       testID={testID}
       onPress={onPress}
       disabled={disabled}
@@ -201,7 +200,7 @@ export const FieldTrigger = forwardRef<View, FieldTriggerProps>(function FieldTr
 
 // Height of a badge. The desktop row sizes from it.
 export const FIELD_BADGE_HEIGHT = CONTROL_HEIGHTS.sm;
-// Minimum space for the label and value. Allow both to grow with the interface font.
+// Height of a compact field: label line plus value line. The compact stack reserves rows from it.
 export const FIELD_HEIGHT = 56;
 
 const styles = StyleSheet.create((theme) => ({
@@ -212,20 +211,13 @@ const styles = StyleSheet.create((theme) => ({
     maxWidth: 240,
     overflow: "hidden",
     paddingHorizontal: theme.spacing[2],
-    borderRadius: theme.borderRadius.lg,
+    borderRadius: theme.borderRadius["2xl"],
     gap: theme.spacing[1],
-  },
-  inline: {
-    width: "100%",
-    minHeight: 44,
-    paddingHorizontal: theme.spacing[1],
-    gap: theme.spacing[1.5],
   },
   field: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: FIELD_HEIGHT,
-    paddingVertical: theme.spacing[2],
+    height: FIELD_HEIGHT,
     paddingLeft: theme.spacing[3],
     paddingRight: theme.spacing[3],
     borderRadius: theme.borderRadius.xl,
@@ -277,7 +269,6 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
     flexShrink: 1,
     fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },
   detail: {

@@ -62,7 +62,7 @@ export function useSettingsHostSelection(): string | null {
 }
 
 // Native layout precedes screen appearance; start sliding the sidebar away once the native
-// navigator begins presenting Settings, and restore it as Back leaves Settings.
+// navigator begins presenting Settings, and open it over the root on hardware Back.
 export function useSettingsContentPresented(isRoot = false) {
   const focused = useIsFocused();
   const isCompact = useIsCompactFormFactor();

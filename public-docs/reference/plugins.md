@@ -3020,33 +3020,6 @@ Every color is a hex string; anything else fails to load. Paseo expands the pale
 token set the built-in dark themes use, so a contributed theme covers panels, menus, diffs, status
 colors, and the terminal without listing them.
 
-### Oh My Paseo composer effects
-
-On compatible Oh My Paseo clients, an optional `composer` field alongside `colors` enables
-a frosted chat input. For example, a dark theme can include the following object.
-
-```ts
-const composer = {
-  effect: "frost",
-  surface: "#24262b",
-  edge: "#454951",
-  rim: "#1e2024",
-  crease: "#303238",
-  ice: "#93c5fc",
-  snow: "#e2f3ff",
-  speed: 1,
-  layers: 5,
-} as const;
-```
-
-Pass it to `client.addTheme({ id, name, appearance, colors, composer })`. Supply all six
-hex colors. The optional speed multiplier ranges from 0.5 to 2 and defaults to 1.
-The optional layer count is an integer from 1 to 5 and defaults to 5.
-The client renders the effect, respects reduced motion, and lets the user turn snow and
-crystals off in Appearance. Earlier palette-only clients ignore the extra field.
-
-### Theme colors
-
 | Color                  | Becomes                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------ |
 | `background`           | App, workspace, and terminal background                                        |

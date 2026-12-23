@@ -10,24 +10,6 @@ import {
 import { validateWSOutboundMessage } from "./validation/ws-outbound.js";
 
 describe("workspace archive safety protocol", () => {
-  test("preserves the single-workspace impact preview alongside batch warnings", () => {
-    const request = {
-      type: "workspace.archive.inspect.request",
-      workspaceId: "wks_1",
-      requestId: "impact-1",
-    };
-    expect(SessionInboundMessageSchema.parse(request)).toEqual(request);
-    const response = {
-      type: "workspace.archive.inspect.response" as const,
-      payload: {
-        requestId: request.requestId,
-        impact: { chats: 2, running: 1, pending: 0, terminals: 1, revision: "r1" },
-      },
-    };
-    expect(SessionOutboundMessageSchema.parse(response)).toEqual(response);
-    expect(validateWSOutboundMessage({ type: "session", message: response }).success).toBe(true);
-  });
-
   test("parses workspace.archive.inspect request and response", () => {
     const request = SessionInboundMessageSchema.parse({
       type: "workspace.archive.inspect.request",

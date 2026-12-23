@@ -190,14 +190,27 @@ export async function selectWorkspaceInSidebar(page: Page, workspaceId: string):
   await row.click();
 }
 
-/** Pointer rows use a context menu. Touch rows expose a button instead. */
+/**
+ * Opens a workspace row's kebab menu the way a pointer does: enter the row, then press the kebab
+ * it reveals.
+ *
+ * The kebab only mounts while the row holds hover, and hover only arrives on pointerenter. A row
+ * that re-renders or shifts under a parked pointer drops that hover with no new pointerenter to
+ * restore it, so each attempt leaves the row and enters it again instead of waiting on a kebab
+ * that a still pointer cannot bring back.
+ */
 export async function openWorkspaceSidebarKebab(page: Page, workspaceId: string) {
   const serverId = getServerId();
   const row = page.getByTestId(`sidebar-workspace-row-${serverId}:${workspaceId}`);
+  const kebab = page.getByTestId(`sidebar-workspace-kebab-${serverId}:${workspaceId}`);
   await expect(row).toBeVisible({ timeout: 30_000 });
-  const button = row.getByTestId(/^sidebar-workspace-kebab-/);
-  if (await button.isVisible()) await button.click();
-  else await row.click({ button: "right" });
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await row.hover();
+    await expect(kebab).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await kebab.click();
+
   return serverId;
 }
 
@@ -207,6 +220,9 @@ export async function expectWorkspaceListed(page: Page, name: string): Promise<v
   ).toBeVisible({ timeout: 30_000 });
 }
 
+// The workspace row kebab and its menu items carry no web ARIA role, so the sidebar
+// suite addresses them by the stable test ids the app assigns per workspace — the same
+// convention the rename flow uses. The kebab only reveals on hover.
 export async function clickArchiveWorkspaceMenuItem(
   page: Page,
   workspaceId: string,

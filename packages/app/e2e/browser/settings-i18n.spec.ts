@@ -77,10 +77,8 @@ test("Settings language selector translates the sidebar Workspaces header to Fre
 
   try {
     await gotoAppShell(page);
-    const workspaces = page.getByTestId("sidebar-workspaces-section-header");
-    const projectView = page.getByTestId("sidebar-view-project");
-    await expect(workspaces).toHaveAccessibleName("Workspaces", { timeout: 30_000 });
-    await expect(projectView).toHaveAccessibleName("Project");
+    const workspacesTitle = page.getByTestId("sidebar-workspaces-section-header-title");
+    await expect(workspacesTitle).toHaveText("Workspaces", { timeout: 30_000 });
 
     await openSettings(page);
     await openSettingsSection(page, "general");
@@ -89,8 +87,7 @@ test("Settings language selector translates the sidebar Workspaces header to Fre
     await expect(page.getByRole("navigation", { name: "Paramètres" })).toBeVisible();
 
     await gotoAppShell(page);
-    await expect(workspaces).toHaveAccessibleName("Espaces de travail", { timeout: 30_000 });
-    await expect(projectView).toHaveAccessibleName("Projet");
+    await expect(workspacesTitle).toHaveText("Espaces de travail", { timeout: 30_000 });
     const displayPreferences = page.getByLabel("Préférences d’affichage", { exact: true });
     await expect(displayPreferences).toBeVisible();
     await displayPreferences.hover();

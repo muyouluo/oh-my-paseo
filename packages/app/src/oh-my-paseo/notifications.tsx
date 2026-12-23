@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import { isNative } from "@/constants/platform";
-import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { NotificationsSection as PaseoNotifications } from "@/components/settings/notifications-section";
 import { SettingsSection } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
@@ -20,5 +19,4 @@ function LocalNotifications() {
   );
 }
 
-export const NotificationsSection =
-  isNative && isOhMyPaseoBuild ? LocalNotifications : PaseoNotifications;
+export const NotificationsSection = isNative ? LocalNotifications : PaseoNotifications;

@@ -448,11 +448,10 @@ test.describe("Composer model and effort shortcuts", () => {
         const effortLabel = page.getByTestId("combined-model-selector-thinking-label");
         await expect(effortLabel).toHaveText("Medium");
         await toggleModelPickerFromComposer(page);
-        const drawerModelPage = page.getByTestId("mobile-model-page");
-        await expect(drawerModelPage).toBeVisible();
-        await expect(page.getByTestId("agent-controls-settings")).toBeVisible();
+        const drawerModelRow = page.getByTestId("agent-controls-model");
+        await expect(drawerModelRow).toBeVisible();
         await page.keyboard.press(`${SHORTCUT_MOD}+Slash`);
-        await expect(drawerModelPage).toBeHidden();
+        await expect(drawerModelRow).toBeHidden();
         await cycleComposerEffort(page);
         await expect(effortLabel).toHaveText("High");
       });

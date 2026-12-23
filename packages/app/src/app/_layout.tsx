@@ -1,4 +1,3 @@
-import { WorkbenchClient } from "@/oh-my-paseo/client";
 import { useHardwareKeyboardPresent } from "@/keyboard";
 import { LaunchScreen, useNativeSplashLaunchCommit } from "@/native-splash";
 import {
@@ -53,7 +52,6 @@ import { CommandCenterWorkspaceActions } from "@/command-center/workspace-regist
 import { PluginCommandCenterActions } from "@/plugins/command-center/registration";
 import { PluginShortcuts, pluginActionOwnerOrder } from "@/plugins/shortcuts";
 import { pluginRegistry } from "@/plugins/registry";
-import { IconDialogHost } from "@/workbench-icons/editor";
 import { AddProjectFlowHost } from "@/components/add-project-flow-host";
 import { WorktreeSetupCalloutSource } from "@/components/worktree-setup-callout-source";
 import { DownloadToast } from "@/components/download-toast";
@@ -572,7 +570,6 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <PluginShortcuts plugins={pluginRegistry} />
         <WorkspacePinShortcutHandler />
         <WorkspaceRenameHost />
-        <IconDialogHost />
         <WorkspaceArchiveUndoShortcutHost />
         <CommandCenter />
         <WorkspaceSwitcherHud />
@@ -1004,11 +1001,7 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  return (
-    <WorkbenchClient>
-      <RootAppTree />
-    </WorkbenchClient>
-  );
+  return <RootAppTree />;
 }
 
 const layoutStyles = StyleSheet.create((theme) => ({

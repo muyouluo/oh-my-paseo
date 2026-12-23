@@ -60,12 +60,21 @@ export function baseEdits(upstream, index, dirty = []) {
   return edits.sort();
 }
 
+export function protectUpstream(edits) {
+  const blocked = edits.filter((entry) =>
+    /^(?:packages\/|plugins\/|public-docs\/|package(?:-lock)?\.json$)/.test(entry.split("\t")[1]),
+  );
+  if (blocked.length)
+    throw new Error("Upstream product files must stay intact:\n" + blocked.join("\n"));
+}
+
 export function verifyBoundaries() {
   const edits = baseEdits(
     pinnedTree(),
     git(["ls-files", "--stage", "-z"]),
     git(["diff", "--name-only", "-z", "--no-ext-diff"]).split("\0"),
   );
+  protectUpstream(edits);
   const allowed = readFileSync(manifest, "utf8").trim().split(/\r?\n/);
   const expected = new Set(allowed);
   const actual = new Set(edits);

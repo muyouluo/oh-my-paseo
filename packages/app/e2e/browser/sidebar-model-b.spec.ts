@@ -1,22 +1,17 @@
-import { seedSubagent } from "../support/helpers/subagents";
-import { buildHostWorkspaceRoute } from "@/utils/host-routes";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { createMockIdleAgent, archiveAgentFromDaemon } from "../support/helpers/archive-tab";
 import { test, expect, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
-import { delayBrowserAgentCreatedStatus } from "../support/helpers/new-workspace";
-import { expectComposerVisible, submitMessageWithButton } from "../support/helpers/composer";
-import { openCommandCenterWithShortcut } from "../support/helpers/command-center";
-import { gotoWorkspace, clickNewTerminal, expectAgentTabActive } from "../support/helpers/launcher";
+import { gotoWorkspace, clickNewTerminal } from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
-import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
+import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
 import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { selectSidebarStatusGrouping } from "../support/helpers/sidebar";
 import { waitForSidebarHydration } from "../support/helpers/workspace-ui";
 
-// Only workspaces appear in the sidebar. Their conversations and tools share the tab bar.
+// Model B sidebar shape: every project — git or non-git, single- or
+// multi-workspace — renders as the same expandable parent, the deepest sidebar
+// level is the workspace row, and tabs/agents/terminals NEVER appear in the
+// sidebar. These specs prove all three invariants end to end.
 
 function workspaceRow(page: Page, workspaceId: string) {
   return page.getByTestId(`sidebar-workspace-row-${getServerId()}:${workspaceId}`);
@@ -44,7 +39,7 @@ async function seedSecondWorkspace(seeded: SeededWorkspace, title: string): Prom
 test.describe("Model B sidebar shape", () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test("only project rows create workspaces while the workspace menu creates a chat", async ({
+  test("git and non-git projects both render as expandable parents, both show a per-row New workspace icon, and the global button covers both", async ({
     page,
   }) => {
     const gitProject = await seedWorkspace({ repoPrefix: "model-b-git-" });
@@ -68,476 +63,63 @@ test.describe("Model B sidebar shape", () => {
       await expect(workspaceRow(page, nonGitProject.workspaceId)).toBeVisible({ timeout: 30_000 });
       await expect(workspaceRow(page, nonGitSecondId)).toBeVisible({ timeout: 30_000 });
 
+      // Both projects show a per-row New workspace icon (revealed on hover): the
+      // git project can branch off a worktree, and the non-git project can add
+      // another workspace because the host supports workspaceMultiplicity.
       await projectRow(page, gitProject.projectKey).hover();
-      await expect(
-        page.getByTestId(
-          "sidebar-project-add-workspace-" + projectEquivalenceViewKey(gitProject.projectKey),
-        ),
-      ).toBeVisible();
-      await expect(projectNewWorktreeIcon(page, gitProject.projectKey)).toHaveCount(0);
-      await projectRow(page, gitProject.projectKey).click({ button: "right" });
       await expect(projectNewWorktreeIcon(page, gitProject.projectKey)).toBeVisible({
         timeout: 30_000,
       });
-      await page.keyboard.press("Escape");
-      await projectRow(page, nonGitProject.projectKey).click({ button: "right" });
+      await projectRow(page, nonGitProject.projectKey).hover();
       await expect(projectNewWorktreeIcon(page, nonGitProject.projectKey)).toBeVisible({
         timeout: 30_000,
       });
 
-      await page.keyboard.press("Escape");
-      await workspaceRow(page, gitSecondId).click({ button: "right" });
-      await expect(
-        page.getByTestId(`sidebar-workspace-menu-new-workspace-${getServerId()}:${gitSecondId}`),
-      ).toHaveCount(0);
-      await page
-        .getByTestId(`sidebar-workspace-menu-new-chat-${getServerId()}:${gitSecondId}`)
-        .click();
-      await expectComposerVisible(page);
-      await expect(
-        page.locator('[data-testid^="workspace-tab-draft_"][aria-selected="true"]'),
-      ).toHaveCount(1);
-      expect(page.url()).toContain(gitSecondId);
-      await expect(page.getByTestId("sidebar-global-new-workspace")).toHaveCount(0);
+      // The global new-workspace button is the universal entry — present for both
+      // kinds regardless of their per-row affordance.
+      await expect(page.getByTestId("sidebar-global-new-workspace")).toBeVisible({
+        timeout: 30_000,
+      });
     } finally {
       await gitProject.cleanup();
       await nonGitProject.cleanup();
     }
   });
 
-  test("record deletion confirms the exact workspace and keeps a sibling on the same path", async ({
-    page,
-  }) => {
-    const seeded = await seedWorkspace({ repoPrefix: "sidebar-records-" });
-    const { client, repoPath: cwd, workspaceId } = seeded;
-    try {
-      const sibling = await seedSecondWorkspace(seeded, "Keep me");
-      const safefile = join(cwd, "keep.txt");
-      await writeFile(safefile, "untouched");
-      const retained = await createMockIdleAgent(client, {
-        cwd,
-        workspaceId: sibling,
-        title: "Keep this chat",
-      });
-      const a = await createMockIdleAgent(client, { cwd, workspaceId, title: "One active" });
-      const b = await createMockIdleAgent(client, { cwd, workspaceId, title: "One archived" });
-      await archiveAgentFromDaemon(client, b.id);
-      await openAgentRoute(page, { workspaceId, agentId: a.id });
-      await expectAgentTabActive(page, a.id);
-      const row = workspaceRow(page, workspaceId);
-      const remove = page.getByTestId(
-        "sidebar-workspace-menu-delete-" + getServerId() + ":" + workspaceId,
-      );
-      const messages: string[] = [];
-      page.on("dialog", async (d) => {
-        messages.push(d.message());
-        if (messages.length === 1) await d.dismiss();
-        else await d.accept();
-      });
-      await row.click({ button: "right" });
-      await remove.click();
-      await expect.poll(() => messages.length).toBe(1);
-      expect(messages[0]).toContain("(2)");
-      await expect(row).toBeVisible();
-      await row.click({ button: "right" });
-      await remove.click();
-      await expect(row).toHaveCount(0);
-      await expect(workspaceRow(page, sibling)).toBeVisible();
-      const history = (await client.fetchAgentHistory({ page: { limit: 200 } })).entries.map(
-        (e) => e.agent.id,
-      );
-      expect(history).toContain(retained.id);
-      expect(history).not.toContain(a.id);
-      expect(history).not.toContain(b.id);
-      expect(await readFile(safefile, "utf8")).toBe("untouched");
-      await page.reload();
-      await expect(workspaceRow(page, sibling)).toBeVisible();
-      await expect(row).toHaveCount(0);
-    } finally {
-      await seeded.cleanup();
-    }
-  });
-
-  test("the archive bin restores chats, deletes archived workspaces and removes a single active chat", async ({
-    page,
-  }, info) => {
-    const seeded = await seedWorkspace({ repoPrefix: "sidebar-bin-" });
-    const { client, repoPath: cwd, workspaceId } = seeded;
-    try {
-      const sibling = await seedSecondWorkspace(seeded, "Retired workspace");
-      const a = await createMockIdleAgent(client, { cwd, workspaceId, title: "Keep active" });
-      const b = await createMockIdleAgent(client, { cwd, workspaceId, title: "Bring back" });
-      const c = await createMockIdleAgent(client, {
-        cwd,
-        workspaceId: sibling,
-        title: "Retired chat",
-      });
-      await archiveAgentFromDaemon(client, b.id);
-      await client.archiveWorkspace(sibling);
-      await openAgentRoute(page, { workspaceId, agentId: a.id });
-      await expectAgentTabActive(page, a.id);
-      page.on("dialog", async (dialog) => {
-        await dialog.accept();
-      });
-      await page.getByTestId("sidebar-archive-bin").click();
-      const restore = page.getByTestId("archive-restore-" + b.id);
-      await expect(restore).toBeVisible();
-      await expect(page.getByTestId("archive-item-" + c.id)).toHaveCount(0);
-      await page.screenshot({ path: info.outputPath("archive-bin.png") });
-      await restore.click();
-      await expect(restore).toHaveCount(0);
-      await expectAgentTabActive(page, b.id);
-      await page.getByTestId("sidebar-archive-bin").click();
-      await page.getByTestId("archive-workspaces").click();
-      const destroy = page.getByTestId("archive-delete-" + sibling);
-      await destroy.click();
-      await expect(destroy).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      const chat = page.getByTestId("workspace-tab-agent_" + b.id);
-      await chat.click({ button: "right" });
-      await page.getByTestId("workspace-chat-delete").click();
-      await expect(chat).toHaveCount(0);
-      await expect(page.getByTestId("workspace-tab-agent_" + a.id)).toBeVisible();
-      const history = (await client.fetchAgentHistory({ page: { limit: 200 } })).entries.map(
-        (e) => e.agent.id,
-      );
-      expect(history).toContain(a.id);
-      expect(history).not.toContain(b.id);
-      expect(history).not.toContain(c.id);
-    } finally {
-      await seeded.cleanup();
-    }
-  });
-
-  test("a deletion preview cannot cross workspace boundaries or erase newly started chats", async () => {
-    const seeded = await seedWorkspace({ repoPrefix: "sidebar-delete-gate-" });
-    const { client, repoPath: cwd, workspaceId } = seeded;
-    try {
-      const sibling = await seedSecondWorkspace(seeded, "Other");
-      const target = { kind: "workspace" } as const;
-      const preview = await client.deleteWorkspaceRecords({ workspaceId, target, revision: null });
-      expect(preview.revision).toBeTruthy();
-      const agent = await createMockIdleAgent(client, {
-        workspaceId,
-        cwd,
-        title: "Added after the preview",
-      });
-      const stale = await client.deleteWorkspaceRecords({
-        workspaceId,
-        target,
-        revision: preview.revision,
-      });
-      expect(stale.error).toBe("changed");
-      const chat = { kind: "chat", agentId: agent.id } as const;
-      expect(
-        (
-          await client.deleteWorkspaceRecords({
-            workspaceId: sibling,
-            target: chat,
-            revision: null,
-          })
-        ).error,
-      ).toBe("changed");
-      const next = await client.deleteWorkspaceRecords({ workspaceId, target, revision: null });
-      expect(next.count).toBe(1);
-      const busy = await client.createAgent({
-        provider: "mock",
-        workspaceId,
-        cwd,
-        modeId: "load-test",
-        model: "one-minute-stream",
-        initialPrompt: "stay busy",
-      });
-      await client.waitForAgentUpsert(busy.id, (s) => s.status === "running", 15000);
-      expect(
-        (await client.deleteWorkspaceRecords({ workspaceId, target, revision: next.revision }))
-          .error,
-      ).toBe("busy");
-      expect((await client.fetchAgent({ agentId: agent.id }))?.agent.id).toBe(agent.id);
-    } finally {
-      await seeded.cleanup();
-    }
-  });
-
-  test("deleting an archived parent keeps its independently saved child accessible", async ({
-    page,
-  }) => {
-    const seeded = await seedWorkspace({ repoPrefix: "sidebar-child-" });
-    const { client, repoPath: cwd, workspaceId } = seeded;
-    try {
-      const parent = await createMockIdleAgent(client, {
-        workspaceId,
-        cwd,
-        title: "Archived parent",
-      });
-      const child = await seedSubagent(seeded, { parentId: parent.id, title: "Retained child" });
-      await client.waitForAgentUpsert(child.id, (a) => a.status === "idle", 15000);
-      await archiveAgentFromDaemon(client, parent.id);
-      await gotoAppShell(page);
-      await waitForSidebarHydration(page);
-      await page.getByTestId("sidebar-archive-bin").click();
-      const remove = page.getByTestId("archive-delete-" + parent.id);
-      await expect(remove).toBeVisible();
-      await expect(page.getByTestId("archive-item-" + child.id)).toHaveCount(0);
-      page.once("dialog", (d) => d.accept());
-      await remove.click();
-      await expect(remove).toHaveCount(0);
-      await expect(page.getByTestId("archive-item-" + child.id)).toBeVisible();
-    } finally {
-      await seeded.cleanup();
-    }
-  });
-
-  test("phone sidebar opens the archive bin and restores a workspace", async ({ page }, info) => {
-    const seeded = await seedWorkspace({ repoPrefix: "sidebar-phone-" });
-    const { client, workspaceId } = seeded;
-    try {
-      const sibling = await seedSecondWorkspace(seeded, "Return on phone");
-      const prior = await createMockIdleAgent(client, {
-        cwd: seeded.repoPath,
-        workspaceId: sibling,
-        title: "Individually archived",
-      });
-      await archiveAgentFromDaemon(client, prior.id);
-      await client.archiveWorkspace(sibling);
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(buildHostWorkspaceRoute(getServerId(), workspaceId));
-      await page.getByRole("button", { name: "Open menu", exact: true }).first().click();
-      await expect(page.getByTestId("sidebar-floating-controls")).toBeVisible();
-      await page.screenshot({ path: info.outputPath("phone-sidebar.png") });
-      await page.getByTestId("sidebar-archive-bin").click();
-      await page.getByTestId("archive-workspaces").click();
-      const restore = page.getByTestId("archive-restore-" + sibling);
-      await expect(restore).toBeVisible();
-      await page.screenshot({ path: info.outputPath("phone-bin.png") });
-      await restore.click();
-      await expect(restore).toHaveCount(0);
-      await expect
-        .poll(async () => (await client.fetchWorkspaces()).entries)
-        .toContainEqual(expect.objectContaining({ id: sibling }));
-      expect((await client.fetchAgent({ agentId: prior.id }))?.agent.archivedAt).toBeTruthy();
-    } finally {
-      await seeded.cleanup();
-    }
-  });
-
-  test("the plus on an inactive workspace opens its own draft and leaves the original chat intact", async ({
-    page,
-  }, info) => {
-    const origin = await seedMockAgentWorkspace({
-      repoPrefix: "sidebar-source-",
-      title: "Current conversation",
-    });
-    const other = await seedWorkspace({
-      repoPrefix: "sidebar-target-",
-      title: "Separate workspace",
-    });
-    try {
-      await openAgentRoute(page, origin);
-      await expectAgentTabActive(page, origin.agentId);
-      const plus = page.getByTestId(`sidebar-new-chat-${getServerId()}:${other.workspaceId}`);
-      const target = workspaceRow(page, other.workspaceId);
-      await page.mouse.move(0, 0);
-      await expect(target).toBeVisible();
-      await expect(plus).toHaveCount(0);
-      await target.hover();
-      await expect(plus).toBeVisible();
-      await plus.hover();
-      await expect(plus).toBeVisible();
-      await plus.click();
-      const selectedDraft = page.locator(
-        '[data-testid^="workspace-tab-draft_"][aria-selected="true"]',
-      );
-      await expect(selectedDraft).toHaveCount(1);
-      await expect(workspaceRow(page, other.workspaceId)).toHaveAttribute("aria-selected", "true");
-      await workspaceRow(page, origin.workspaceId).click();
-      await expectAgentTabActive(page, origin.agentId);
-      await page.screenshot({ path: info.outputPath("single.png") });
-      await target.click();
-      await expect(selectedDraft).toHaveCount(1);
-    } finally {
-      await origin.cleanup();
-      await other.cleanup();
-    }
-  });
-
-  test("closing the last tab is local and the conversation survives reload", async ({
-    page,
-  }, info) => {
+  test("no tab, agent, or terminal ever renders as a sidebar row", async ({ page }) => {
     const mock = await seedMockAgentWorkspace({
-      repoPrefix: "local-close-",
-      title: "Review design",
+      repoPrefix: "model-b-leaf-",
+      title: "Leaf workspace",
     });
+
     try {
-      await openAgentRoute(page, mock);
-      await expectAgentTabActive(page, mock.agentId);
-      const tab = page.getByTestId("workspace-tab-agent_" + mock.agentId);
-      const input = page.getByRole("textbox", { name: "Message agent..." });
-      await input.fill("unsent local note");
-      await page.keyboard.press("Alt+Shift+w");
-      await expect(tab).toHaveCount(0);
-      await page.reload();
+      // Open the workspace and materialize both an agent tab and a terminal tab.
+      await gotoWorkspace(page, mock.workspaceId);
       await expect(
-        page.getByTestId("workspace-all-conversations").filter({ visible: true }).first(),
+        page.getByTestId(`workspace-tab-agent_${mock.agentId}`).filter({ visible: true }),
       ).toBeVisible();
-      await expect(tab).toHaveCount(0);
-      await page.getByTestId("workspace-new-tab-conversations").click();
-      const row = page.getByTestId("workspace-conversation-agent_" + mock.agentId);
-      await expect(row).toBeVisible();
-      await page.screenshot({ path: info.outputPath("all.png") });
-      await row.click();
-      await expectAgentTabActive(page, mock.agentId);
-      await expect(input).toHaveValue("unsent local note");
-      await page.reload();
-      await expectAgentTabActive(page, mock.agentId);
-    } finally {
-      await mock.cleanup();
-    }
-  });
 
-  test("keeps one tab through draft creation while the directory arrives first", async ({
-    page,
-  }) => {
-    const queueFailures: string[] = [];
-    page.on("console", (message) => {
-      if (message.type() === "error" && message.text().includes("Subscription failed")) {
-        queueFailures.push(message.text());
-      }
-    });
-    const gate = await delayBrowserAgentCreatedStatus(page);
-    const mock = await seedMockAgentWorkspace({
-      repoPrefix: "sidebar-draft-",
-      title: "Existing conversation",
-    });
-    try {
-      await openAgentRoute(page, mock);
-      await expectAgentTabActive(page, mock.agentId);
-      const rail = page.getByTestId("workspace-inline-tab").filter({ visible: true });
-      await expect(rail).toBeVisible();
-      const before = await rail.boundingBox();
-      await workspaceRow(page, mock.workspaceId).hover();
-      await page.getByTestId(`sidebar-new-chat-${getServerId()}:${mock.workspaceId}`).click();
-      await expectComposerVisible(page);
-      const tree = page.getByTestId("workspace-tabs-row");
-      const chats = tree.locator(
-        '[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-draft_"]',
-      );
-      await expect(chats).toHaveCount(2);
-      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
-      expect(Math.abs((await rail.boundingBox())!.y - before!.y)).toBeLessThan(2);
-      const draft = chats.nth(1);
-      await expect(draft).toHaveAttribute("aria-selected", "true");
-      const draftLabel = await draft.innerText();
-      const record = await page.evaluateHandle(() => {
-        const selector =
-          '[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-draft_"]';
-        const frames: { labels: string[]; selected: boolean }[] = [];
-        function capture() {
-          const rows = document.querySelectorAll(selector);
-          const labels: string[] = [];
-          for (const row of rows) labels.push(row.textContent ?? "");
-          const selected = rows[1]?.getAttribute("aria-selected") === "true";
-          const frame = { labels, selected };
-          if (JSON.stringify(frame) !== JSON.stringify(frames.at(-1))) frames.push(frame);
-        }
-        capture();
-        const observer = new MutationObserver(capture);
-        observer.observe(document.body, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-          attributeFilter: ["aria-selected"],
-        });
-        return { frames, observer };
-      });
-      await submitMessageWithButton(page, "Summarize this workspace");
-      await gate.waitForDelayedCreatedStatus();
-      // The directory is allowed to arrive while the create reply is in flight.
-      await openCommandCenterWithShortcut(page);
-      const panel = page.getByTestId("command-center-panel");
-      await panel.getByTestId("command-center-input").fill("@");
-      await expect(panel.getByTestId(/^command-center-workspace-.*:agent:/)).toHaveCount(2);
-      await page.keyboard.press("Escape");
-      gate.release();
-      await expect(
-        page.getByTestId("user-message").filter({ hasText: "Summarize this workspace" }),
-      ).toHaveAttribute("aria-busy", "false", { timeout: 30000 });
-      await expect(chats).toHaveCount(2);
-      await expect(draft).not.toHaveText(draftLabel);
-      await expect(draft).toHaveAttribute("aria-selected", "true");
-      const observed = await record.evaluate(({ frames, observer }) => {
-        observer.disconnect();
-        return frames;
-      });
-      expect(observed.length).toBeGreaterThan(1);
-      for (const frame of observed) {
-        expect(frame.labels).toHaveLength(2);
-        expect(frame.labels[0]).toBe("Existing conversation");
-        expect(frame.selected).toBe(true);
-      }
-      // Detach the live draft before removing the entire fixture project from the daemon.
-      await page.goto("about:blank");
-      expect(queueFailures).toEqual([]);
-    } finally {
-      gate.release();
-      await mock.cleanup();
-    }
-  });
-
-  test("mixed tabs stay in the workspace, independent of sidebar grouping", async ({
-    page,
-  }, info) => {
-    const mock = await seedMockAgentWorkspace({ repoPrefix: "tab-mixed-", title: "First review" });
-    try {
-      const second = await createMockIdleAgent(mock.client, {
-        cwd: mock.cwd,
-        workspaceId: mock.workspaceId,
-        title: "Second review",
-      });
-      await openAgentRoute(page, mock);
-      await expectAgentTabActive(page, mock.agentId);
-      const next = page.getByTestId("workspace-tab-agent_" + second.id);
-      await next.click();
-      await expectAgentTabActive(page, second.id);
-      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
-      await page.screenshot({ path: info.outputPath("desktop.png") });
       await clickNewTerminal(page);
-      await expect(page.locator('[data-testid^="workspace-tab-terminal_"]').first()).toBeVisible();
-      await next.click();
-      await selectSidebarStatusGrouping(page);
-      await expect(workspaceRow(page, mock.workspaceId)).toHaveAttribute("aria-selected", "true");
-      await expect(next).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByTestId("sidebar-open-chats")).toHaveCount(0);
+      await expect(
+        page.locator('[data-testid^="workspace-tab-terminal_"]').filter({ visible: true }).first(),
+      ).toBeVisible({ timeout: 30_000 });
+
+      // The deepest level inside the sidebar is the workspace row: no tab,
+      // agent, or terminal element appears as a sidebar descendant.
+      const sidebar = page
+        .getByTestId("sidebar-project-workspace-list-scroll")
+        .filter({ visible: true })
+        .first();
+      await expect(workspaceRow(page, mock.workspaceId).first()).toBeVisible({ timeout: 30_000 });
+      await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
+      await expect(sidebar.locator('[data-testid^="sidebar-agent-row-"]')).toHaveCount(0);
+      await expect(sidebar.locator('[data-testid^="sidebar-terminal-row-"]')).toHaveCount(0);
     } finally {
       await mock.cleanup();
     }
   });
 
-  test("phone switcher opens the directory and creates another chat", async ({ page }, info) => {
-    const mock = await seedMockAgentWorkspace({ repoPrefix: "tab-phone-", title: "Mobile review" });
-    try {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await openAgentRoute(page, mock);
-      const trigger = page.getByTestId("workspace-tab-switcher-trigger");
-      await trigger.click();
-      await expect(page.getByTestId("workspace-switcher-conversations")).toBeInViewport({
-        ratio: 1,
-      });
-      await page.screenshot({ path: info.outputPath("mobile.png") });
-      await page.getByTestId("workspace-switcher-conversations").click();
-      await page.getByTestId("workspace-conversation-agent_" + mock.agentId).click();
-      await trigger.click();
-      await page.getByTestId("workspace-tab-switcher-new-agent").click();
-      await expectComposerVisible(page);
-      await trigger.click();
-      await expect(page.getByText("Mobile review", { exact: true }).first()).toBeVisible();
-    } finally {
-      await mock.cleanup();
-    }
-  });
-
-  test("a running chat and a done chat share one workspace row in the running group", async ({
+  test("status grouping shows only workspace rows and moves a single row when its status changes", async ({
     page,
   }) => {
     const idleProject = await seedWorkspace({ repoPrefix: "model-b-status-idle-" });
@@ -549,15 +131,7 @@ test.describe("Model B sidebar shape", () => {
     });
 
     try {
-      const finished = await activeMock.client.createAgent({
-        provider: "mock",
-        workspaceId: activeMock.workspaceId,
-        cwd: activeMock.cwd,
-        title: "Idle chat",
-        modeId: "load-test",
-        model: "e2e-fast-stream",
-      });
-      await gotoWorkspace(page, activeMock.workspaceId);
+      await gotoAppShell(page);
       await waitForSidebarHydration(page);
       await expect(workspaceRow(page, idleProject.workspaceId)).toBeVisible({ timeout: 30_000 });
 
@@ -588,23 +162,22 @@ test.describe("Model B sidebar shape", () => {
         /Working$/,
       );
 
-      // The workspace represents all conversations.
+      // Only workspace rows are shown — no tab/agent/terminal leaves leak into
+      // the status view.
       await expect(sidebar.locator('[data-testid^="workspace-tab-"]')).toHaveCount(0);
-      await expect(
-        workspaceRow(page, idleProject.workspaceId)
-          .first()
-          .getByTestId("sidebar-workspace-project"),
-      ).toHaveText(idleProject.projectDisplayName);
-      await expect(
-        workspaceRow(page, activeMock.workspaceId).first().getByTestId("sidebar-workspace-project"),
-      ).not.toBeEmpty();
+
+      // Status mode drops the project grouping, so each row leads its subtitle
+      // with the project's icon to keep projects distinguishable.
+      for (const workspaceId of [idleProject.workspaceId, activeMock.workspaceId]) {
+        await expect(
+          page.getByTestId(`sidebar-row-project-icon-${getServerId()}:${workspaceId}`).first(),
+        ).toBeVisible({ timeout: 60_000 });
+      }
 
       // The busy workspace is grouped under Working, the idle one under Done:
       // changing one workspace's status moved only that row.
       const workingRows = page.getByTestId("sidebar-status-group-rows-running");
       const doneRows = page.getByTestId("sidebar-status-group-rows-done");
-      await expect(workingRows.getByTestId("sidebar-open-chats")).toHaveCount(0);
-      await expect(page.getByTestId("workspace-tab-agent_" + finished.id)).toBeVisible();
       await expect(
         workingRows.getByTestId(`sidebar-workspace-row-${getServerId()}:${activeMock.workspaceId}`),
       ).toBeVisible({ timeout: 60_000 });

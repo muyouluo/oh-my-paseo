@@ -2,16 +2,12 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Keyboard,
-  Platform,
   Text,
   View,
   type LayoutChangeEvent,
   type PressableStateCallbackType,
 } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { KeyboardController } from "react-native-keyboard-controller";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
-import { DensityIcon } from "@/components/ui/density-icon";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { AgentProfile, AgentProfilePicker, AgentProfileSeed } from "@/agent-profiles";
 import type { ContextBridge } from "@/components/ui/isolated-bottom-sheet-modal";
@@ -149,13 +145,7 @@ export function CompactModelSheet({
   const hasSelectedProvider = selectedProvider.trim().length > 0;
 
   const open = useCallback(() => {
-    // The Android paste input can still own the IME while a new sheet takes focus.
-    if (Platform.OS === "android" && KeyboardController.isVisible()) {
-      void KeyboardController.dismiss();
-    } else {
-      Keyboard.dismiss();
-    }
-
+    Keyboard.dismiss();
     setIsOpen(true);
     onOpen?.();
   }, [onOpen]);
@@ -184,13 +174,9 @@ export function CompactModelSheet({
         isOpen={isOpen}
         disabled={disabled}
         onPress={toggle}
-        accessibilityLabel={
-          hasSelectedProvider
-            ? t("modelSelector.selectedModel", {
-                model: labels.selectedModelLabel,
-              })
-            : t("modelSelector.selectModel")
-        }
+        accessibilityLabel={t("modelSelector.selectedModel", {
+          model: labels.selectedModelLabel,
+        })}
         effortKeys={effortKeys}
       />
 
@@ -309,24 +295,11 @@ function ModelSheetTrigger({
               triggerLabels.labels === "measuring" && styles.triggerLabelsMeasuring,
             ]}
           >
-            {ModelIcon ? (
-              <TailEllipsisText
-                text={modelLabel}
-                style={styles.triggerText}
-                testID="combined-model-selector-model-label"
-              />
-            ) : (
-              <>
-                <Text
-                  numberOfLines={1}
-                  style={styles.pickModel}
-                  testID="combined-model-selector-model-label"
-                >
-                  {modelLabel}
-                </Text>
-                <DensityIcon size="sm" icon={ChevronDown} color="foregroundMuted" />
-              </>
-            )}
+            <TailEllipsisText
+              text={modelLabel}
+              style={styles.triggerText}
+              testID="combined-model-selector-model-label"
+            />
             {thinkingLabel && triggerLabels.labels !== "model" ? (
               <Text
                 style={styles.triggerThinking}
@@ -408,12 +381,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   triggerDisabled: {
     opacity: 0.5,
-  },
-  pickModel: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.medium,
-    flexShrink: 1,
   },
   triggerText: {
     minWidth: 0,

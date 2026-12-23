@@ -1,4 +1,3 @@
-import { LogoArt, logoPrefix, type Logo } from "@/workbench-icons/art";
 import { useMemo } from "react";
 import { type StyleProp, Text, type TextStyle, View } from "react-native";
 import { ProjectIconImage } from "@/components/project-icon-image";
@@ -88,8 +87,6 @@ export function ProjectIconView({
     [fallbackStyles, normalizedInitial, testID, textStyles],
   );
 
-  if (iconDataUri?.startsWith(logoPrefix))
-    return <LogoArt logo={JSON.parse(iconDataUri.slice(logoPrefix.length)) as Logo} size={size} />;
   return iconDataUri ? (
     <ProjectIconImage dataUri={iconDataUri} fallback={fallback} style={box} testID={testID} />
   ) : (

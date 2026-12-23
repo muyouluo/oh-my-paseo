@@ -52,7 +52,7 @@ function selectVisibility(input: {
 }
 
 describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
-  it("keeps a hidden open row behind the Show more toggle", () => {
+  it("leads with a hidden open row while keeping the baseline order", () => {
     const items = rows(Array(9).fill("done"));
     const result = selectVisibility({
       items,
@@ -62,9 +62,9 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
       activeSelectionKey: items[8]!.key,
     });
 
-    expect(result.leading).toBeNull();
+    expect(result.leading).toBe(items[8]);
     expect(result.items).toEqual(items.slice(0, 7));
-    expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 1, testID: "more" });
   });
 
   it("leaves selected rows in place when they are already in the baseline", () => {
@@ -86,7 +86,7 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
     }
   });
 
-  it("keeps the toggle when the open row is the only hidden row", () => {
+  it("shows the whole group without a toggle when the open row is the only hidden row", () => {
     const items = rows(Array(8).fill("done"));
     const result = selectVisibility({
       items,
@@ -97,8 +97,8 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
     });
 
     expect(result.leading).toBeNull();
-    expect(result.items).toEqual(items.slice(0, 7));
-    expect(result.more).toEqual({ expanded: false, hiddenCount: 1, testID: "more" });
+    expect(result.items).toEqual(items);
+    expect(result.more).toBeNull();
   });
 
   it("keeps expanded groups in their original order", () => {
@@ -113,7 +113,7 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
 
     expect(result.leading).toBeNull();
     expect(result.items).toEqual(items);
-    expect(result.more).toEqual({ expanded: true, hiddenCount: 2, testID: "more" });
+    expect(result.more).toEqual({ expanded: true, hiddenCount: 1, testID: "more" });
   });
 
   it("applies the twenty-row limit to pinned groups", () => {
@@ -126,9 +126,9 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
       activeSelectionKey: items[21]!.key,
     });
 
-    expect(result.leading).toBeNull();
+    expect(result.leading).toBe(items[21]);
     expect(result.items).toEqual(items.slice(0, 20));
-    expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
+    expect(result.more).toEqual({ expanded: false, hiddenCount: 1, testID: "more" });
   });
 
   it("preserves the current limit when selection is null", () => {
@@ -161,7 +161,7 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
     expect(result.more).toEqual({ expanded: false, hiddenCount: 2, testID: "more" });
   });
 
-  it("keeps every row hidden in a collapsed group", () => {
+  it("folds a collapsed group to the open workspace's row, wherever it sits", () => {
     const items = rows(Array(9).fill("done"));
 
     for (const selectedIndex of [0, 8]) {
@@ -174,7 +174,7 @@ describe("partitionSidebarGroupRows & resolveSidebarGroupVisibility", () => {
       });
 
       expect(result).toEqual({
-        leading: null,
+        leading: items[selectedIndex],
         items: [],
         order: null,
         listTestID: null,

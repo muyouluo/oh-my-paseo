@@ -22,7 +22,6 @@ import {
   SIDEBAR_ONE_LINE_ROW_HEIGHT,
 } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox, type DensityIconSizes } from "@/styles/density";
-import { sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 
 type SidebarHeaderRowVariant = "header" | "compact" | "inline";
@@ -156,11 +155,7 @@ export function SidebarRowLabel({
       ) : (
         <View style={styles.iconSpacer(iconSize)} />
       )}
-      <Text
-        style={[styles.label, sidebarAppearance.label, isHighlighted && styles.labelHighlighted]}
-      >
-        {label}
-      </Text>
+      <Text style={[styles.label, isHighlighted && styles.labelHighlighted]}>{label}</Text>
     </>
   );
 }

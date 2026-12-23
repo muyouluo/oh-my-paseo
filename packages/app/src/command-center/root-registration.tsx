@@ -2,7 +2,6 @@ import { scheduleKeywords } from "./schedules";
 import { useMemo } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import Archive from "lucide-react-native/icons/archive";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import CircleDashed from "lucide-react-native/icons/circle-dashed";
@@ -69,7 +68,6 @@ const ThemedArrowLeftRight = withUnistyles(ArrowLeftRight, (theme) => ({
   color: theme.colors.foregroundMuted,
 }));
 const BrowserHostCopyIcon = getCommandCenterIcon(Copy);
-const ArchiveIcon = getCommandCenterIcon(Archive);
 const ThemeIcon = getCommandCenterIcon(Palette);
 
 function PlusIcon({ size }: CommandCenterIconProps) {
@@ -181,22 +179,6 @@ export function CommandCenterRootActions() {
           icon: PlusIcon,
           shortcutKeys: shortcutKeys("paseo/workspace.new"),
         },
-      },
-      {
-        id: "archived-workspaces",
-        group: "actions",
-        groupRank: 0,
-        rank: 4,
-        keywords: ["archived", "restore", "workspaces"],
-        visibility: "query",
-        presentation: {
-          kind: "action",
-          title: t("shell.commandCenter.archivedWorkspaces"),
-          sectionTitle: t("shell.commandCenter.actions"),
-          icon: ArchiveIcon,
-          testId: "command-center-archived-workspaces",
-        },
-        run: () => useKeyboardShortcutsStore.getState().showCommandCenterTab("archived"),
       },
       {
         id: "switch-recent-workspace",

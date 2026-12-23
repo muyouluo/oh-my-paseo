@@ -1,8 +1,3 @@
-import {
-  selectWorkspaceSymbol,
-  type WorkspaceIconSession,
-  type WorkspaceSymbol,
-} from "@/workbench-icons/workspace";
 import { deriveEffectiveWorkspaceStatus } from "@/workspace-status";
 import equal from "fast-deep-equal";
 import type { PrHint } from "@/git/pr-hint";
@@ -17,7 +12,7 @@ import type {
 import { projectNameForWorkspace } from "@/components/sidebar/workspace-meta-row/workspace-meta-facts";
 import { aggregateSidebarStateBuckets } from "@/utils/sidebar-agent-state";
 import { shortenPath } from "@/utils/shorten-path";
-import type { WorkspaceAgentActivity, ConversationSummary } from "@/utils/workspace-agent-activity";
+import type { WorkspaceAgentActivity } from "@/utils/workspace-agent-activity";
 import { resolveWorkspaceMapKeyByIdentity } from "@/utils/workspace-identity";
 
 const EMPTY_PROJECTS: SidebarProjectEntry[] = [];
@@ -49,8 +44,6 @@ export interface SidebarStatusWorkspacePlacement extends SidebarWorkspacePlaceme
 }
 
 export interface SidebarWorkspaceEntry extends SidebarStatusWorkspacePlacement {
-  conversations?: ConversationSummary;
-  symbol?: WorkspaceSymbol;
   // The times the Created and Last prompt sorts order by. Null from a host that predates them.
   createdAt: Date | null;
   lastUserMessageAt: Date | null;
@@ -90,11 +83,14 @@ export interface SidebarWorkspacePlacementModel {
   projectNamesByViewKey: Map<string, string>;
 }
 
-export interface SidebarWorkspaceSession extends SidebarWorkspaceSessionSource {
+export interface SidebarWorkspaceSession {
   serverId: string;
+  workspaces: Map<string, WorkspaceDescriptor>;
+  workspaceAgentActivity: Map<string, WorkspaceAgentActivity>;
 }
 
-interface SidebarWorkspaceSessionSource extends WorkspaceIconSession {
+interface SidebarWorkspaceSessionSource {
+  workspaces: Map<string, WorkspaceDescriptor>;
   workspaceAgentActivity: Map<string, WorkspaceAgentActivity>;
 }
 
@@ -111,9 +107,6 @@ export function selectSidebarWorkspaceSessions(
     selected.push({
       serverId,
       workspaces: session.workspaces,
-      projects: session.projects,
-      serverInfo: session.serverInfo,
-      hasHydratedAgents: session.hasHydratedAgents,
       workspaceAgentActivity: session.workspaceAgentActivity,
     });
   }
@@ -135,10 +128,6 @@ export function areSidebarWorkspaceSessionsEqual(
       !rightSession ||
       leftSession.serverId !== rightSession.serverId ||
       leftSession.workspaces !== rightSession.workspaces ||
-      leftSession.projects !== rightSession.projects ||
-      leftSession.hasHydratedAgents !== rightSession.hasHydratedAgents ||
-      leftSession.serverInfo?.features?.entityMetadata !==
-        rightSession.serverInfo?.features?.entityMetadata ||
       leftSession.workspaceAgentActivity !== rightSession.workspaceAgentActivity
     ) {
       return false;
@@ -175,7 +164,6 @@ export function createSidebarWorkspaceEntry(input: {
     pinnedAt: input.workspace.pinnedAt,
     labels: input.workspace.labels ?? EMPTY_WORKSPACE_LABELS,
     currentBranch: resolveWorkspaceBranch(input.workspace),
-    conversations: input.workspaceAgentActivity?.get(input.workspace.id)?.summary,
     statusBucket: effectiveStatus.status,
     statusEnteredAt: effectiveStatus.enteredAt,
     waitingOn: input.workspace.waitingOn ?? 0,
@@ -237,9 +225,6 @@ export function deriveProjectStatusBucket(input: {
       });
       const workspace = workspaceKey ? session.workspaces.get(workspaceKey) : undefined;
       if (!workspace) continue;
-      if (workspace.scripts.some((script) => script.lifecycle === "running"))
-        buckets.push("running");
-      if (workspace.terminalStatus) buckets.push(workspace.terminalStatus);
       buckets.push(
         deriveEffectiveWorkspaceStatus({
           serverId,
@@ -434,7 +419,6 @@ export function buildSidebarWorkspaceEntries(input: {
       pendingCreateAttempts: input.pendingCreateAttempts,
       workspaceAgentActivity: session.workspaceAgentActivity,
     });
-    entry.symbol = selectWorkspaceSymbol(session, workspace.id);
     const previousEntry = input.previousEntries?.get(placement.workspaceKey);
     const nextEntry =
       previousEntry && areSidebarWorkspaceEntriesEqual(previousEntry, entry)

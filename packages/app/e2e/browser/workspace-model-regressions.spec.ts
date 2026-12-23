@@ -259,7 +259,9 @@ test.describe("Workspace model regressions", () => {
     }
   });
 
-  test("local same-directory workspace retains the first line as its title", async ({ page }) => {
+  test("local same-directory workspace with an initial prompt shows a generated title", async ({
+    page,
+  }) => {
     const serverId = getServerId();
     const seeded: SeededWorkspace = await seedWorkspace({
       repoPrefix: "workspace-generated-local-title-",
@@ -278,10 +280,7 @@ test.describe("Workspace model regressions", () => {
       await openGlobalNewWorkspaceComposer(page);
       await expectNewWorkspaceProjectSelected(page, seeded.projectDisplayName);
       await selectWorkspaceIsolation(page, "local");
-      await submitNewWorkspacePrompt(
-        page,
-        "Fix login bug\nKeep this detail out of the workspace name.",
-      );
+      await submitNewWorkspacePrompt(page, "Fix login bug");
 
       const createdWorkspace = await assertNewWorkspaceSidebarAndHeader(page, {
         serverId,

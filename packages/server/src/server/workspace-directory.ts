@@ -69,7 +69,6 @@ interface WorkspaceBucketTimestampEntry {
 }
 
 interface WorkspaceStatusHolder {
-  terminalStatus?: WorkspaceStateBucket;
   status: WorkspaceStateBucket;
   hasRunningActivity: boolean;
 }
@@ -612,10 +611,7 @@ export class WorkspaceDirectory {
       nowIso: new Date().toISOString(),
     });
     for (const [workspaceId, descriptor] of descriptorsByWorkspaceId) {
-      const holder = aggregation.statusHolders.get(workspaceId);
-      descriptor.status = holder?.status ?? "done";
-      if (holder?.terminalStatus) descriptor.terminalStatus = holder.terminalStatus;
-      else delete descriptor.terminalStatus;
+      descriptor.status = aggregation.statusHolders.get(workspaceId)?.status ?? "done";
       descriptor.statusEnteredAt = enteredAtByWorkspaceId.get(workspaceId) ?? null;
       const contributingAgents = aggregation.contributingAgentsByWorkspaceId.get(workspaceId) ?? [];
       descriptor.waitingOn = contributingAgents.reduce(
@@ -698,7 +694,7 @@ export class WorkspaceDirectory {
 
   private updateBucketHistoryFromAggregation(input: {
     activeRecords: PersistedWorkspaceRecord[];
-    statusHolders: ReadonlyMap<string, WorkspaceStatusHolder>;
+    statusHolders: ReadonlyMap<string, { status: WorkspaceStateBucket }>;
     activityEntriesByWorkspaceId: ReadonlyMap<string, WorkspaceBucketTimestampEntry[]>;
     contributingAgentsByWorkspaceId: ReadonlyMap<string, AgentSnapshotPayload[]>;
     nowIso: string;
@@ -833,12 +829,6 @@ export class WorkspaceDirectory {
       }
       recordWorkspaceBucket(existing, bucket);
       const entries = activityEntriesByWorkspaceId.get(workspaceId) ?? [];
-      if (
-        !existing.terminalStatus ||
-        getWorkspaceStateBucketPriority(bucket) <
-          getWorkspaceStateBucketPriority(existing.terminalStatus)
-      )
-        existing.terminalStatus = bucket;
       entries.push({ bucket, changedAtIso: new Date(activity.changedAt).toISOString() });
       activityEntriesByWorkspaceId.set(workspaceId, entries);
     }
@@ -1004,7 +994,6 @@ export class WorkspaceDirectory {
         projectDisplayName: resolveProjectDisplayName(project),
         projectCustomName: project.customName ?? null,
         projectCustomIconRevision: project.customIconRevision ?? null,
-        projectAppearance: project.appearance ?? {},
         projectRootPath: project.rootPath,
         projectKind: project.kind,
       }));

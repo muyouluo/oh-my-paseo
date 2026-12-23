@@ -10,8 +10,7 @@ import { spawnProcess, waitForSpawnedPid } from "../../../../../utils/spawn.js";
 import { terminateWithTreeKill } from "../../../../../utils/tree-kill.js";
 import {
   createProviderEnvSpec,
-  resolveProviderRuntimeLaunch,
-  resolveWindowsProviderCommand,
+  resolveProviderLaunch,
   type ProviderRuntimeSettings,
 } from "../../../provider-launch-config.js";
 import type { ManagedProcessRegistry } from "../../../../managed-processes/managed-processes.js";
@@ -228,8 +227,10 @@ export class V2Runtime {
     }
 
     const { settings, managedProcesses, logger } = this.options;
-    const launch = await resolveProviderRuntimeLaunch("opencode", settings, dedicated?.env);
-    const command = await resolveWindowsProviderCommand(launch.command, launch.env);
+    const launch = await resolveProviderLaunch({
+      commandConfig: settings?.command,
+      defaultBinary: "opencode",
+    });
     const cwd = resolveOpenCodeHomeDir();
     await mkdir(cwd, { recursive: true });
     const password = randomBytes(32).toString("base64url");
@@ -254,7 +255,7 @@ export class V2Runtime {
       ? configured
       : decorateOpenCodeV2Env(configured, plugin, bridge ? {} : { mode: "structured-only" });
     const args = [...launch.args, "serve", "--hostname", "127.0.0.1", "--port", "0"];
-    const process = spawnProcess(command, args, {
+    const process = spawnProcess(launch.command, args, {
       cwd,
       detached: globalThis.process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
@@ -281,7 +282,7 @@ export class V2Runtime {
                 .record({
                   owner: { provider: "opencode", kind: "helper-server" },
                   pid,
-                  command,
+                  command: launch.command,
                   args,
                 })
                 .catch((error: unknown) => {

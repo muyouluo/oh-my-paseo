@@ -166,8 +166,6 @@ test.describe("Agent profiles in the model picker", () => {
       await openAgentRoute(page, workspace);
       await expectComposerVisible(page);
       await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
-      await expect(page.getByTestId("mobile-model-page")).toBeVisible();
-      await page.getByTestId("agent-controls-settings").click();
       await expect(page.getByTestId("agent-controls-profiles")).toBeVisible();
       await expect(page.getByTestId("agent-controls-profiles-list")).toHaveCount(0);
 

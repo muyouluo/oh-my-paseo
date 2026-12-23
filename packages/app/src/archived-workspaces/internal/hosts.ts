@@ -17,7 +17,6 @@ export interface ArchivedWorkspace {
   projectKey: string | null;
   branch: string | null;
   archivedAt: Date;
-  managedWorktreePath?: string;
   /** The chat used last comes first. Empty for a workspace that never had an agent. */
   agents: ArchivedWorkspaceAgent[];
 }
@@ -41,7 +40,6 @@ export function fromPayload(
     projectKey: payload.projectId,
     branch: payload.branch,
     archivedAt: new Date(payload.archivedAt),
-    managedWorktreePath: payload.managedWorktreePath,
     agents: payload.agents,
   };
 }

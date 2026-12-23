@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, type MutableRefObject } from "react";
+import { memo, useCallback, useMemo, useSyncExternalStore, type MutableRefObject } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -13,7 +13,6 @@ import {
 } from "@/components/sidebar/empty-states";
 import { SidebarAgentListSkeleton } from "@/components/sidebar-agent-list-skeleton";
 import { resolveSidebarGroupVisibility } from "@/components/sidebar/sidebar-group-visibility";
-import { sidebarAppearance } from "@/oh-my-paseo/sidebar/appearance";
 import { sidebarGroupStyles } from "@/components/sidebar/sidebar-group-header";
 import { SidebarGroupLink, SidebarShowMoreLink } from "@/components/sidebar/sidebar-group-link";
 import { useSidebarGroupReveal } from "@/components/sidebar/sidebar-list-scroll";
@@ -37,11 +36,41 @@ import type {
   SidebarSection,
 } from "./types";
 
+const NOOP = () => {};
+const EMPTY_WATCHED_KEYS: readonly string[] = [];
 const rowKeyExtractor = (row: SidebarRowPlacement) => row.key;
 const sectionKeyExtractor = (section: SidebarSection) => section.orderKey ?? section.key;
 
+/**
+ * Resolves a section's visible rows against active selection. Sections with no hidden rows
+ * (`null` or `kind === "all"`) never subscribe to `selectionStore`; `collapsed` and `truncated`
+ * sections subscribe strictly to their hidden/overflow keys.
+ */
 function useResolvedSectionRows(rows: SectionRowVisibility | null): ResolvedSectionRows {
-  return useMemo(() => resolveSidebarGroupVisibility(rows), [rows]);
+  const stores = useSidebarModelStores();
+  const watchedKeys = useMemo(() => {
+    if (rows === null || rows.kind === "all") return EMPTY_WATCHED_KEYS;
+    const source = rows.kind === "collapsed" ? rows.hiddenItems : rows.overflowItems;
+    return source.map((row) => row.key);
+  }, [rows]);
+
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      watchedKeys.length > 0 ? stores.selectionStore.subscribeKeys(watchedKeys, listener) : NOOP,
+    [stores, watchedKeys],
+  );
+
+  const getSnapshot = useCallback(() => {
+    if (watchedKeys.length === 0) return null;
+    const activeKey = stores.selectionStore.getEffectiveKey();
+    if (activeKey !== null && watchedKeys.includes(activeKey)) {
+      return activeKey;
+    }
+    return null;
+  }, [stores, watchedKeys]);
+
+  const matchedKey = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useMemo(() => resolveSidebarGroupVisibility(rows, matchedKey), [matchedKey, rows]);
 }
 
 export interface SidebarSectionCallbacks {
@@ -197,6 +226,7 @@ function TopLevelSectionView({
       {section.header ? (
         <SidebarHeader
           header={section.header}
+          peek={resolved.leading !== null}
           onToggleFold={callbacks.onToggleFold}
           onBeforeCreateNavigate={callbacks.onBeforeCreateNavigate}
         />
@@ -306,7 +336,7 @@ function GroupSectionView({
       collapsable={false}
       role={section.accessibilityLabel ? "group" : undefined}
       accessibilityLabel={section.accessibilityLabel}
-      style={[sidebarGroupStyles.block, sidebarAppearance.group]}
+      style={sidebarGroupStyles.block}
       testID={section.testID}
     >
       {section.header ? (

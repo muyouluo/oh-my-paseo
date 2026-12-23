@@ -8,7 +8,7 @@ import { buildHostWorkspaceRoute } from "@/utils/host-routes";
 import { ARCHIVED_AGENTS_PREVIEW_LIMIT } from "@/archived-agents/limits";
 import {
   archiveAgentFromDaemon,
-  archiveAgentFromTab,
+  closeActiveAgentWithShortcut,
   createMockIdleAgent,
   expectArchivedAgentFocused,
   fetchAgentArchivedAt,
@@ -64,7 +64,7 @@ test.describe("Workspace archived agents", () => {
     await repo?.cleanup();
   });
 
-  test("archived agents come back from the header menu and Command Center", async ({ page }) => {
+  test("closed agents come back from the header menu and Command Center", async ({ page }) => {
     const nonce = randomUUID().slice(0, 6);
     const workspace = { cwd: repo.path, workspaceId };
     const quokka = await createMockIdleAgent(client, { ...workspace, title: `Quokka ${nonce}` });
@@ -78,21 +78,10 @@ test.describe("Workspace archived agents", () => {
       await closeHeaderMenu(page);
     });
 
-    await test.step("only explicit archives are listed, latest first", async () => {
-      await selectWorkspaceAgentTab(page, pelican.id);
-      await page.keyboard.press("Alt+Shift+w");
-      await expect(page.getByTestId(`workspace-tab-agent_${pelican.id}`)).toHaveCount(0);
-      expect(await fetchAgentArchivedAt(client, pelican.id)).toBeNull();
-      await page
-        .getByTestId("workspace-all-conversations")
-        .filter({ visible: true })
-        .first()
-        .click();
-      await page.getByTestId("workspace-conversation-agent_" + pelican.id).click();
-      await selectWorkspaceAgentTab(page, pelican.id);
-      await archiveAgentFromTab(page, pelican.id);
+    await test.step("closed tabs are listed latest first", async () => {
+      await closeActiveAgentWithShortcut(page, pelican.id);
       await selectWorkspaceAgentTab(page, quokka.id);
-      await archiveAgentFromTab(page, quokka.id);
+      await closeActiveAgentWithShortcut(page, quokka.id);
       await openArchivedAgentsMenu(page);
       await expectArchivedAgentsMenu(page, [quokka.title, pelican.title]);
     });

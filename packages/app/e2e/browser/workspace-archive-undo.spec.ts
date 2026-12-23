@@ -9,7 +9,6 @@ import {
   createWorktreeViaDaemon,
   openProjectViaDaemon,
 } from "../support/helpers/new-workspace";
-import { projectEquivalenceViewKey } from "../support/helpers/project-view-key";
 import { getServerId } from "../support/helpers/server-id";
 import { expectWorkspaceAbsentFromSidebar } from "../support/helpers/sidebar";
 import { buildHostAgentDetailRoute } from "@/utils/host-routes";
@@ -22,6 +21,7 @@ import {
 } from "../support/helpers/archive-tab";
 import { connectSeedClient } from "../support/helpers/seed-client";
 import { createTempGitRepo } from "../support/helpers/workspace";
+import { getWorkspaceTabTestIds } from "../support/helpers/workspace-tabs";
 import {
   archivedToast,
   archiveFromRowButton,
@@ -46,12 +46,6 @@ import {
   waitForSidebarHydration,
   waitForWorkspaceInSidebar,
 } from "../support/helpers/workspace-ui";
-
-function visibleConversationIds(page: Page) {
-  return page
-    .locator('[data-testid^="workspace-tab-agent_"]:visible')
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
-}
 
 async function clearIndexedDbDatabases(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -149,54 +143,34 @@ test.describe("Workspace archive undo", () => {
     return worktree;
   }
 
-  test("hover actions keep a long title clear without a mask or layout shift", async ({ page }) => {
-    const worktree = await seedWorktree(page, "a-long-workspace-title-that-will-be-truncated");
-    await resizeSidebarToMinimum(page);
+  test("the hover archive button overlays the title instead of narrowing it", async ({ page }) => {
+    const worktree = await seedWorktree(page, "archive-button-overlay");
 
     await page.mouse.move(0, 0);
     await expect(rowArchiveButton(page, worktree.workspaceId)).toHaveCount(0);
     const restingWidth = await workspaceTitleWidth(page, worktree.workspaceId);
 
-    const row = workspaceRow(page, worktree.workspaceId);
-    await row.hover();
-    const archive = rowArchiveButton(page, worktree.workspaceId);
-    await expect(archive).toBeVisible();
-    await expect(row.getByTestId("sidebar-workspace-trailing-scrim")).toHaveCount(0);
-    const projectKey = projectEquivalenceViewKey(worktree.projectKey);
-    const [titleBox, archiveBox, addBox, projectAddBox, chevronBox] = await Promise.all([
-      row.locator('[data-testid^="sidebar-workspace-title-"]').boundingBox(),
-      archive.boundingBox(),
-      page.getByTestId(`sidebar-new-chat-${getServerId()}:${worktree.workspaceId}`).boundingBox(),
-      page.getByTestId(`sidebar-project-add-workspace-${projectKey}`).boundingBox(),
-      page.getByTestId(`sidebar-project-chevron-${projectKey}`).boundingBox(),
-    ]);
-    if (!titleBox || !archiveBox || !addBox || !projectAddBox || !chevronBox) {
-      throw new Error("Missing workspace controls");
-    }
-    expect(archiveBox.x + archiveBox.width / 2).toBeCloseTo(
-      projectAddBox.x + projectAddBox.width / 2,
-      1,
-    );
-    expect(addBox.x + addBox.width / 2).toBeCloseTo(chevronBox.x + chevronBox.width / 2, 1);
-    expect(titleBox.width).toBeGreaterThan(0);
-    expect(titleBox.x + titleBox.width).toBeLessThan(archiveBox.x);
-    expect(archiveBox.x + archiveBox.width).toBeLessThanOrEqual(addBox.x);
-    const center = titleBox.y + titleBox.height / 2;
-    expect(archiveBox.y + archiveBox.height / 2).toBeCloseTo(center, 1);
-    expect(addBox.y + addBox.height / 2).toBeCloseTo(center, 1);
+    await workspaceRow(page, worktree.workspaceId).hover();
+    await expect(rowArchiveButton(page, worktree.workspaceId)).toBeVisible();
+    await expect(page.getByTestId("sidebar-workspace-trailing-scrim")).toBeVisible();
     expect(await workspaceTitleWidth(page, worktree.workspaceId)).toBe(restingWidth);
 
-    await expect(rowKebab(page, worktree.workspaceId)).toHaveCount(0);
+    const [buttonBox, kebabBox] = await Promise.all([
+      rowArchiveButton(page, worktree.workspaceId).boundingBox(),
+      rowKebab(page, worktree.workspaceId).boundingBox(),
+    ]);
+    if (!buttonBox || !kebabBox) throw new Error("Row actions are not laid out");
+    expect(kebabBox.x - (buttonBox.x + buttonBox.width)).toBeGreaterThanOrEqual(8);
   });
 
-  test("the archived toast sits above the footer without a permanent archive row, and only Undo presses", async ({
+  test("the archived toast sits over the sidebar's list just above the footer, and only Undo presses", async ({
     page,
   }) => {
     const worktree = await seedWorktree(page, "archive-toast-sidebar");
 
     await archiveFromRowButton(page, worktree.workspaceId);
 
-    await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
+    // The toast is anchored to the list's bottom edge, sitting right above the sidebar footer.
     const [toastBox, footerBox] = await Promise.all([
       page.getByTestId("workspace-archived-toast").boundingBox(),
       page.getByTestId("sidebar-footer").boundingBox(),
@@ -205,6 +179,7 @@ test.describe("Workspace archive undo", () => {
     expect(toastBox.x).toBeGreaterThanOrEqual(footerBox.x);
     expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(footerBox.x + footerBox.width);
     expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(footerBox.y);
+    expect(footerBox.y - (toastBox.y + toastBox.height)).toBeLessThanOrEqual(16);
 
     await expect(page.getByTestId("app-toast-message")).toHaveCSS("cursor", "auto");
     await expect(undoButton(page)).toHaveCSS("cursor", "pointer");
@@ -228,15 +203,8 @@ test.describe("Workspace archive undo", () => {
         fillers.push(repo);
         fillerProjectIds.push((await openProjectViaDaemon(client, repo.path)).projectId);
       }
-      // Pre-existing archives must not take space away from the live list.
       await openProjectViaDaemon(client, tempRepo.path);
-      const earlier = await createWorktreeViaDaemon(client, {
-        cwd: tempRepo.path,
-        slug: `archive-toast-earlier-${Date.now()}`,
-      });
-      await archiveWorkspaceFromDaemon(client, earlier.workspaceDirectory);
       const worktree = await seedWorktree(page, "archive-toast-long-list");
-      await expect(page.getByTestId("sidebar-archived-section-header")).toHaveCount(0);
 
       const resting = await scrollSidebarListToEnd(page);
       const restingEndGap = resting.listBottom - resting.rowBottoms.at(-1)!;
@@ -404,22 +372,17 @@ test.describe("Workspace archive undo", () => {
       await seedClient.archiveAgent(preArchivedAgent.id);
       await expect.poll(() => fetchAgentArchivedAt(seedClient, preArchivedAgent.id)).not.toBeNull();
       await openWorkspaceWithAgents(page, [agents[0], agents[1]]);
-      const chatIds = () => visibleConversationIds(page);
-      const tabsBefore = await chatIds();
-      expect(tabsBefore).toHaveLength(2);
+      const tabsBefore = await getWorkspaceTabTestIds(page);
 
       await archiveFromRowButton(page, worktree.workspaceId);
       // The archive has taken its agents down and now parks in teardown.
       await teardown.expectStarted();
       await undoButton(page).click();
-      const row = workspaceRow(page, worktree.workspaceId);
-      await expect(row).toBeVisible();
-      await row.click();
-      const first = page
-        .getByTestId(`workspace-tab-agent_${agents[0].id}`)
-        .filter({ visible: true });
-      await first.click({ timeout: 15_000 });
-      await expect.poll(chatIds).toEqual(tabsBefore);
+      await workspaceRow(page, worktree.workspaceId).click();
+
+      for (const agent of agents) {
+        await expect(page.getByTestId(`workspace-tab-agent_${agent.id}`).first()).toBeVisible();
+      }
       await expect(
         page.getByTestId("agent-unarchiving-callout").filter({ visible: true }),
       ).toHaveCount(1);
@@ -434,7 +397,7 @@ test.describe("Workspace archive undo", () => {
         page.getByTestId("agent-unarchiving-callout").filter({ visible: true }),
       ).toHaveCount(0);
 
-      await first.click();
+      await page.getByTestId(`workspace-tab-agent_${agents[0].id}`).first().click();
       await expect(
         page.getByTestId("agent-unarchiving-callout").filter({ visible: true }),
       ).toHaveCount(1);
@@ -476,10 +439,9 @@ test.describe("Workspace archive undo", () => {
         return win.__stopMidUndoLoadingCheck?.();
       });
       expect(sawMidUndoLoading).toBe(false);
-      // An archived chat opened for review stays open as a read-only tab.
       await expect
-        .poll(chatIds)
-        .toEqual([...tabsBefore, "workspace-tab-agent_" + preArchivedAgent.id]);
+        .poll(() => getWorkspaceTabTestIds(page))
+        .toEqual([...tabsBefore, `workspace-tab-agent_${preArchivedAgent.id}`]);
     } finally {
       teardown.release();
       await seedClient.close().catch(() => undefined);
@@ -638,7 +600,7 @@ test.describe("Workspace archive undo", () => {
           ).some(isVisible);
           if (seen.firstRevealedTabsCount === -1 && composerVisible) {
             seen.firstRevealedTabsCount = Array.from(
-              document.querySelectorAll('[data-testid^="workspace-tab-agent_"]'),
+              document.querySelectorAll('[data-testid^="workspace-tab-"]'),
             ).filter(isVisible).length;
             const stream =
               Array.from(document.querySelectorAll('[data-testid="agent-chat-scroll"]')).find(

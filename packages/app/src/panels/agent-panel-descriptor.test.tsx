@@ -57,11 +57,11 @@ describe("buildDraftPanelDescriptor", () => {
     });
 
     expect(idleDescriptor).toMatchObject({
-      label: "草稿",
-      subtitle: "草稿",
+      label: "新建智能体",
+      subtitle: "新建智能体",
     });
     expect(creatingDescriptor).toMatchObject({
-      label: "草稿",
+      label: "新建智能体",
       subtitle: "正在创建智能体",
     });
     await i18n.changeLanguage("en");
@@ -90,14 +90,6 @@ describe("shared agent descriptor", () => {
       icon: TestIcon,
       titleState: "ready",
       statusBucket: "done",
-    });
-  });
-
-  it("does not name a provider before the agent has loaded", () => {
-    expect(describeAgent({ provider: "", title: null })).toMatchObject({
-      subtitle: "Agent",
-      tooltip: "Agent",
-      icon: TestIcon,
     });
   });
 

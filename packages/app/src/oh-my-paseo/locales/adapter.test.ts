@@ -24,7 +24,7 @@ describe("client translations", () => {
   it("keeps the stock app translation intact when loading the branded fallback", () => {
     expect(upstream.onboarding.title).toBe("Welcome to Paseo");
     expect(en.onboarding.title).toBe("Welcome to Oh My Paseo");
-    expect(en.shell.commandCenter.placeholder).toContain("@agents");
+    expect(en.shell.commandCenter.placeholder).toBe(upstream.shell.commandCenter.placeholder);
     expect(en.relayDesk.title).toBe("Relay desk");
   });
 });

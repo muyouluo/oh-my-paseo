@@ -143,31 +143,6 @@ export async function resolveProviderLaunch({
   };
 }
 
-/** Match Windows discovery to the provider's PATH and per-user install directories. */
-export async function resolveProviderRuntimeLaunch(
-  defaultBinary: string,
-  runtimeSettings?: ProviderRuntimeSettings,
-  launchEnv?: ProcessEnvRecord,
-): Promise<ResolvedProviderLaunch> {
-  const launch = await resolveProviderLaunch({
-    defaultBinary,
-    commandConfig: runtimeSettings?.command,
-  });
-  if (process.platform === "win32") {
-    launch.env = createProviderEnv({ runtimeSettings, overlays: [launchEnv] });
-  }
-  return launch;
-}
-
-/** Use the same working installation as discovery without probing a lone launcher again. */
-export async function resolveWindowsProviderCommand(
-  command: string,
-  env: ProcessEnvRecord | undefined,
-): Promise<string> {
-  if (process.platform !== "win32" || /[\\/]/u.test(command)) return command;
-  return (await findExecutable(command, { env, probe: "if-ambiguous" })) ?? command;
-}
-
 export async function checkProviderLaunchAvailable(
   launch: ResolvedProviderLaunch,
   defaultBinary?: ProviderLaunchDefault,

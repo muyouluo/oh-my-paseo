@@ -131,14 +131,16 @@ export function returnFromSettings(
     ? { ...DEFAULT_RETURN_FROM_SETTINGS_DEPS, ...deps }
     : DEFAULT_RETURN_FROM_SETTINGS_DEPS;
   if (view.kind === "root") {
+    if (resolved.canOpenSidebar) {
+      resolved.openSidebar();
+      return;
+    }
     if (!resolved.navigateToLastWorkspace()) {
       // Detail pages such as a plugin's page are pushed onto Settings; replacing only the top
       // entry would leave the rest of Settings mounted underneath.
       if (resolved.canDismiss()) resolved.dismissAll();
       resolved.replace(buildNewWorkspaceRoute());
     }
-    // Restore the drawer over its workspace, never over a retained Settings route.
-    if (resolved.canOpenSidebar) resolved.openSidebar();
     return;
   }
 

@@ -58,8 +58,7 @@ export function attachSettingsRootBackGuard(input: {
     if (input.isSidebarOpen()) {
       return;
     }
-    // Let the original POP/GO_BACK remove Settings. Cancelling it leaves Settings
-    // behind the drawer and the next Android Back just reveals the same screen.
+    event.preventDefault();
     input.onOpenSidebar();
   });
 }

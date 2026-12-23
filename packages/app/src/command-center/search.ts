@@ -15,7 +15,6 @@ import {
 } from "@/archived-workspaces";
 import { createSearchSession, type SearchSession, type SearchSnapshot } from "@/search";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
-import { isAgentQuery } from "./sections";
 import type { CommandCenterInteraction } from "./interaction";
 import { availableCommandCenterTabs, resolveCommandCenterTab, type CommandCenterTab } from "./tabs";
 
@@ -71,7 +70,7 @@ const IDLE: CommandCenterArchiveSearch = {
  * workspace's archived agents, with or without a query. Actions and sub-lists never ask.
  */
 function scopeFor(view: View, context: OpenContext): CommandCenterSearchScope | null {
-  if (view.inSublist || isAgentQuery(view.tab, view.query)) return null;
+  if (view.inSublist) return null;
   const typed = view.query.trim() !== "";
   if (view.tab === "archived") {
     // Someone searching for a workspace wants it whether or not it ran in the background.

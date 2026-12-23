@@ -13,13 +13,11 @@ import { getConnectionHelloRejection } from "@/utils/test-daemon-connection";
  */
 export type PairScanState =
   | { status: "scanning" }
-  | { status: "readingImage" }
   | { status: "pairing" }
   | { status: "passwordRequired"; passwordRequired: PasswordRequiredPairing }
   | {
       status: "stopped";
       error: string | null;
-      imageFailure?: "invalid" | "unavailable";
       helloRejection?: DaemonHelloRejection | null;
       hostName?: string;
     }
@@ -30,8 +28,6 @@ export interface PairScanModel {
   subscribe: (listener: () => void) => () => void;
   /** Data from a QR code the camera saw. Only a scanning session starts an attempt. */
   scan: (data: string) => void;
-  /** User-selected images use the same confirmation and password flow as the camera. */
-  readImage: (pick: () => Promise<string[] | null>) => Promise<void>;
   /** The user asked to scan again after an attempt ended. */
   scanAgain: () => void;
   /** The user closed the password prompt, which ends the attempt. */
@@ -93,32 +89,10 @@ export function openPairScan(deps: PairScanDependencies): PairScanModel {
       };
     },
     scan(data) {
-      if (closed || state.status !== "scanning") return;
+      if (state.status !== "scanning") return;
       const link = pairingLinkFromScan(data);
       if (!link) return;
       void pair(link);
-    },
-    async readImage(pick) {
-      if (closed || state.status !== "scanning") return;
-      publish({ status: "readingImage" });
-      let codes: string[] | null;
-      try {
-        codes = await pick();
-      } catch {
-        publish({ status: "stopped", error: null, imageFailure: "unavailable" });
-        return;
-      }
-      if (closed) return;
-      if (!codes) {
-        publish({ status: "scanning" });
-        return;
-      }
-      const links = codes.map(pairingLinkFromScan).filter((link): link is string => !!link);
-      if (links.length !== 1) {
-        publish({ status: "stopped", error: null, imageFailure: "invalid" });
-        return;
-      }
-      await pair(links[0]);
     },
     scanAgain() {
       if (state.status !== "stopped") return;

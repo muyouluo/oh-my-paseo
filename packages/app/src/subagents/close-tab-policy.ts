@@ -1,7 +1,7 @@
 import type { Agent } from "@/stores/session-store";
 import { isWorkspaceRootAgent } from "./workspace-root-policy";
 
-export type CloseAgentTabPolicy = { kind: "local" } | { kind: "release-label" };
+export type CloseAgentTabPolicy = { kind: "archive-on-close" } | { kind: "layout-only" };
 
 export function resolveCloseAgentTabPolicy(
   agent:
@@ -11,13 +11,16 @@ export function resolveCloseAgentTabPolicy(
   parentAgent?: Pick<Agent, "workspaceId" | "archivedAt">,
 ): CloseAgentTabPolicy {
   if (!agent) {
-    return { kind: "local" };
+    return { kind: "archive-on-close" };
   }
-  if (agent.archivedAt != null || isWorkspaceRootAgent(agent, parentAgent)) {
-    return { kind: "local" };
+  if (agent.archivedAt != null) {
+    return { kind: "layout-only" };
   }
-  if (parentAgent?.archivedAt != null) {
-    return { kind: "local" };
+  if (isWorkspaceRootAgent(agent, parentAgent)) {
+    return { kind: "archive-on-close" };
   }
-  return { kind: "release-label" };
+  if (!parentAgent || parentAgent.archivedAt != null) {
+    return { kind: "archive-on-close" };
+  }
+  return { kind: "layout-only" };
 }

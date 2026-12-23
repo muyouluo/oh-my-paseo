@@ -9,7 +9,6 @@ import {
 } from "../support/helpers/usage-reports";
 import {
   openUsageFromItem,
-  openUsageOptions,
   refreshAllUsage,
   showUsageAs,
 } from "../support/helpers/usage-sidebar-item";
@@ -178,42 +177,6 @@ test.describe("usage settings", () => {
     expect(usage.listRequests().filter((request) => request.forceRefresh)).toEqual([
       { forceRefresh: true, reportIds: ["quota:account"] },
     ]);
-  });
-
-  test("Antigravity opt-in persists across reloads without forcing a lookup", async ({ page }) => {
-    const usage = await installUsageReportsFixture(page, {
-      lists: [
-        [
-          {
-            ...report({
-              sourceId: "antigravity",
-              sourceLabel: "Antigravity",
-              report: { status: "not_fetched" },
-            }),
-            refresh: "manual",
-          },
-        ],
-      ],
-    });
-    const open = async () => {
-      await gotoAppShell(page);
-      await openSettings(page);
-      await openSettingsHostSection(page, getServerId(), "usage");
-      await expect(page.getByTestId("usage-report-antigravity:account")).toBeVisible();
-      await openUsageOptions(page);
-    };
-    await open();
-    const toggle = page.getByRole("switch", { name: "Refresh Antigravity after a turn" });
-    await expect(page.getByTestId("usage-antigravity-after-turn")).toContainText("30 minutes");
-    await expect(toggle).not.toBeChecked();
-    await toggle.click();
-    await expect(toggle).toBeChecked();
-    await page.reload();
-    await open();
-    await expect(toggle).toBeChecked();
-    await toggle.click();
-    await expect(toggle).not.toBeChecked();
-    expect(forcedRefreshCount(usage)).toBe(0);
   });
 
   test("asks to update a host without usage support and never calls it", async ({ page }) => {

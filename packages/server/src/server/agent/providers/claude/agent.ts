@@ -100,7 +100,7 @@ import {
   type ClaudeLaunchVersionProbe,
   type ClaudeOptions,
   type ClaudeQueryFactory,
-} from "../../../../oh-my-paseo/claude-launch.js";
+} from "./query.js";
 import {
   findSteeredMessageParent,
   realClaudeRewindSdk,
@@ -179,7 +179,7 @@ import {
   checkProviderLaunchAvailable,
   createProviderEnv,
   createProviderEnvSpec,
-  resolveProviderRuntimeLaunch,
+  resolveProviderLaunch,
   type ProviderRuntimeSettings,
   type ResolvedProviderLaunch,
 } from "../../provider-launch-config.js";
@@ -2204,14 +2204,20 @@ export class ClaudeAgentClient implements AgentClient {
   }
 
   async isAvailable(): Promise<boolean> {
-    const launch = await resolveProviderRuntimeLaunch("claude", this.runtimeSettings);
+    const launch = await resolveProviderLaunch({
+      commandConfig: this.runtimeSettings?.command,
+      defaultBinary: "claude",
+    });
     const availability = await checkProviderLaunchAvailable(launch);
     return availability.available;
   }
 
   async getDiagnostic(): Promise<{ diagnostic: string }> {
     try {
-      const launch = await resolveProviderRuntimeLaunch("claude", this.runtimeSettings);
+      const launch = await resolveProviderLaunch({
+        commandConfig: this.runtimeSettings?.command,
+        defaultBinary: "claude",
+      });
       const availability = await checkProviderLaunchAvailable(launch);
       const auth = availability.available
         ? await resolveClaudeAuth(launch, availability, this.runtimeSettings)
@@ -2250,7 +2256,10 @@ export class ClaudeAgentClient implements AgentClient {
 }
 
 async function resolveClaudeBinary(runtimeSettings?: ProviderRuntimeSettings): Promise<string> {
-  const launch = await resolveProviderRuntimeLaunch("claude", runtimeSettings);
+  const launch = await resolveProviderLaunch({
+    commandConfig: runtimeSettings?.command,
+    defaultBinary: "claude",
+  });
   const availability = await checkProviderLaunchAvailable(launch);
   if (availability.available) {
     return availability.resolvedPath ?? launch.command;
@@ -2322,7 +2331,10 @@ export async function resolveClaudeCodeVersion(
 async function resolveInstalledClaude(
   runtimeSettings: ProviderRuntimeSettings | undefined,
 ): Promise<{ executable: string; args: string[] } | null> {
-  const launch = await resolveProviderRuntimeLaunch("claude", runtimeSettings);
+  const launch = await resolveProviderLaunch({
+    commandConfig: runtimeSettings?.command,
+    defaultBinary: "claude",
+  });
   const availability = await checkProviderLaunchAvailable(launch);
   if (!availability.available) return null;
   return { executable: availability.resolvedPath ?? launch.command, args: [...launch.args] };

@@ -192,7 +192,7 @@ import { createRelayRuntime, type RelayRuntime } from "./relay-runtime.js";
 import { admitSecuredRelaySocket } from "./websocket/secure-relay-ingress.js";
 import type { PushNotifications, PushNotificationSender } from "./push/index.js";
 import { getOrCreateServerId } from "./server-id.js";
-import { readForkRevision, resolveDaemonVersion } from "./daemon-version.js";
+import { resolveDaemonVersion } from "./daemon-version.js";
 import type { AgentClient, AgentProvider } from "./agent/agent-sdk-types.js";
 import type {
   AgentProfile,
@@ -408,7 +408,6 @@ export interface PaseoDaemonConfig {
   mcpEnabled?: boolean;
   mcpInjectIntoAgents?: boolean;
   usageEnabled?: boolean;
-  antigravityUsageAfterTurn?: boolean;
   browserToolsEnabled?: boolean;
   git?: {
     maxProcessesPerSecond: number;
@@ -607,10 +606,7 @@ function createInitialMutableDaemonConfig(config: ResolvedDaemonSettings): Mutab
     ...(config.providerCatalogRefreshTimeoutMs !== undefined
       ? { catalogRefreshTimeoutMs: config.providerCatalogRefreshTimeoutMs }
       : {}),
-    usage: {
-      enabled: config.usageEnabled !== false,
-      antigravityAfterTurn: config.antigravityUsageAfterTurn === true,
-    },
+    usage: { enabled: config.usageEnabled !== false },
     // COMPAT(legacyToolsConfig): added in v0.18.2, keep legacy field synced for older clients.
     browserTools: { enabled: tools.groups.browser },
     providers,
@@ -723,7 +719,6 @@ async function assemblePaseoDaemon({
   const bootstrapStart = performance.now();
   const elapsed = () => `${(performance.now() - bootstrapStart).toFixed(0)}ms`;
   const daemonVersion = config.daemonVersion ?? resolveDaemonVersion(import.meta.url);
-  const ohMyPaseoRevision = await readForkRevision();
   const initialMutableConfig = createInitialMutableDaemonConfig(config);
   const speechService =
     dependencies.speechService ??
@@ -767,7 +762,6 @@ async function assemblePaseoDaemon({
   const tunnelManager = new TunnelManager({ logger });
   const pluginRuntime: PluginService = new PluginService(logger, daemonConfigStore, daemonVersion, {
     tunnelManager,
-    antigravityUsageDirectory: path.join(config.paseoHome, "cache", "antigravity-usage"),
     usageAgents: {
       hasAgent: (id) => agentManager.getAgent(id) !== null,
       usageSession: (id) => agentManager.usageSession(id),
@@ -1000,7 +994,6 @@ async function assemblePaseoDaemon({
       serverId,
       hostname: getHostName(),
       version: daemonVersion,
-      ohMyPaseoRevision,
       ...(machineKind ? { machineKind } : {}),
       listen: formatListenTarget(boundListenTarget ?? listenTarget),
       passwordConfigured: passwordStatus.configured,
@@ -1227,19 +1220,6 @@ async function assemblePaseoDaemon({
     pluginRuntime.subscribeProviderRegistrations(syncPluginProviders);
   const unsubscribeObservedUsage = agentManager.onUsageObserved((agentId, observation) =>
     pluginRuntime.observeUsage(agentId, observation),
-  );
-  const unsubscribeTurnUsage = agentManager.subscribe(
-    (event) => {
-      if (
-        event.type === "agent_stream" &&
-        event.event.type === "turn_completed" &&
-        event.event.provider === "antigravity" &&
-        !event.event.turnId?.startsWith("command-")
-      ) {
-        pluginRuntime.refreshAntigravityAfterTurn(event.agentId);
-      }
-    },
-    { replayState: false },
   );
 
   const detachAgentStoragePersistence = attachAgentStoragePersistence(
@@ -2285,7 +2265,6 @@ async function assemblePaseoDaemon({
               daemonConfigStore,
               mcpBaseUrl,
               {
-                ohMyPaseoRevision,
                 getAllowedOrigins: () => allowedOrigins,
                 getHostnames: () => configuredHostnames,
                 daemonStatusRpc: dependencies.serverFeatureOverrides?.daemonStatusRpc,
@@ -2449,7 +2428,6 @@ async function assemblePaseoDaemon({
       await mcpServer.stop().catch(() => undefined);
       await tunnelManager.closeAll().catch(() => undefined);
       unsubscribeObservedUsage();
-      unsubscribeTurnUsage();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       await pluginRuntime.stopAllPlugins().catch(() => undefined);
@@ -2484,7 +2462,6 @@ async function assemblePaseoDaemon({
       // they serve has been closed, further down.
       unsubscribePluginProviders();
       unsubscribeObservedUsage();
-      unsubscribeTurnUsage();
       unsubscribeRunningAgentInvalidation();
       runningAgentCwdById.clear();
       unsubscribeServiceTunnelStatus();

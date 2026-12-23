@@ -45,13 +45,12 @@ export async function expectPhoneMoreRows(page: Page, names: readonly string[]):
   await expect(phoneMoreSheet(page).getByRole("menuitem")).toHaveText([...names]);
 }
 
-/** The phone's More menu opens the archive bin on conversations. Switch to workspaces. */
-export async function openArchivedWorkspacesFromPhoneMore(page: Page): Promise<void> {
-  await chooseFromPhoneMore(page, "Archive");
-  await expect(page.getByTestId("archive-bin")).toBeVisible();
-  const tab = page.getByTestId("archive-workspaces");
-  await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+/** Archived opens from More as the Command Center's Archived list. */
+export async function openArchivedFromPhoneMore(page: Page): Promise<Locator> {
+  await chooseFromPhoneMore(page, "Archived");
+  const panel = page.getByTestId("command-center-panel");
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 /** The phone list's visible parts named by `testIDs` read in exactly this order, top to bottom. */

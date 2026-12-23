@@ -1,5 +1,4 @@
 import { test, expect, type Page } from "../support/fixtures";
-import { openWorkspaceSidebarKebab } from "../support/helpers/sidebar";
 import { gotoAppShell } from "../support/helpers/app";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { openAgentRoute } from "../support/helpers/mock-agent";
@@ -18,8 +17,16 @@ function workspaceRenameInputTestId(workspaceId: string): string {
   return `sidebar-workspace-rename-input-${getServerId()}:${workspaceId}`;
 }
 
-async function chooseRenameFromMenu(page: Page, workspaceId: string): Promise<void> {
-  const serverId = await openWorkspaceSidebarKebab(page, workspaceId);
+async function chooseRenameFromKebab(page: Page, workspaceId: string): Promise<void> {
+  const serverId = getServerId();
+  const row = page.getByTestId(workspaceRowTestId(workspaceId));
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.hover();
+
+  const kebab = page.getByTestId(`sidebar-workspace-kebab-${serverId}:${workspaceId}`);
+  await expect(kebab).toBeVisible({ timeout: 10_000 });
+  await kebab.click();
+
   const renameItem = page.getByTestId(`sidebar-workspace-menu-rename-${serverId}:${workspaceId}`);
   await expect(renameItem).toBeVisible({ timeout: 10_000 });
   await renameItem.click();
@@ -82,7 +89,7 @@ test.describe("Sidebar workspace rename", () => {
       });
       const restingBox = await rowBox(page, workspace.workspaceId);
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
       await expect(input).toBeFocused();
       await expect(input).toBeEditable();
@@ -128,7 +135,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await page.keyboard.type("Discarded title");
       await page.keyboard.press("Escape");
@@ -136,7 +143,7 @@ test.describe("Sidebar workspace rename", () => {
       await expect(row).toContainText("main");
       await expect(row).not.toContainText("Discarded title");
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       // Clicking inside the field places the caret; it does not press the row underneath.
       await input.click();
@@ -163,7 +170,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await page.keyboard.type("Held title");
       // The daemon answers the rename before it pushes the renamed workspace.
@@ -195,7 +202,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("main");
 
@@ -222,7 +229,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await renameFromAnotherClient(page, gate, workspace, "External title");
 
@@ -252,7 +259,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await renameFromAnotherClient(page, gate, workspace, "External title");
 
@@ -263,7 +270,7 @@ test.describe("Sidebar workspace rename", () => {
       await expect(row).toContainText("External title");
 
       // The row is a row again: its menu opens and renames.
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
     } finally {
       await workspace.cleanup();
@@ -280,7 +287,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await input.fill("Submitted title");
 
@@ -323,7 +330,7 @@ test.describe("Sidebar workspace rename", () => {
       const row = page.getByTestId(workspaceRowTestId(workspace.workspaceId));
       const input = page.getByTestId(workspaceRenameInputTestId(workspace.workspaceId));
 
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
       await input.fill("Submitted title");
 
@@ -341,7 +348,7 @@ test.describe("Sidebar workspace rename", () => {
       await workspace.client.setWorkspaceTitle(workspace.workspaceId, "Later title");
       await expect(input).toHaveCount(0);
       await expect(row).toContainText("Later title");
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
       await expect(input).toBeFocused();
     } finally {
       await workspace.cleanup();
@@ -354,7 +361,7 @@ test.describe("Sidebar workspace rename", () => {
     try {
       await page.setViewportSize({ width: 800, height: 800 });
       await gotoAppShell(page);
-      await chooseRenameFromMenu(page, workspace.workspaceId);
+      await chooseRenameFromKebab(page, workspace.workspaceId);
 
       const input = page.getByTestId(workspaceRenameModalTestId(workspace.workspaceId, "input"));
       await expect(input).toBeVisible({ timeout: 10_000 });

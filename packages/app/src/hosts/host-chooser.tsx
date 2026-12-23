@@ -1,5 +1,4 @@
 import { useOverlayRegistration, type KeyboardInputEvent } from "@/keyboard";
-import { useTranslation } from "react-i18next";
 import { useOpenAddHost } from "@/hosts/add-host";
 import { Modal } from "@/components/ui/modal";
 import { createElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -65,7 +64,6 @@ function matchesHostQuery(host: HostProfile, query: string): boolean {
 }
 
 export function useHostChooser() {
-  const { t } = useTranslation();
   const openAddHost = useOpenAddHost();
   const hosts = useHosts();
   const localServerId = useLocalDaemonServerId();
@@ -92,14 +90,14 @@ export function useHostChooser() {
       }
 
       open({
-        title: input.title ?? t("newWorkspace.tooltips.host"),
+        title: input.title ?? "Choose host",
         serverIds: availableHosts.map((host) => host.serverId),
         onChooseHost: input.onChooseHost,
         onDismiss: input.onDismiss,
       });
       return true;
     },
-    [hosts, localServerId, open, openAddHost, t],
+    [hosts, localServerId, open, openAddHost],
   );
 }
 
@@ -172,7 +170,6 @@ function HostChooserRow({
 }
 
 export function HostChooserModal() {
-  const { t } = useTranslation();
   const hosts = useHosts();
   const request = useHostChooserStore((state) => state.request);
   const close = useHostChooserStore((state) => state.close);
@@ -318,7 +315,7 @@ export function HostChooserModal() {
                   ref={inputRef}
                   value={query}
                   onChangeText={handleQueryChange}
-                  placeholder={t("sidebar.host.searchPlaceholder")}
+                  placeholder="Search hosts..."
                   clearAccessibilityLabel="Clear search"
                   fullWidth
                   role={isWeb ? "combobox" : undefined}
@@ -337,7 +334,7 @@ export function HostChooserModal() {
               showsVerticalScrollIndicator={false}
             >
               {options.length === 0 ? (
-                <Text style={styles.emptyText}>{t("workbench.noHostsFound")}</Text>
+                <Text style={styles.emptyText}>No matching hosts</Text>
               ) : null}
               {renderedOptionRows}
             </ScrollView>

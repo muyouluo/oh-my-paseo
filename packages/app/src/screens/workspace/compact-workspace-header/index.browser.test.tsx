@@ -36,7 +36,6 @@ it("updates compact header actions on panel changes without rendering the worksp
         isRouteFocused={focused}
         isCompact={compact}
         serverId="test"
-        workspaceId="workspace"
         isLoading={false}
         title="Workspace"
         subtitle="Project"

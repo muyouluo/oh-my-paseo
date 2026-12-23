@@ -70,10 +70,6 @@ export type WorkspaceArchiveRunResult = ArchivedWorkspaceResult | BlockedWorkspa
 
 export interface WorkspaceArchiveRequest {
   scope: ArchiveScope;
-  // A checked archive keeps the backing directory, even when this is its last workspace.
-  preserveDirectory?: boolean;
-  // Revalidate the preview under the backing gate, after plugin checks and before mutation.
-  checkImpact?: () => Promise<void>;
   force?: boolean;
   requestId: string;
   actorAgentId?: string;
@@ -287,7 +283,6 @@ export function createWorkspaceArchive(
       // Run the safety check phase inside the lane and backing gate before any mutation.
       if (!request.force) {
         const willDispose =
-          !request.preserveDirectory &&
           target.backing !== null &&
           target.backing.ownedByPaseo &&
           (await isBackingUnreferenced(
@@ -320,11 +315,6 @@ export function createWorkspaceArchive(
         }
       }
 
-      if (request.checkImpact) {
-        await request.checkImpact();
-        checkpoint();
-      }
-
       await stopWorkspaceSetups(dependencies, target.setupWorkspaceIds, request.requestId);
       checkpoint();
 
@@ -353,7 +343,7 @@ export function createWorkspaceArchive(
         );
         checkpoint();
 
-        if (!request.preserveDirectory && target.backing !== null) {
+        if (target.backing !== null) {
           const removal = await disposeBackingAfterRecordArchive({
             backing: target.backing,
             dependencies,

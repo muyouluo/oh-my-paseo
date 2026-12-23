@@ -4638,7 +4638,6 @@ test("archiving the last workspace emits a remove carrying the now-empty project
       projectId: project.projectId,
       projectDisplayName: "repo",
       projectCustomName: null,
-      projectAppearance: {},
       projectCustomIconRevision: null,
       projectRootPath: REPO_CWD,
       projectKind: "git",
@@ -11131,7 +11130,7 @@ test("workspace auto-name keeps a manual title written before the scheduled titl
   }
 });
 
-test("directory workspace keeps the local prompt title without model generation", async () => {
+test("workspace auto-name replaces the unchanged prompt title", async () => {
   vi.useFakeTimers();
   const workspace = createPersistedWorkspaceRecord({
     workspaceId: "ws-prompt-title",
@@ -11174,13 +11173,14 @@ test("directory workspace keeps the local prompt title without model generation"
     });
     await vi.runAllTimersAsync();
 
-    expect(stored.get(workspace.workspaceId)?.title).toBe("Fix login bug");
+    expect(stored.get(workspace.workspaceId)?.title).toBe("Generated login fix");
   } finally {
     vi.useRealTimers();
   }
 });
 
-test.each([false, true])("nested worktree with explicit title %s", async (preserveTitle) => {
+test("workspace auto-name uses the backing root for a nested worktree", async () => {
+  vi.useFakeTimers();
   const tempDir = realpathSync(mkdtempSync(path.join(tmpdir(), "workspace-auto-name-rejected-")));
   const repoDir = path.join(tempDir, "repo");
   mkdirSync(repoDir);
@@ -11246,10 +11246,7 @@ test.each([false, true])("nested worktree with explicit title %s", async (preser
     logger: asSessionLogger(createTestLogger()),
     generateWorkspaceName: async () => {
       generateCalls += 1;
-      return {
-        title: "Generated title",
-        branch: preserveTitle ? "fix-checkout" : "Invalid Branch Name",
-      };
+      return { title: "Generated Invalid Branch Title", branch: "Invalid Branch Name" };
     },
   });
 
@@ -11257,21 +11254,20 @@ test.each([false, true])("nested worktree with explicit title %s", async (preser
     workspaceAutoName.scheduleForWorktree({
       workspace,
       firstAgentContext: { prompt: "Fix checkout title" },
-      preserveTitle,
     });
-    await vi.waitFor(() => expect(emittedCwds).toEqual([workspaceCwd]), { timeout: 10_000 });
+    await vi.runAllTimersAsync();
+    await vi.waitFor(() => expect(emittedCwds).toEqual([workspaceCwd]));
 
     expect(generateCalls).toBe(1);
-    const expectedBranch = preserveTitle ? "fix-checkout" : "placeholder-branch";
     expect(stored.get(workspace.workspaceId)).toMatchObject({
-      title: preserveTitle ? "Fix checkout title" : "Generated title",
-      branch: expectedBranch,
+      title: "Generated Invalid Branch Title",
+      branch: "placeholder-branch",
     });
     expect(
       execFileSync("git", ["branch", "--show-current"], { cwd: repoDir, stdio: "pipe" })
         .toString()
         .trim(),
-    ).toBe(expectedBranch);
+    ).toBe("placeholder-branch");
     expect(await readPaseoWorktreeMetadata(repoDir)).toMatchObject({
       version: 2,
       firstAgentBranchAutoName: {
@@ -11279,9 +11275,10 @@ test.each([false, true])("nested worktree with explicit title %s", async (preser
         placeholderBranchName: "placeholder-branch",
       },
     });
-    expect(gitMutations).toEqual(preserveTitle ? ["rename-branch"] : []);
+    expect(gitMutations).toEqual([]);
     expect(emittedCwds).toEqual([workspaceCwd]);
   } finally {
+    vi.useRealTimers();
     rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
@@ -11349,7 +11346,7 @@ test("checkout.rename_branch.request renames the branch without a denormalized b
   expect(persisted?.title).toBe("Refactor auth flow");
 });
 
-test("directory workspace creation does not send inline images for naming", async () => {
+test("workspace creation includes inline image count in the naming context", async () => {
   const generateWorkspaceName = vi.fn(async () => null);
   const session = createSessionForWorkspaceTests({ generateWorkspaceName });
   await session.handleMessage({
@@ -11362,34 +11359,11 @@ test("directory workspace creation does not send inline images for naming", asyn
       images: [{ mimeType: "image/png", data: "c2NyZWVuc2hvdA==" }],
     },
   });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(generateWorkspaceName).not.toHaveBeenCalled();
-});
-
-test("a directory title matching the first prompt line skips automatic naming", async () => {
-  const emitted: SessionOutboundMessage[] = [];
-  const generateWorkspaceName = vi.fn(async () => ({ title: "Generated", branch: null }));
-  const session = createSessionForWorkspaceTests({
-    onMessage: (message) => emitted.push(message),
-    generateWorkspaceName,
-  });
-  vi.useFakeTimers();
-  try {
-    await session.handleMessage({
-      type: "workspace.create.request",
-      requestId: "explicit-title",
-      source: { kind: "directory", path: REPO_CWD },
-      title: "  首页改版  ",
-      firstAgentContext: { prompt: "首页改版\n调整布局" },
-    });
-    await vi.runAllTimersAsync();
-    expect(findByType(emitted, "workspace.create.response")?.payload.workspace?.title).toBe(
-      "首页改版",
-    );
-    expect(generateWorkspaceName).not.toHaveBeenCalled();
-  } finally {
-    vi.useRealTimers();
-  }
+  await expect
+    .poll(() => generateWorkspaceName.mock.calls)
+    .toContainEqual([
+      expect.objectContaining({ firstAgentContext: expect.objectContaining({ imageCount: 1 }) }),
+    ]);
 });
 
 test("workspace.create.response persists the first prompt as the initial title", async () => {
@@ -13531,7 +13505,6 @@ test("managed_directory creation allocates $PASEO_HOME/workspaces/<id>, launches
       projectKind: null,
       workspaceKind: "directory",
       workspaceDirectory: expectedDir,
-      title: "Explore an API bug",
     });
     expect(statSync(expectedDir).isDirectory()).toBe(true);
     expect(createdAgents).toHaveLength(1);
@@ -13539,9 +13512,7 @@ test("managed_directory creation allocates $PASEO_HOME/workspaces/<id>, launches
       cwd: expectedDir,
       workspaceId: createdWorkspace.id,
     });
-    // Projectless directories follow the same first-line naming policy as project directories.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(generateWorkspaceName).not.toHaveBeenCalled();
+    await expect.poll(() => generateWorkspaceName.mock.calls.length).toBe(1);
     expect(projects.size).toBe(1);
 
     // Query workspaces & agents from both capable and legacy sources.

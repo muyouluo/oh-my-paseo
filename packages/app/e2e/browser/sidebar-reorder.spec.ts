@@ -25,14 +25,20 @@ async function pressProjectRow(rows: Locator) {
 }
 
 async function pressWorkspaceRow(rows: Locator) {
-  const row = rows.first();
-  await expect(row.locator('[data-testid^="sidebar-workspace-archive-button-"]')).toBeVisible();
-  const background = () => row.evaluate((element) => getComputedStyle(element).backgroundColor);
-  const hoverColor = await background();
+  const solidScrimStop = rows
+    .nth(0)
+    .getByTestId("sidebar-workspace-trailing-scrim")
+    .locator("stop")
+    .nth(1);
+  const hoverScrimColor = await solidScrimStop.getAttribute("stop-color");
   await rows.page().mouse.down();
-  await expect.poll(background).not.toBe(hoverColor);
+  await expect.poll(() => solidScrimStop.getAttribute("stop-color")).not.toBe(hoverScrimColor);
 }
 
+/**
+ * A press that opens the row. In a folded group led by the open workspace, that row leaves the
+ * lead and the pressed row can move out from under the pointer, so its hover paint is no signal.
+ */
 async function pressOpensWorkspaceRow(rows: Locator) {
   await rows.page().mouse.down();
   await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -52,10 +58,10 @@ async function quickDragFirstRowAfterSecond(
   const target = { x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 };
 
   await page.mouse.move(source.x, source.y);
-  const archive = rows.first().locator('[data-testid^="sidebar-workspace-archive-button-"]');
+  const trailingScrim = rows.nth(0).getByTestId("sidebar-workspace-trailing-scrim");
   await pressRow(rows);
   await page.mouse.move(source.x, source.y + 7);
-  await expect(archive).toHaveCount(0);
+  await expect(trailingScrim).toHaveCount(0);
   await page.mouse.move(target.x, target.y, { steps: 4 });
   await finishSidebarDrag(page);
 
@@ -106,7 +112,7 @@ test("projects and pinned chats reorder while ordinary workspaces stay newest fi
     const firstProjectTestId = `sidebar-project-row-${projectEquivalenceViewKey(firstProject.projectKey)}`;
     const secondProjectTestId = `sidebar-project-row-${projectEquivalenceViewKey(secondProject.projectKey)}`;
     await quickDragFirstRowAfterSecond(
-      page.getByTestId(firstProjectTestId).or(page.getByTestId(secondProjectTestId)),
+      page.locator(`[data-testid="${firstProjectTestId}"], [data-testid="${secondProjectTestId}"]`),
       pressProjectRow,
     );
     const firstWorkspaceTestId = `sidebar-workspace-row-${getServerId()}:${firstProject.workspaceId}`;
@@ -447,7 +453,7 @@ async function openWorkspaceRow(page: Page, workspaceId: string) {
   await expect(page).toHaveURL(new RegExp(`/workspace/${workspaceId}`));
 }
 
-test("Show less hides the selected overflow row without changing its route or sort position", async ({
+test("collapsed groups lead with the open workspace instead of hiding it behind Show more", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -461,18 +467,16 @@ test("Show less hides the selected overflow row without changing its route or so
     await revealWorkspaces(group, "Show 5 more");
     await openWorkspaceRow(page, ids[9]!);
     await expectWorkspaceOrder(rows, ids);
-    const route = page.url();
     await revealWorkspaces(group, "Show less");
-    await expectWorkspaceOrder(rows, ids.slice(0, 7));
-    await expect(page).toHaveURL(route);
-    await reconnectSidebar(page);
-    await expectWorkspaceOrder(rows, ids.slice(0, 7));
-    await revealWorkspaces(group, "Show 5 more");
-    await expectWorkspaceOrder(rows, ids);
+    await expectWorkspaceOrder(rows, [ids[9]!, ...ids.slice(0, 7)]);
     await expect(
       page.getByTestId(`sidebar-workspace-row-${getServerId()}:${ids[9]!}`),
     ).toHaveAttribute("aria-selected", "true");
-    await revealWorkspaces(group, "Show less");
+    await reconnectSidebar(page);
+    await expectWorkspaceOrder(rows, [ids[9]!, ...ids.slice(0, 7)]);
+    await expect(
+      page.getByTestId(`sidebar-workspace-row-${getServerId()}:${ids[9]!}`),
+    ).toHaveAttribute("aria-selected", "true");
     await openWorkspaceRow(page, ids[2]!);
     await expectWorkspaceOrder(rows, ids.slice(0, 7));
     await expect(
@@ -483,7 +487,9 @@ test("Show less hides the selected overflow row without changing its route or so
   }
 });
 
-test("a Manual drag after Show less keeps the hidden workspace's saved place", async ({ page }) => {
+test("a Manual drag in a collapsed group keeps the open workspace's saved place", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   const { seed, ids } = await seedCompactProject();
   try {
@@ -502,8 +508,12 @@ test("a Manual drag after Show less keeps the hidden workspace's saved place", a
     await toggle.click();
     await openWorkspaceRow(page, ids[9]!);
     await toggle.click();
-    await expectWorkspaceOrder(rows, ids.slice(0, 7));
+    await expectWorkspaceOrder(rows, [ids[9]!, ...ids.slice(0, 7)]);
+    // Where the list sits decides whether the grabbed row stays under the pointer once the
+    // promoted row leaves; start from the top rather than wherever the clicks above scrolled it.
     await scrollLiveList(page, "top");
+    // Grabbing a row opens it on mouse-down, so the promoted workspace returns to its saved place
+    // and the dragged row, already inside the first seven, is the open one.
     await quickDragFirstRowAfterSecond(
       workspaceRows(page, [ids[0]!, ids[1]!]),
       pressOpensWorkspaceRow,

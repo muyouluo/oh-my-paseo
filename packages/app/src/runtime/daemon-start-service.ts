@@ -3,7 +3,6 @@ import {
   startDesktopDaemon,
   type DesktopDaemonStatus,
 } from "@/desktop/daemon/desktop-daemon";
-import { isLoopbackEndpoint } from "@/hosts/connection-display";
 import { connectionFromListen } from "@/types/host-connection";
 import type { HostRuntimeStore } from "@/runtime/host-runtime";
 
@@ -22,37 +21,6 @@ export interface DaemonStartServiceDeps {
   getDesktopDaemonStatus?: () => Promise<DesktopDaemonStatus>;
 }
 
-async function refreshManagedPort(
-  store: DaemonConnectionStore,
-  host: ReturnType<DaemonConnectionStore["getHosts"]>[number],
-  daemon: DesktopDaemonStatus,
-  serverId: string,
-  listenAddress: string,
-) {
-  const connection = connectionFromListen(listenAddress);
-  // A managed daemon may have a new OS-assigned port after a restart.
-  // Leave explicitly configured routes and externally started daemons alone.
-  const previous = host.connections[0];
-  if (
-    daemon.ownedByDesktop &&
-    daemon.desktopManaged &&
-    host.connections.length === 1 &&
-    previous?.type === "directTcp" &&
-    !previous.useTls &&
-    isLoopbackEndpoint(previous.endpoint) &&
-    connection?.type === "directTcp" &&
-    isLoopbackEndpoint(connection.endpoint) &&
-    previous.id !== connection.id
-  ) {
-    await store.upsertConnectionFromListen({
-      listenAddress,
-      serverId,
-      hostname: daemon.hostname,
-      replaceConnectionId: previous.id,
-    });
-  }
-}
-
 export async function upsertDesktopDaemonConnection(
   store: DaemonConnectionStore,
   daemon: DesktopDaemonStatus,
@@ -65,11 +33,7 @@ export async function upsertDesktopDaemonConnection(
   const existing = store.getHosts().find((host) => host.serverId === serverId);
   const connection = connectionFromListen(listenAddress);
   if (existing) {
-    if (!daemon.ownerEndpoint) {
-      await refreshManagedPort(store, existing, daemon, serverId, listenAddress);
-      return { ok: true };
-    }
-    if (!connection) return { ok: true };
+    if (!daemon.ownerEndpoint || !connection) return { ok: true };
     const alreadyPreferred =
       existing.preferredConnectionId === connection.id &&
       existing.connections.some((c) => c.id === connection.id);

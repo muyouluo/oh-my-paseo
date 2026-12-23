@@ -58,7 +58,6 @@ const pinnedTheme = {
   fontWeight: {
     normal: "400",
     medium: "500",
-    semibold: lightTheme.fontWeight.semibold,
   },
   borderRadius: {
     base: 4,

@@ -29,9 +29,7 @@ afterEach(() => {
 
 async function mountHeader(props: {
   collapsed: boolean;
-  chevron?: "afterTitle" | "trailing" | "only";
-  onToggle?: () => void;
-  actions?: React.ReactNode;
+  chevron?: "afterTitle" | "trailing";
   compact?: boolean;
   testID: string;
 }): Promise<HTMLDivElement> {
@@ -49,8 +47,7 @@ async function mountHeader(props: {
         <SidebarSectionHeader
           title="Workspaces"
           collapsed={props.collapsed}
-          onToggle={props.onToggle ?? noop}
-          actions={props.actions}
+          onToggle={noop}
           ruled={false}
           showRule={false}
           chevron={props.chevron}
@@ -68,41 +65,6 @@ function centerY(rect: DOMRect): number {
 }
 
 describe("SidebarSectionHeader chevron alignment", () => {
-  it.each([true, false])(
-    "keeps the icon-only fold button separate from the switcher (collapsed=%s)",
-    async (collapsed) => {
-      const onToggle = vi.fn();
-      const onSwitch = vi.fn();
-      const host = await mountHeader({
-        collapsed,
-        testID: "fold",
-        chevron: "only",
-        onToggle,
-        actions: (
-          <button type="button" data-testid="switcher" onClick={onSwitch}>
-            Switch view
-          </button>
-        ),
-      });
-      const fold = host.querySelector<HTMLElement>('[data-testid="fold"]')!;
-      const switcher = host.querySelector<HTMLButtonElement>("[data-testid=switcher]")!;
-      expect(fold.getAttribute("aria-label")).toBe("Workspaces");
-      expect(fold.getAttribute("aria-expanded")).toBe(String(!collapsed));
-      expect(host.querySelector('[data-testid="fold-title"]')).toBeNull();
-      expect(
-        host.querySelector('[data-testid="fold-chevron"] [data-icon]')?.getAttribute("data-icon"),
-      ).toBe(collapsed ? "ChevronRight" : "ChevronDown");
-      expect(fold.getBoundingClientRect().right).toBeLessThanOrEqual(
-        switcher.getBoundingClientRect().left,
-      );
-      act(() => switcher.click());
-      expect(onSwitch).toHaveBeenCalledOnce();
-      expect(onToggle).not.toHaveBeenCalled();
-      act(() => fold.click());
-      expect(onToggle).toHaveBeenCalledOnce();
-    },
-  );
-
   it("applies the +1pt optical vertical nudge to the afterTitle chevron for both ChevronDown and ChevronRight", async () => {
     for (const [collapsed, expectedIcon] of [
       [false, "ChevronDown"],

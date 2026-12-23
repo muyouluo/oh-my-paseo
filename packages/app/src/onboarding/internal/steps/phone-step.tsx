@@ -6,7 +6,6 @@ import { AppleIcon } from "@/components/icons/apple-icon";
 import { GooglePlayIcon } from "@/components/icons/google-play-icon";
 import { Button } from "@/components/ui/button";
 import { WaysToConnect } from "@/devices";
-import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { ICON_SIZE } from "@/styles/theme";
 import { openExternalUrl } from "@/utils/open-external-url";
 
@@ -26,8 +25,6 @@ export function PhoneStep({ serverId }: { serverId: string }) {
   const { t } = useTranslation();
   const openAppStore = useCallback(() => openUrl(APP_STORE_URL), []);
   const openPlayStore = useCallback(() => openUrl(PLAY_STORE_URL), []);
-
-  if (isOhMyPaseoBuild) return <WaysToConnect serverId={serverId} />;
 
   return (
     <View style={styles.container}>

@@ -1,4 +1,3 @@
-import { managedArchivePath } from "../../workspace-archive-safety.js";
 import type { ArchivedWorkspacePayload } from "../../messages.js";
 import type { AgentStorage, StoredAgentRecord } from "../../agent/agent-storage.js";
 import {
@@ -92,11 +91,11 @@ export async function agentsOfWorkspaces(
   return agents;
 }
 
-export async function toArchivedWorkspacePayload(input: {
+export function toArchivedWorkspacePayload(input: {
   workspace: ArchivedRecord;
   projectName: string | null;
   agents: readonly StoredAgentRecord[];
-}): Promise<ArchivedWorkspacePayload> {
+}): ArchivedWorkspacePayload {
   return {
     workspaceId: input.workspace.workspaceId,
     projectId: input.workspace.projectId,
@@ -104,7 +103,6 @@ export async function toArchivedWorkspacePayload(input: {
     name: resolveWorkspaceDisplayName(input.workspace),
     branch: input.workspace.branch,
     archivedAt: input.workspace.archivedAt,
-    managedWorktreePath: await managedArchivePath(input.workspace),
     agents: input.agents.map((agent) => ({
       id: agent.id,
       title: agent.title ?? null,

@@ -79,7 +79,7 @@ export async function listArchivedWorkspaces({
     const latest = agents.slice(0, 1);
     const matched = match.agents.filter((agent) => agent !== latest[0]);
     workspaces.push(
-      await toArchivedWorkspacePayload({
+      toArchivedWorkspacePayload({
         workspace,
         projectName,
         agents: [...latest, ...matched.slice(0, MATCHED_AGENT_LIMIT)],

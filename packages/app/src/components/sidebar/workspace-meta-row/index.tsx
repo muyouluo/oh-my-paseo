@@ -5,7 +5,6 @@ import { Text, View, type GestureResponderEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Folder from "lucide-react-native/icons/folder";
-import { ProjectIconImage } from "@/components/project-icon-image";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import Globe from "lucide-react-native/icons/globe";
 import {
@@ -70,7 +69,6 @@ const dangerMapping = (theme: Theme) => ({ color: theme.colors.statusDanger });
 export function WorkspaceMetaRow({
   currentBranch,
   projectName,
-  projectIconDataUri,
   hostBadge,
   prHint,
   serviceSummary,
@@ -79,7 +77,6 @@ export function WorkspaceMetaRow({
 }: {
   currentBranch: string | null;
   projectName: string | null;
-  projectIconDataUri?: string | null;
   hostBadge: HostBadgeModel | null;
   prHint: PrHint | null;
   serviceSummary: WorkspaceServiceSummary | null;
@@ -91,7 +88,6 @@ export function WorkspaceMetaRow({
   const items = selectMetaRowItems({
     currentBranch,
     projectName,
-    projectIconDataUri,
     hasHostBadge: hostBadge !== null,
     prHint,
     serviceSummary,
@@ -156,8 +152,11 @@ function MetaItemNode({
   /** First on the line, so this item's ink sets the rail the title above it already uses. */
   leading: boolean;
 }): ReactNode {
-  if (item.kind === "branch" || item.kind === "project") {
-    return <IdentityItem {...item} />;
+  if (item.kind === "branch") {
+    return <IdentityItem kind="branch" name={item.name} />;
+  }
+  if (item.kind === "project") {
+    return <IdentityItem kind="project" name={item.name} />;
   }
   if (item.kind === "host") {
     return hostBadge ? <HostBadge badge={hostBadge} /> : null;
@@ -177,25 +176,12 @@ function MetaItemNode({
   return <ServiceItem summary={item.summary} />;
 }
 
-const projectIconSize = { width: META_ICON_SIZE, height: META_ICON_SIZE };
-const folderIcon = <ThemedFolder size={META_ICON_SIZE} uniProps={mutedMapping} />;
-const branchIcon = <ThemedGitBranch size={META_ICON_SIZE} uniProps={mutedMapping} />;
-
-function IdentityItem(item: Extract<MetaRowItem, { kind: "branch" | "project" }>) {
-  const { kind, name } = item;
-  const glyph = kind === "branch" ? branchIcon : folderIcon;
+function IdentityItem({ kind, name }: { kind: "branch" | "project"; name: string }) {
+  const Icon = kind === "branch" ? ThemedGitBranch : ThemedFolder;
   return (
     <View style={styles.identityItem} testID={`sidebar-workspace-${kind}`}>
       <View style={styles.identityIcon}>
-        {item.kind === "project" && item.iconDataUri ? (
-          <ProjectIconImage
-            dataUri={item.iconDataUri}
-            style={projectIconSize}
-            fallback={folderIcon}
-          />
-        ) : (
-          glyph
-        )}
+        <Icon size={META_ICON_SIZE} uniProps={mutedMapping} />
       </View>
       <Text style={styles.identityText} numberOfLines={1}>
         {name}

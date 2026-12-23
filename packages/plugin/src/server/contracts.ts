@@ -43,8 +43,6 @@ export interface PluginSettings<Schema extends ZodType> {
 }
 
 export interface PluginServerContext extends PluginLifecycleRegistration {
-  /** Absolute directory containing the plugin manifest and its bundled assets. */
-  readonly pluginDirectory?: string;
   registerSettings<Schema extends ZodType>(
     definition: import("../settings.js").SettingsDefinition<Schema>,
   ): PluginSettings<Schema>;

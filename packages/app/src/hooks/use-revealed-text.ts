@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   advanceTextReveal,
@@ -10,7 +10,7 @@ import {
   retargetTextReveal,
   type TextRevealState,
   visibleRevealedText,
-  createClosingFenceFilter,
+  withholdPartialClosingFence,
 } from "@/agent-stream/text-reveal";
 export type MarkdownPhase = "streaming" | "complete";
 
@@ -23,10 +23,6 @@ export type MarkdownPhase = "streaming" | "complete";
  * `packages/app/e2e/browser/agent-stream-smoothness.spec.ts`.
  */
 export function useRevealedText(text: string, phase: MarkdownPhase): string {
-  const filterFence = useMemo(
-    () => (phase === "streaming" ? createClosingFenceFilter() : undefined),
-    [phase],
-  );
   const pacingSupported = isTextRevealPacingSupported();
   const stateRef = useRef<TextRevealState>(beginTextReveal(text));
   const [, forceRender] = useState(0);
@@ -91,8 +87,8 @@ export function useRevealedText(text: string, phase: MarkdownPhase): string {
       stateRef.current = completeTextReveal(stateRef.current);
       return text;
     }
-    return visibleRevealedText(stateRef.current, { streaming: true, filterFence });
+    return visibleRevealedText(stateRef.current, { streaming: true });
   }
   // Painted whole as it arrives, an arrival can still end inside a closing fence.
-  return filterFence ? filterFence(text) : text;
+  return phase === "streaming" ? withholdPartialClosingFence(text) : text;
 }

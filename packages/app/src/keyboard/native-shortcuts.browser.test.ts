@@ -3,41 +3,6 @@ import { createRecordingCoreRegistries } from "@/core-actions/testing";
 import { createKeyboardPipeline } from "./internal/pipeline";
 import { createOverlayRegistry } from "./internal/overlays";
 describe("DOM source adapter", () => {
-  it("reserves plain Space for a focused sidebar disclosure and forwards other shortcuts", async () => {
-    const { attachDomKeyboardSource } = await import("./internal/sources/dom.web");
-    const received: string[] = [];
-    const button = document.createElement("button");
-    button.dataset.testid = "sidebar-chats-toggle-pc:one";
-    button.setAttribute("aria-expanded", "true");
-    document.body.append(button);
-    const detach = attachDomKeyboardSource({
-      keyDown({ event }) {
-        received.push(event.key);
-        return false;
-      },
-      keyUp() {},
-      blur() {},
-      commandCenterOpen: () => false,
-      subscribeCommandCenter: () => () => {},
-      activeScopes: () => [],
-      subscribeScopes: () => () => {},
-    });
-    try {
-      button.focus();
-      button.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
-      expect(received).toEqual([]);
-      button.dispatchEvent(
-        new KeyboardEvent("keydown", { key: " ", shiftKey: true, bubbles: true }),
-      );
-      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
-      expect(received).toEqual([" ", "Enter", " "]);
-    } finally {
-      detach();
-      button.remove();
-    }
-  });
-
   it("runs DOM input through the same resolver, preserving cancellation and cleanup", async () => {
     const { attachDomKeyboardSource } = await import("./internal/sources/dom.web");
     const core = createRecordingCoreRegistries({ "command-center-toggle-cmd-k-mac": "Cmd+J" });

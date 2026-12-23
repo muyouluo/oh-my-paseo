@@ -136,7 +136,6 @@ export function IsolationOption({
       testID={`workspace-create-isolation-${option.id}`}
       label={option.label}
       description={option.description}
-      descriptionLines={2}
       selected={selected}
       active={active}
       disabled={disabled}

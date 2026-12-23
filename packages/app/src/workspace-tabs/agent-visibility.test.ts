@@ -6,7 +6,6 @@ import {
   buildWorkspaceTabSnapshot,
   createWorkspaceAgentVisibilitySelector,
   deriveWorkspaceAgentVisibility,
-  workspaceAutoOpenAgentIds,
   shouldPruneWorkspaceAgentTab,
   workspaceAgentVisibilityEqual,
 } from "@/workspace-tabs/agent-visibility";
@@ -67,29 +66,6 @@ function makeAgent(input: {
 const WORKSPACE_ID = "ws-1";
 
 describe("workspace agent visibility", () => {
-  it("returns the same ordered conversations for the sidebar as for a first visit on each host", () => {
-    const agents = new Map<string, Agent>();
-    for (const agent of [
-      makeAgent({ id: "recent", cwd: "/a", workspaceId: "a", createdAt: new Date("2026-04-01") }),
-      makeAgent({ id: "root", cwd: "/a", workspaceId: "a" }),
-      makeAgent({ id: "child", cwd: "/a", workspaceId: "a", parentAgentId: "root" }),
-      makeAgent({ id: "archived", cwd: "/a", workspaceId: "a", archivedAt: new Date() }),
-      makeAgent({ id: "background", cwd: "/a", workspaceId: "a", background: true }),
-      makeAgent({ id: "other", cwd: "/b", workspaceId: "b", parentAgentId: "root" }),
-    ])
-      agents.set(agent.id, agent);
-    const session = { agents, agentDetails: new Map<string, Agent>() };
-    const first = workspaceAutoOpenAgentIds(session, "a");
-    expect(first).toEqual(["root", "recent"]);
-    expect(workspaceAutoOpenAgentIds(session, "b")).toEqual(["other"]);
-    expect(workspaceAutoOpenAgentIds(session, "a")).toBe(first);
-    expect(workspaceAutoOpenAgentIds({ ...session, agents: new Map() }, "a")).toEqual([]);
-    expect(first).toEqual([
-      ...deriveWorkspaceAgentVisibility({ sessionAgents: agents, workspaceId: "a" })
-        .autoOpenAgentIds,
-    ]);
-  });
-
   it("removes a restored pinned tab from an unrelated workspace once its owner is known", async () => {
     const values = new Map<string, string>();
     const storage = {
@@ -820,31 +796,4 @@ describe("workspace agent visibility", () => {
       expect(workspaceAgentVisibilityEqual(a, b)).toBe(true);
     });
   });
-});
-
-it("skips sorting other workspaces and orders new local conversations", () => {
-  let reads = 0;
-  const make = (id: string, workspaceId: string) => makeAgent({ id, workspaceId, cwd: "/shared" });
-  const first = make("a", "one");
-  const created = first.createdAt;
-  Object.defineProperty(first, "createdAt", {
-    get: () => {
-      reads++;
-      return created;
-    },
-  });
-  const sessionAgents = new Map([
-    ["a", first],
-    ["b", make("b", "two")],
-  ]);
-  const visible = (workspaceId: string) =>
-    deriveWorkspaceAgentVisibility({ workspaceId, sessionAgents });
-  expect([...visible("one").autoOpenAgentIds]).toEqual(["a"]);
-  expect([...visible("two").autoOpenAgentIds]).toEqual(["b"]);
-  expect(reads).toBe(0);
-  const updated = new Map(sessionAgents).set("c", make("c", "one"));
-  expect([
-    ...deriveWorkspaceAgentVisibility({ workspaceId: "one", sessionAgents: updated })
-      .autoOpenAgentIds,
-  ]).toEqual(["a", "c"]);
 });

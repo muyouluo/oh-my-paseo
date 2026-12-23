@@ -10,7 +10,7 @@ import type {
 } from "./results";
 import { getCommandCenterListMetrics } from "./list-metrics";
 import { projectCommandCenterRows } from "./results";
-import { agentResults, buildCommandCenterSections } from "./sections";
+import { buildCommandCenterSections } from "./sections";
 import type { CommandCenterTab } from "./tabs";
 import { createWorkspaceRanker } from "./workspace-search";
 
@@ -169,45 +169,6 @@ function listed(
 }
 
 describe("command center tabs", () => {
-  it("opens the selected chat directly and orders @ by agent activity across workspaces", () => {
-    const selected: string[] = [];
-    const first = workspace("one");
-    const second = workspace("two");
-    first.agents = [{ id: "a", title: "Audit", provider: "claude", activityAt: new Date(100) }];
-    second.agents = [{ id: "b", title: "Audit", provider: "codex", activityAt: new Date(200) }];
-    second.openAgent = (id) => selected.push(id);
-    const results = agentResults(
-      [first, second, workspace("auto", { agentTitle: "Automated", background: true })],
-      "@",
-      false,
-    );
-    expect(results.map((row) => row.agentProvider)).toEqual(["codex", "claude"]);
-    expect(results[0]?.subtitle).toContain("two");
-    results[0]?.run();
-    expect(selected).toEqual(["b"]);
-  });
-  it("offers each matching active chat in @ search, including siblings in the same workspace", () => {
-    const multi = workspace("api");
-    multi.agents = [
-      { id: "b", title: "Fix login", provider: "codex" },
-      { id: "a", title: "Review login", provider: "claude" },
-    ];
-    const opts = {
-      extraWorkspaces: [multi],
-      archivedWorkspaces: [workspace("archive", { archived: true, agentTitle: "Login" })],
-    };
-    expect(listed("all", "@login", opts)).toEqual([
-      "workspace:server:api:agent:b",
-      "workspace:server:api:agent:a",
-    ]);
-    expect(listed("all", "@claude api", opts)).toEqual(["workspace:server:api:agent:a"]);
-    expect(listed("all", "@", opts)).toHaveLength(3);
-    expect(
-      listed("all", "login", opts).filter((key) => key.startsWith("workspace:server:api")),
-    ).toEqual(["workspace:server:api"]);
-    expect(listed("all", "@missing", opts)).toEqual([]);
-  });
-
   it("All leads with the three most recent workspaces, then actions, before a query", () => {
     expect(listed("all", "")).toEqual([
       "# Recent workspaces",

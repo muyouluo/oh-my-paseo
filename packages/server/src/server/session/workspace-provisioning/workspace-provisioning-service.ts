@@ -762,7 +762,7 @@ export function createWorkspaceProvisioningService(deps: {
         await deps.unarchiveWorkspaceAgents({
           workspaceId: workspace.workspaceId,
           archivedAt,
-          allowLegacyFallback: Boolean(workspace.archivedAt) && !workspace.exactArchiveStamp,
+          allowLegacyFallback: Boolean(workspace.archivedAt),
         });
       } finally {
         if (deferPublish) {
@@ -796,7 +796,6 @@ export function createWorkspaceProvisioningService(deps: {
       next = {
         ...(await syncUnarchivedCheckoutUntrustedSource(placementUpdate?.workspace ?? workspace)),
         archivedAt: null,
-        exactArchiveStamp: undefined,
         autoArchivedChangeRequestUrl,
         updatedAt: timestamp,
       };

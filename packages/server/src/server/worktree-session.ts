@@ -76,7 +76,6 @@ interface CreatePaseoWorktreeWorkflowDependencies extends CreatePaseoWorktreeInB
   autoNameWorkspaceBranchForFirstAgent: (input: {
     workspace: PersistedWorkspaceRecord;
     firstAgentContext: FirstAgentContext;
-    preserveTitle: boolean;
     firstAgentSelection?: FirstAgentSelection;
   }) => void;
   startWorkspaceSetup?: (workspaceId: string, operation: WorkspaceSetupOperation) => void;
@@ -381,7 +380,6 @@ export async function createPaseoWorktreeWorkflow(
       dependencies.autoNameWorkspaceBranchForFirstAgent({
         workspace,
         firstAgentContext: input.firstAgentContext,
-        preserveTitle: Boolean(input.title?.trim()),
         firstAgentSelection: input.firstAgentSelection,
       });
     }

@@ -651,64 +651,6 @@ test.describe("Viewed agent timelines", () => {
     }
   });
 
-  test("switching tabs keeps the conversation draft", async ({ page }) => {
-    const scenario = await seedViewedTimelineScenario();
-    try {
-      await openAgent(page, scenario, scenario.firstAgentId);
-      const first = page.getByTestId("workspace-tab-agent_" + scenario.firstAgentId);
-      const second = page.getByTestId("workspace-tab-agent_" + scenario.secondAgentId);
-      const input = page.getByRole("textbox", { name: "Message agent..." });
-      await expect(first).toHaveAttribute("aria-selected", "true");
-      await input.fill("Only in my first conversation");
-      await second.press("Enter");
-      await expect(second).toHaveAttribute("aria-selected", "true");
-      await expect(input).toHaveValue("");
-      await selectAgent(page, "First viewed chat");
-      await expect(first).toHaveAttribute("aria-selected", "true");
-      await expect(input).toHaveValue("Only in my first conversation");
-    } finally {
-      await scenario.cleanup();
-    }
-  });
-
-  test("keeps an editable draft offline and requires a manual send after reconnect", async ({
-    page,
-  }) => {
-    const gate = await installDaemonWebSocketGate(page);
-    const scenario = await seedViewedTimelineScenario();
-    try {
-      await openAgent(page, scenario, scenario.firstAgentId);
-      const input = page.getByRole("textbox", { name: "Message agent..." });
-      const send = page.getByRole("button", { name: "Send message", exact: true });
-      const draft = "Keep this draft until I send it";
-      const sent = page.getByTestId("user-message").filter({ hasText: draft });
-      await input.fill("Initial draft");
-      await expect(send).toBeEnabled();
-      await gate.drop();
-      await gate.waitForBlockedConnection();
-      await expectReconnectingToastVisible(page);
-      await expect(send).toBeDisabled();
-      await input.fill(draft);
-      await input.press("Enter");
-      await expect(input).toHaveValue(draft);
-      await expect(page.getByTestId("composer-error")).toHaveCount(0);
-      await expect(sent).toHaveCount(0);
-
-      gate.restore();
-      await expectReconnectingToastGone(page);
-      await expect(send).toBeEnabled();
-      await expect(input).toHaveValue(draft);
-      await expect(page.getByTestId("composer-error")).toHaveCount(0);
-      await expect(sent).toHaveCount(0);
-      await send.click();
-      await expect(sent).toHaveCount(1);
-      await expect(input).toHaveValue("");
-    } finally {
-      gate.restore();
-      await scenario.cleanup();
-    }
-  });
-
   test("preserves reconnecting toast through retained tab switches", async ({ page }) => {
     const gate = await installDaemonWebSocketGate(page);
     const scenario = await seedViewedTimelineScenario();

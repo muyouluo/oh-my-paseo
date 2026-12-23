@@ -75,14 +75,6 @@ test("an attended MCP caller can discover and supply a cross-provider child mode
 // Advertises the modes `agy acp` does, none of which carries Paseo metadata over ACP.
 const FAKE_AGY = `
 const { createInterface } = require("node:readline");
-if (process.argv.includes("/usage")) {
-  console.log(JSON.stringify({ status: "SUCCESS", command: { name: "usage", data: {
-    groups: [{ name: "Gemini", buckets: [
-      { id: "gemini-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 0.75 },
-    ] }],
-  } } }));
-  process.exit(0);
-}
 if (process.argv.includes("--version")) {
   console.log("1.5.25");
   process.exit(0);
@@ -136,69 +128,6 @@ async function callTool(mcp: Client, name: string, args: Record<string, unknown>
   const result = await mcp.callTool({ name, arguments: args });
   return result.isError ? { error: result.content } : result.structuredContent;
 }
-
-test("Antigravity quota is pushed after an opted-in ACP turn and remains manual on lists", async () => {
-  const artifacts = path.join(process.cwd(), ".artifacts");
-  await mkdir(artifacts, { recursive: true });
-  const root = await mkdtemp(path.join(artifacts, "antigravity-turn-usage-"));
-  const agy = path.join(root, "agy.cjs");
-  await writeFile(agy, FAKE_AGY);
-  const ctx = await createDaemonTestContext({
-    paseoHomeRoot: root,
-    builtinPlugins: new BuiltinPluginLoader(undefined, ["antigravity-provider"]),
-    providerOverrides: {
-      antigravity: { command: [process.execPath, agy, "acp"], env: { GEMINI_API_KEY: "" } },
-    },
-  });
-  try {
-    const { client } = ctx;
-    const agent = await client.createAgent({
-      provider: "antigravity",
-      model: "gemini",
-      cwd: root,
-      title: "Quota",
-    });
-    const turn = async () => {
-      await client.sendMessage(agent.id, "Test");
-      expect((await client.waitForFinish(agent.id, 5000)).status).toBe("idle");
-    };
-    await turn();
-    const [listed] = (await client.listUsageReports()).reports;
-    expect(listed).toMatchObject({ sourceId: "antigravity", report: { status: "not_fetched" } });
-    const feed = client.observeEvents(["status.usage_report_changed"]);
-    const pushed: unknown[] = [];
-    feed.subscribe({
-      snapshot: () => {},
-      update: (message) => {
-        if (message.type === "status") pushed.push(message.payload);
-      },
-    });
-    try {
-      const { config } = await client.patchDaemonConfig({ usage: { antigravityAfterTurn: true } });
-      expect(config.usage).toMatchObject({ enabled: true, antigravityAfterTurn: true });
-      expect((await client.listUsageReports()).reports[0]?.report.status).toBe("not_fetched");
-      await turn();
-      await expect
-        .poll(() => pushed, { timeout: 6000 })
-        .toMatchObject([
-          {
-            status: "usage_report_changed",
-            report: {
-              id: listed!.id,
-              refresh: "manual",
-              report: { status: "available", windows: [{ usedPct: 25 }] },
-            },
-          },
-        ]);
-      expect((await client.listUsageReports()).reports[0]?.report.status).toBe("available");
-    } finally {
-      await feed.release();
-    }
-  } finally {
-    await ctx.cleanup();
-    await rm(root, { recursive: true, force: true });
-  }
-}, 30_000);
 
 test("a constrained caller creates Antigravity agents in any mode the harness allows", async () => {
   const artifacts = path.join(process.cwd(), ".artifacts");

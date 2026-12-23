@@ -3728,7 +3728,7 @@ describe("workspace-layout-store actions", () => {
     });
   });
 
-  it("persists locally closed conversations per workspace", () => {
+  it("keeps hidden agent intents in memory per workspace without persisting them", () => {
     const workspaceKey = createWorkspaceKey();
     const otherWorkspaceKey = buildWorkspaceTabPersistenceKey({
       serverId: SERVER_ID,
@@ -3758,14 +3758,15 @@ describe("workspace-layout-store actions", () => {
 
     const partialize = workspaceLayoutStore.persist.getOptions().partialize;
     expect(partialize).toBeTypeOf("function");
-    const saved = partialize?.(state);
-    expect(saved).toMatchObject({
-      hiddenAgentIdsByWorkspace: { [otherWorkspaceKey as string]: ["agent-2"] },
+    expect(partialize?.(state)).toEqual({
+      pullRequestTabAutoOpenedByWorkspace: {},
+      layoutByWorkspace: {},
+      pinnedAgentIdsByWorkspace: {},
+      splitSizesByWorkspace: {},
+      explorerSidebarWidthByWorkspace: {},
+      explorerPaneIdByWorkspace: {},
+      sidePaneIdByWorkspace: {},
     });
-    const restored = workspaceLayoutStore.persist.getOptions().merge?.(saved, state);
-    expect(restored?.hiddenAgentIdsByWorkspace[otherWorkspaceKey as string]?.has("agent-2")).toBe(
-      true,
-    );
   });
 
   it("convertDraftToAgent removes the draft and focuses the existing canonical agent tab", () => {

@@ -9,13 +9,6 @@ export type AgentSheetPage =
   | { kind: "select"; controlId: string };
 
 export const AGENT_SHEET_HOME: AgentSheetPage = { kind: "home" };
-const MODEL_PAGE: AgentSheetPage = { kind: "model" };
-
-// The model name is a direct target. Only a blank draft with saved profiles opens
-// those presets first. Settings remain reachable from the model page header.
-export function initialAgentSheetPage(provider: string, profileCount: number) {
-  return !provider.trim() && profileCount > 0 ? AGENT_SHEET_HOME : MODEL_PAGE;
-}
 
 export type AgentSheetEscape = "clearQuery" | "home" | "close";
 
@@ -23,9 +16,7 @@ export type AgentSheetEscape = "clearQuery" | "home" | "close";
 export function resolveAgentSheetEscape(input: {
   page: AgentSheetPage;
   query: string;
-  directlyOpened?: boolean;
 }): AgentSheetEscape {
   if (input.page.kind === "home") return "close";
-  if (input.query.trim().length > 0) return "clearQuery";
-  return input.directlyOpened ? "close" : "home";
+  return input.query.trim().length > 0 ? "clearQuery" : "home";
 }

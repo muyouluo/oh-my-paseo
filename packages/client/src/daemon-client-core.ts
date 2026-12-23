@@ -1287,10 +1287,6 @@ export type WorkspaceGithubSearchRepositoriesPayload =
   WorkspaceGithubSearchRepositoriesResponse["payload"];
 type ProjectGithubClonePayload = ProjectGithubCloneResponse["payload"];
 type ArchiveWorkspacePayload = ArchiveWorkspaceResponseMessage["payload"];
-type WorkspaceArchiveInspection = Extract<
-  SessionOutboundMessage,
-  { type: "workspace.archive.inspect.response" }
->["payload"];
 type WorkspaceSetupStatusPayload = WorkspaceSetupStatusResponseMessage["payload"];
 
 export interface FetchAgentResult {
@@ -3860,65 +3856,28 @@ export class DaemonClientCore {
   }
 
   async inspectWorkspaceArchive(
-    workspaceId: string,
-  ): Promise<Extract<WorkspaceArchiveInspection, { impact: unknown }>>;
-  async inspectWorkspaceArchive(
     workspaceIds: readonly string[],
     requestId?: string,
-  ): Promise<Extract<WorkspaceArchiveInspection, { results: unknown }>>;
-  async inspectWorkspaceArchive(
-    target: string | readonly string[],
-    requestId?: string,
-  ): Promise<WorkspaceArchiveInspection> {
-    if (typeof target === "string") {
-      if (this.lastServerInfoMessage?.features?.workspaceArchiveSafety !== true) {
-        throw new Error("Update the host to preview workspace archive impact");
-      }
-      const preview =
-        await this.sendNamespacedCorrelatedSessionRequest<"workspace.archive.inspect.response">({
-          message: { type: "workspace.archive.inspect.request", workspaceId: target },
-        });
-      if (!("impact" in preview)) throw new Error("Missing workspace archive impact");
-      return preview;
-    }
+  ): Promise<
+    Extract<SessionOutboundMessage, { type: "workspace.archive.inspect.response" }>["payload"]
+  > {
     if (this.lastServerInfoMessage?.features?.workspaceArchiveWarnings !== true) {
       throw new Error("Update the host to inspect workspace archive warnings");
     }
-    const batch =
-      await this.sendNamespacedCorrelatedSessionRequest<"workspace.archive.inspect.response">({
-        requestId,
-        message: {
-          type: "workspace.archive.inspect.request",
-          workspaceIds: [...target],
-        },
-      });
-    if (!("results" in batch)) throw new Error("Missing workspace archive warning results");
-    return batch;
-  }
-
-  async cleanArchivedWorktree(workspaceId: string, archivedAt: string) {
-    return this.sendNamespacedCorrelatedSessionRequest<"workspace.worktree.clean.response">({
-      message: { type: "workspace.worktree.clean.request", workspaceId, archivedAt },
-      timeout: 0,
+    return this.sendNamespacedCorrelatedSessionRequest<"workspace.archive.inspect.response">({
+      requestId,
+      message: {
+        type: "workspace.archive.inspect.request",
+        workspaceIds: [...workspaceIds],
+      },
     });
   }
 
   async archiveWorkspace(
     workspaceId: string,
     requestId?: string,
-    options?: { force?: boolean; impactRevision?: string },
+    options?: { force?: boolean },
   ): Promise<ArchiveWorkspacePayload> {
-    if (options?.impactRevision !== undefined) {
-      return this.sendNamespacedCorrelatedSessionRequest<"workspace.archive.apply.response">({
-        requestId,
-        message: {
-          type: "workspace.archive.apply.request",
-          workspaceId,
-          impactRevision: options.impactRevision,
-        },
-        timeout: 0,
-      });
-    }
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
@@ -4497,18 +4456,6 @@ export class DaemonClientCore {
         },
       });
     return payload.state;
-  }
-
-  async deleteWorkspaceRecords(
-    input: Pick<
-      import("@getpaseo/protocol/messages").WorkspaceRecordsDeleteRequest,
-      "workspaceId" | "target" | "revision"
-    >,
-  ) {
-    return this.sendNamespacedCorrelatedSessionRequest<"workspace.records.delete.response">({
-      message: { type: "workspace.records.delete.request", ...input },
-      timeout: 0,
-    });
   }
 
   /** Latest archive first. Gate on `server_info.features.workspaceArchiveList`. */
@@ -8723,7 +8670,7 @@ export class DaemonClientCore {
   }
 
   private requireHubRelationshipSupport(): void {
-    // COMPAT(hubRelationship): added in v0.2.0, drop the gate when floor >= v0.2.0.
+    // COMPAT(hubRelationship): added in v0.1.X, drop the gate when floor >= v0.1.X.
     if (this.lastServerInfoMessage?.features?.hubRelationship !== true) {
       throw new Error("Update the host to use Hub relationship management.");
     }
@@ -8737,7 +8684,7 @@ export class DaemonClientCore {
   }
 
   private requireDaemonPasswordManagementSupport(): void {
-    // COMPAT(daemonPasswordManagement): added in v0.20.0, remove gate after 2027-06-15.
+    // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
     if (this.lastServerInfoMessage?.features?.daemonPasswordManagement !== true) {
       throw new Error("Update the host to manage the daemon password.");
     }

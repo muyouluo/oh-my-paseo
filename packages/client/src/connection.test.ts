@@ -13,7 +13,6 @@ function connection(
     acknowledgeTimelineReads?: boolean;
     timelineFreshnessCheck?: boolean;
     workspaceArchiveWarnings?: boolean;
-    workspaceArchiveSafety?: boolean;
   } = {},
 ) {
   const sent: Array<{
@@ -52,7 +51,6 @@ function connection(
                   explicitEventSubscriptions: !options.broadcasts,
                   timelineFreshnessCheck: options.timelineFreshnessCheck === true,
                   ...(options.workspaceArchiveWarnings ? { workspaceArchiveWarnings: true } : {}),
-                  ...(options.workspaceArchiveSafety ? { workspaceArchiveSafety: true } : {}),
                 },
               },
             },
@@ -1136,49 +1134,6 @@ test("findWorkspace works across legacy pre-workspaceMultiplicity daemons", asyn
   }
 });
 
-test("correlates concurrent impact previews and batch warnings on the shared archive RPC", async () => {
-  const h = connection({ workspaceArchiveSafety: true, workspaceArchiveWarnings: true });
-  try {
-    const connecting = h.client.connect();
-    h.open();
-    await connecting;
-    const preview = h.client.inspectWorkspaceArchive("ws");
-    const request = h.sent.at(-1)!.message!;
-    expect(request).toMatchObject({ type: "workspace.archive.inspect.request", workspaceId: "ws" });
-    expect(request).not.toHaveProperty("workspaceIds");
-    const warnings = h.client.inspectWorkspaceArchive(["ws"], "warnings");
-    h.receive({
-      type: "workspace.archive.inspect.response",
-      payload: { requestId: "warnings", results: [], error: null },
-    });
-    const impact = { chats: 1, running: 1, pending: 0, terminals: 0, revision: "preview" };
-    h.receive({
-      type: "workspace.archive.inspect.response",
-      payload: { requestId: request.requestId, impact },
-    });
-    expect((await warnings).results).toEqual([]);
-    expect((await preview).impact).toEqual(impact);
-    const applying = h.client.archiveWorkspace("ws", "apply", { impactRevision: impact.revision });
-    expect(h.sent.at(-1)!.message).toMatchObject({
-      type: "workspace.archive.apply.request",
-      workspaceId: "ws",
-      impactRevision: impact.revision,
-    });
-    h.receive({
-      type: "workspace.archive.apply.response",
-      payload: {
-        requestId: "apply",
-        workspaceId: "ws",
-        archivedAt: null,
-        error: "workspace_archive_changed",
-      },
-    });
-    expect((await applying).error).toBe("workspace_archive_changed");
-  } finally {
-    await h.client.close();
-  }
-});
-
 test("inspectWorkspaceArchive gates on features.workspaceArchiveWarnings", async () => {
   const older = connection({ workspaceArchiveWarnings: false });
   try {
@@ -1186,9 +1141,6 @@ test("inspectWorkspaceArchive gates on features.workspaceArchiveWarnings", async
     older.open();
     await connecting;
     const sentBefore = older.sent.length;
-    await expect(older.client.inspectWorkspaceArchive("wks_1")).rejects.toThrow(
-      "Update the host to preview workspace archive impact",
-    );
     await expect(older.client.inspectWorkspaceArchive(["wks_1"])).rejects.toThrow(
       "Update the host to inspect workspace archive warnings",
     );

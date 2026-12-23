@@ -22,7 +22,6 @@ interface KeyboardShortcutsState {
   commandCenterArchivedAgentsExpanded: boolean;
   shortcutsDialogOpen: boolean;
   capturingShortcut: boolean;
-  windowShortcutUnavailable: boolean;
   altDown: boolean;
   cmdOrCtrlDown: boolean;
   showShortcutBadges: boolean;
@@ -73,7 +72,6 @@ export const useKeyboardShortcutsStore = create<KeyboardShortcutsState>((set, ge
   commandCenterArchivedAgentsExpanded: false,
   shortcutsDialogOpen: false,
   capturingShortcut: false,
-  windowShortcutUnavailable: false,
   altDown: false,
   cmdOrCtrlDown: false,
   showShortcutBadges: false,

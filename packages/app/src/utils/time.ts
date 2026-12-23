@@ -30,10 +30,10 @@ const ABSOLUTE_AFTER_MS = 7 * DAY_MS;
  */
 type Age =
   | { kind: "now"; resolution: "minute" }
-  | { kind: "elapsed"; count: number; resolution: Exclude<RelativeTimeResolution, "static"> }
+  | { kind: "elapsed"; value: string; resolution: Exclude<RelativeTimeResolution, "static"> }
   | { kind: "date"; value: string; resolution: "static" };
 
-export function describeAge(date: Date, now: Date, locale?: string): Age {
+function describeAge(date: Date, now: Date): Age {
   const elapsedMs = now.getTime() - date.getTime();
 
   if (elapsedMs < MINUTE_MS) {
@@ -42,21 +42,17 @@ export function describeAge(date: Date, now: Date, locale?: string): Age {
   if (elapsedMs < HOUR_MS) {
     return {
       kind: "elapsed",
-      count: Math.floor(elapsedMs / MINUTE_MS),
+      value: `${Math.floor(elapsedMs / MINUTE_MS)}m`,
       resolution: "minute",
     };
   }
   if (elapsedMs < DAY_MS) {
-    return { kind: "elapsed", count: Math.floor(elapsedMs / HOUR_MS), resolution: "hour" };
+    return { kind: "elapsed", value: `${Math.floor(elapsedMs / HOUR_MS)}h`, resolution: "hour" };
   }
   if (elapsedMs < ABSOLUTE_AFTER_MS) {
-    return { kind: "elapsed", count: Math.floor(elapsedMs / DAY_MS), resolution: "day" };
+    return { kind: "elapsed", value: `${Math.floor(elapsedMs / DAY_MS)}d`, resolution: "day" };
   }
 
-  if (locale) {
-    const value = date.toLocaleDateString(locale, { month: "short", day: "numeric" });
-    return { kind: "date", value, resolution: "static" };
-  }
   const month = date.toLocaleDateString("en-US", { month: "short" });
   return { kind: "date", value: `${month} ${date.getDate()}`, resolution: "static" };
 }
@@ -68,8 +64,7 @@ export function describeAge(date: Date, now: Date, locale?: string): Age {
 export function describeTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
   const age = describeAge(date, now);
   if (age.kind === "now") return { label: "just now", resolution: age.resolution };
-  if (age.kind === "elapsed")
-    return { label: `${age.count}${age.resolution[0]} ago`, resolution: age.resolution };
+  if (age.kind === "elapsed") return { label: `${age.value} ago`, resolution: age.resolution };
   return { label: age.value, resolution: age.resolution };
 }
 
@@ -85,8 +80,6 @@ export function formatTimeAgo(date: Date, now: Date = new Date()): string {
 export function describeCompactTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
   const age = describeAge(date, now);
   if (age.kind === "now") return { label: "now", resolution: age.resolution };
-  if (age.kind === "elapsed")
-    return { label: `${age.count}${age.resolution[0]}`, resolution: age.resolution };
   return { label: age.value, resolution: age.resolution };
 }
 
@@ -114,13 +107,8 @@ export function localCalendarDaysBetween(earlier: Date, later: Date): number {
 // options is what makes the runtime respect the user's OS-level 12h/24h
 // preference rather than the locale's default cycle.
 let cachedTimeFormatter: Intl.DateTimeFormat | null = null;
-let cachedLocalOffset: number | undefined;
 function getTimeFormatter(): Intl.DateTimeFormat {
-  // Intl instances retain the timezone at creation. A device can change its
-  // local offset while a chat stays open. Use today's offset, so scrolling
-  // across daylight-saving dates doesn't rebuild a formatter per message.
-  const localOffset = new Date().getTimezoneOffset();
-  if (cachedTimeFormatter && cachedLocalOffset === localOffset) return cachedTimeFormatter;
+  if (cachedTimeFormatter) return cachedTimeFormatter;
   const resolved = new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
     minute: "2-digit",
@@ -130,7 +118,6 @@ function getTimeFormatter(): Intl.DateTimeFormat {
     minute: "2-digit",
     hourCycle: resolved.hourCycle,
   });
-  cachedLocalOffset = localOffset;
   return cachedTimeFormatter;
 }
 

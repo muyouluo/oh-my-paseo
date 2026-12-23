@@ -259,6 +259,7 @@
                 "mkdtempSync",
                 "rmSync"
               ],
+              "executable-resolution/executable-resolution.test.ts": ["mkdtempSync", "rmSync"],
               "git-metadata/git-metadata.parity.test.ts": ["mkdtempSync", "rmSync"],
               "git-metadata/internal/primitives.test.ts": ["mkdtempSync", "rmSync"],
               "process-launcher/process-launcher.crash.test.ts": ["mkdtempSync", "rmSync"],
@@ -1058,6 +1059,7 @@
               "server/plugins/usage-sources/index.test.ts",
               "server/session.create-agent-worktree-autoarchive.e2e.test.ts",
               "server/session.test.ts",
+              "server/session.workspaces.test.ts",
               "server/session/agent-updates/agent-updates-service.test.ts",
               "server/session/files/workspace-files-session.test.ts",
               "server/session/workspace-scripts/workspace-scripts-service.test.ts",

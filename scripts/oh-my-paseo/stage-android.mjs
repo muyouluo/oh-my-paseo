@@ -56,7 +56,7 @@ for (const file of inputs) {
   if (file === "packages/app/oh-my-paseo.json") continue;
   if (!/\.(md|mdx|test\.tsx?|spec\.tsx?)$/.test(file)) key.update("\0" + file);
   if (
-    /(^|\/)(package(-lock)?\.json|app\.config\.js|native-release-version\.js)$|^patches\/|^packages\/app\/(plugins|modules|assets)\/|^scripts\/postinstall-patches\.mjs$/.test(
+    /(^|\/)(package(-lock)?\.json|app\.config\.[jt]s|native-release-version\.js)$|^patches\/|^packages\/app\/(plugins|modules|assets)\/|^scripts\/postinstall-patches\.mjs$/.test(
       file,
     )
   ) {

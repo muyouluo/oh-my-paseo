@@ -303,7 +303,6 @@ function CardWindowBar({
   return (
     <UsageWindowBar
       window={window}
-      expireAtReset={entry.sourceId === "antigravity"}
       retained={retained}
       forecastAt={forecastAt}
       displayAs={display.displayAs}

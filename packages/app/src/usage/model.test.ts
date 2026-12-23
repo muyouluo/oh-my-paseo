@@ -600,7 +600,7 @@ it("says when a failure that waits on its retry time is retried, until that time
 it("asks for a Refresh, without an error, before a manual report's first fetch", () => {
   const notFetched: UsageReportEntry = {
     ...entry({}),
-    sourceLabel: "Quota",
+    sourceLabel: "Antigravity",
     refresh: "manual",
     report: { status: "not_fetched" },
   };
@@ -608,22 +608,8 @@ it("asks for a Refresh, without an error, before a manual report's first fetch",
     windows: [],
     successfulAt: null,
     messages: [],
-    notice: "Not checked yet. Quota usage updates only when you refresh it.",
+    notice: "Not checked yet. Antigravity usage updates only when you refresh it.",
   });
-  const waiting = {
-    ...notFetched,
-    sourceId: "antigravity",
-    sourceLabel: "Antigravity",
-    id: "antigravity:work",
-  };
-  expect(resolveUsageReport(waiting, i18n.t).notice).toBe(
-    "No Antigravity reading yet. Refresh to check now.",
-  );
-  const pushed: UsageReportEntry = {
-    ...waiting,
-    report: { status: "available", windows: [{ id: "5h", label: "5h", usedPct: 30 }] },
-  };
-  expect(applyPushedReport([waiting], pushed)).toEqual([pushed]);
 });
 
 it("uses the quota observation time for pace and keeps the reading after a failed request", () => {

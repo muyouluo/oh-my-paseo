@@ -1,17 +1,5 @@
 # Product
 
-## Oh My Paseo 的产品原则
-
-Oh My Paseo 是给一个人带多个 AI 助手用的工作台。用户可以在电脑上分头交代任务，在手机上处理等待确认的会话，再把不同主机上的结果放在一起，选一个模型复核或接着做。单独使用一个助手时，打开对话就能开始。
-
-一份结果离开原对话时，用户要能看清引用的是哪段文字、来自哪里、下一步交给谁。选定的原文保留当时的版本，新的回合不能悄悄改写它。跨主机接力先生成草稿，由用户决定哪些内容值得发送。
-
-- 先改善交代任务、查看进度、补充要求和验收结果这几步。每次新增功能都应说清它帮用户省下了哪一步。
-- 让对话和结果占据主要空间。常用操作就近可用，执行细节按需展开。优先复用已有交互，能自动处理的事情少让用户配置。
-- 核心体验在零插件时也应完整。特定工具、团队流程和个人偏好优先由插件提供。插件复用已有菜单和面板，停用后收回入口。
-
-下面保留 Paseo 的原始设计原则。
-
 Paseo is an environment for running, monitoring, and interacting with coding agents across desktop, mobile, web, and the command line.
 
 **Paseo has a lean, opinionated core built to be extended.** It should be easy to start using and leave room for people to build far beyond the default experience.

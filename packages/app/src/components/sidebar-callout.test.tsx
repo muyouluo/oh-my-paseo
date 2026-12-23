@@ -83,53 +83,6 @@ describe("SidebarCallout", () => {
     container = null;
   });
 
-  it("keeps setup tips quiet until opened without dismissing them", () => {
-    const onDismiss = vi.fn();
-    const onPress = vi.fn();
-    const actions = buildSingleAction(onPress);
-    act(() => {
-      root?.render(
-        <SidebarCallout
-          title="Set up"
-          description="Details"
-          actions={actions}
-          onDismiss={onDismiss}
-          testID="tip"
-          collapsible
-        />,
-      );
-    });
-    const button = container?.querySelector<HTMLElement>('[data-testid="tip-toggle"]');
-    expect(button?.getAttribute("aria-expanded")).toBe("false");
-    expect(container?.textContent).not.toContain("Details");
-    act(() => button?.click());
-    expect(button?.getAttribute("aria-expanded")).toBe("true");
-    expect(container?.textContent).toContain("Details");
-    act(() => container?.querySelector<HTMLElement>('[data-testid="tip-action-0"]')?.click());
-    expect(onPress).toHaveBeenCalledTimes(1);
-    act(() => button?.click());
-    expect(container?.textContent).not.toContain("Details");
-    expect(onDismiss).not.toHaveBeenCalled();
-    act(() => container?.querySelector<HTMLElement>('[data-testid="tip-dismiss"]')?.click());
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not collapse errors", () => {
-    act(() => {
-      root?.render(
-        <SidebarCallout
-          collapsible
-          title="Error"
-          description="Reopen"
-          variant="error"
-          testID="warning"
-        />,
-      );
-    });
-    expect(container?.textContent).toContain("Reopen");
-    expect(container?.querySelector('[data-testid="warning-toggle"]')).toBeNull();
-  });
-
   it("renders title and description", () => {
     act(() => {
       root?.render(

@@ -27,8 +27,7 @@ export async function createProjectPickerFixture(): Promise<ProjectPickerFixture
       projectName: path.basename(projectPath),
       fuzzyQuery: `psodfzt${nonce}`,
     },
-    removeDirectory: () =>
-      rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }),
+    removeDirectory: () => rm(root, { recursive: true, force: true }),
   };
 }
 

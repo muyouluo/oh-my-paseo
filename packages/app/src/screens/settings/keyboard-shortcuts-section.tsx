@@ -53,7 +53,6 @@ import {
   type ShortcutNotice,
 } from "./shortcut-notices";
 
-const WINDOW_NOTICE: ShortcutNotice = { kind: "windowShortcut" };
 const EMPTY_CAPTURED_COMBOS: string[] = [];
 
 function conflictQueryOptions() {
@@ -63,18 +62,14 @@ function conflictQueryOptions() {
 
 function ShortcutNoticeText({ rowId, notice }: { rowId: string; notice: ShortcutNotice }) {
   const { t } = useTranslation();
-  if (notice.kind === "refused" || notice.kind === "windowShortcut") {
+  if (notice.kind === "refused") {
     return (
       <Text
         style={styles.refusedText}
         accessibilityRole="alert"
         testID={`shortcut-notice-${rowId}`}
       >
-        {t(
-          notice.kind === "windowShortcut"
-            ? "settings.shortcuts.windowShortcutUnavailable"
-            : "settings.shortcuts.captureRefused",
-        )}
+        {t("settings.shortcuts.captureRefused")}
       </Text>
     );
   }
@@ -396,7 +391,6 @@ export function KeyboardShortcutsSection() {
   const { overrides, hasOverrides, setOverride, clearOverride, removeOverride, resetAll } =
     useKeyboardShortcutOverrides();
   const setCapturingShortcut = useKeyboardShortcutsStore((s) => s.setCapturingShortcut);
-  const windowUnavailable = useKeyboardShortcutsStore((s) => s.windowShortcutUnavailable);
   const capturing = useKeyboardShortcutsStore((s) => s.capturingShortcut);
 
   const isFocused = useIsFocused();
@@ -437,10 +431,6 @@ export function KeyboardShortcutsSection() {
     [registry, capturingBinding, capturedCombos],
   );
 
-  const invalidWindowCombo =
-    capturingBindingId === "window-toggle-global" &&
-    capturedCombos.length > 0 &&
-    (capturedCombos.length > 1 || !/^(Ctrl|Alt)\+/.test(capturedCombos[0]));
   const cancelCapture = useCallback(() => {
     setCapturedCombos([]);
     setHeldModifiers(null);
@@ -462,21 +452,13 @@ export function KeyboardShortcutsSection() {
     if (
       capturingBinding === null ||
       !isCaptureComplete(capturingBinding, capturedCombos) ||
-      invalidWindowCombo ||
       captureCheck?.canFire !== true
     ) {
       return;
     }
     void setOverride(capturingBinding.id, capturedCombos.join(" "));
     cancelCapture();
-  }, [
-    capturingBinding,
-    capturedCombos,
-    captureCheck,
-    invalidWindowCombo,
-    setOverride,
-    cancelCapture,
-  ]);
+  }, [capturingBinding, capturedCombos, captureCheck, setOverride, cancelCapture]);
 
   useEffect(() => {
     if (!isFocused && capturingBindingId !== null) {
@@ -563,15 +545,6 @@ export function KeyboardShortcutsSection() {
                     ? null
                     : captureNoticeFor(captureCheck, row.binding.actionId, labelForAction);
 
-                let notice =
-                  capturingBindingId === bindingId
-                    ? captureNotice
-                    : (collisionNotices.get(bindingId) ?? null);
-                if (
-                  bindingId === "window-toggle-global" &&
-                  (invalidWindowCombo || (!capturing && windowUnavailable))
-                )
-                  notice = WINDOW_NOTICE;
                 return (
                   <ShortcutRowContainer
                     key={row.id}
@@ -583,11 +556,12 @@ export function KeyboardShortcutsSection() {
                       capturingBindingId === bindingId ? capturedCombos : EMPTY_CAPTURED_COMBOS
                     }
                     heldModifiers={capturingBindingId === bindingId ? heldModifiers : null}
-                    notice={notice}
-                    canSave={
-                      capturingBindingId !== bindingId ||
-                      (!invalidWindowCombo && captureCheck?.canFire === true)
+                    notice={
+                      capturingBindingId === bindingId
+                        ? captureNotice
+                        : (collisionNotices.get(bindingId) ?? null)
                     }
+                    canSave={capturingBindingId !== bindingId || captureCheck?.canFire === true}
                     onStartCapture={startCapture}
                     onSaveCapture={saveCapture}
                     onCancelCapture={cancelCapture}

@@ -5,8 +5,6 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Check from "lucide-react-native/icons/check";
 import { AdaptiveModalSheet, SheetFooter } from "@/components/adaptive-modal-sheet";
 import { PaseoLogo } from "@/components/icons/paseo-logo";
-import { OhMyPaseoMark } from "@/components/icons/oh-my-paseo-mark";
-import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ScrollView } from "@/components/ui/scroll-view";
@@ -22,12 +20,6 @@ type OpenState = Extract<OnboardingState, { status: "open" }>;
 
 const ThemedCheck = withUnistyles(Check);
 const accentForegroundMapping = (theme: Theme) => ({ color: theme.colors.accentForeground });
-
-function stepTitleKey(step: OnboardingStepId) {
-  if (isOhMyPaseoBuild && step === "appearance") return "workbench.welcome";
-  if (isOhMyPaseoBuild && step === "phone") return "workbench.pairPhone";
-  return `onboarding.setup.steps.${step}.title` as const;
-}
 
 export function OnboardingModal({ model, state }: { model: OnboardingModel; state: OpenState }) {
   const { t } = useTranslation();
@@ -74,8 +66,8 @@ export function OnboardingModal({ model, state }: { model: OnboardingModel; stat
   // and the sheet floats its close button.
   const compactHeader = useMemo(
     () => ({
-      title: isOhMyPaseoBuild ? "Oh My Paseo" : t("onboarding.setup.title"),
-      leading: <SetupLogo size={LOGO_SIZE} />,
+      title: t("onboarding.setup.title"),
+      leading: <PaseoLogo size={LOGO_SIZE} />,
       subtitle: (
         <Text style={styles.stepCounter}>
           {t("onboarding.setup.stepCounter", {
@@ -131,12 +123,10 @@ export function OnboardingModal({ model, state }: { model: OnboardingModel; stat
             <View style={styles.paneContent}>
               <View style={styles.stepHeader}>
                 <Text style={styles.stepTitle} accessibilityRole="header">
-                  {t(stepTitleKey(step))}
+                  {t(`onboarding.setup.steps.${step}.title`)}
                 </Text>
                 <Text style={styles.stepDescription}>
-                  {isOhMyPaseoBuild && step === "phone"
-                    ? t("workbench.installPhone")
-                    : t(`onboarding.setup.steps.${step}.description`)}
+                  {t(`onboarding.setup.steps.${step}.description`)}
                 </Text>
               </View>
               <OnboardingStepContent
@@ -208,9 +198,9 @@ function StepRail({
   return (
     <View style={styles.rail}>
       <View style={styles.railBrand}>
-        <SetupLogo size={LOGO_SIZE} />
+        <PaseoLogo size={LOGO_SIZE} />
         <Text style={styles.railTitle} numberOfLines={1}>
-          {isOhMyPaseoBuild ? "Oh My Paseo" : t("onboarding.setup.title")}
+          {t("onboarding.setup.title")}
         </Text>
       </View>
       <View style={styles.railSteps}>
@@ -278,8 +268,7 @@ function StepRailItem({
 }
 
 const BADGE_SIZE = 20;
-const LOGO_SIZE = 24;
-const SetupLogo = isOhMyPaseoBuild ? OhMyPaseoMark : PaseoLogo;
+const LOGO_SIZE = 20;
 
 const styles = StyleSheet.create((theme) => ({
   content: {
@@ -296,7 +285,7 @@ const styles = StyleSheet.create((theme) => ({
     padding: theme.spacing[3],
     borderRightWidth: theme.borderWidth[1],
     borderRightColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceSidebar,
+    backgroundColor: theme.colors.surface1,
   },
   // Inset like a rail item, so the logo sits on the badges' column.
   railBrand: {
@@ -310,8 +299,8 @@ const styles = StyleSheet.create((theme) => ({
   railTitle: {
     flexShrink: 1,
     color: theme.colors.foreground,
-    fontSize: theme.fontSize.lg,
-    fontWeight: theme.fontWeight.semibold,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
   },
   railSteps: {
     gap: theme.spacing[1],
@@ -322,13 +311,13 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[2],
     paddingVertical: theme.spacing[2],
-    borderRadius: theme.borderRadius.lg,
+    borderRadius: theme.borderRadius.full,
   },
   railItemHovered: {
-    backgroundColor: theme.colors.surfaceSidebarHover,
+    backgroundColor: theme.colors.surface2,
   },
   railItemCurrent: {
-    backgroundColor: theme.colors.surfaceSidebarSelected,
+    backgroundColor: theme.colors.surface2,
   },
   railBadge: {
     width: BADGE_SIZE,
@@ -384,7 +373,7 @@ const styles = StyleSheet.create((theme) => ({
   stepTitle: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.semibold,
+    fontWeight: theme.fontWeight.medium,
   },
   stepDescription: {
     color: theme.colors.foregroundMuted,

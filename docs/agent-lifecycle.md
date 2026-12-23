@@ -137,7 +137,7 @@ every managed subagent present in its tabs with `paseo.open-agent-tab.<client-id
 generic agent metadata update. This includes background and restored tabs; navigation does not own
 the marker. Closing a tab sets that client's label to `false`. Any `true` client label keeps the child
 open. Detach clears the parent and every open-tab label. The surviving child therefore becomes a
-normal root agent immediately. Closing its tab only hides the view on that client.
+normal root agent immediately, and closing its still-open tab archives it.
 
 Agent-scoped workspace creation records the caller's workspace as `parentWorkspaceId`.
 This is informational ancestry for future workspace grouping. It does not change placement,
@@ -417,17 +417,18 @@ received.
 
 ## Tabs vs archive
 
-In Oh My Paseo, closing a conversation tab changes the current client's layout. It leaves the runtime,
-the conversation history and other clients' tabs alone. The workspace's **All conversations** list
-includes locally closed root conversations. Reopening a conversation restores its composer draft.
-These rules apply to closing one tab, closing several tabs and closing a pane.
+These are two distinct concepts that used to be conflated:
 
-**Archive** is an explicit action that applies to the whole host. Archiving a running agent
-requires confirmation. You can restore an archived conversation from the archive bin.
+| Concept                    | Scope      | Triggers                   |
+| -------------------------- | ---------- | -------------------------- |
+| **Tab** (workspace layout) | Per-client | User opens/closes a view   |
+| **Archive** (lifecycle)    | Global     | Explicit lifecycle gesture |
+
+Closing a tab on a **root agent** still archives — the tab is the agent's home, so closing it means "I'm done with this agent." A confirm dialog protects against archiving a running agent by accident.
 
 Closing a tab on a **subagent** (any agent with `parentAgentId`) is **layout-only**. The app clears the current client's open-tab label before removing the tab. Another client's open tab remains protected. The agent stays unarchived and stays in its parent's track, so a later parent archive cascades to it when no client still has it open. The user can re-open the tab from the track at any time. Single and bulk tab close apply the same policy.
 
-A subagent's persistent relationship lives in the parent's track. Same-workspace subagents are not auto-opened as tabs; the user opens one from that track when needed. A cross-workspace subagent is also auto-opened as a tab in its own workspace so opening that workspace does not appear empty. It remains in the parent's track until it is actually detached.
+The asymmetry is intentional: a subagent's persistent relationship lives in the parent's track. Same-workspace subagents are not auto-opened as tabs; the user opens one from that track when needed. A cross-workspace subagent is also auto-opened as a tab in its own workspace so opening that workspace does not appear empty. It remains in the parent's track until it is actually detached.
 
 ## Workspace activity
 
@@ -536,6 +537,18 @@ The **Archive finished** row at the foot of the panel covers every finished row.
 
 To keep the agent alive but remove it from the parent's track, use **detach**. The daemon clears the relationship lifecycle labels, emits the normal agent update, and every client reclassifies the agent from subagent to root/sibling from that updated snapshot.
 
+## Why this shape
+
+The decision was to **decouple "close tab" from "archive" only for subagents**, rather than universally:
+
+- **Closing a tab on a root agent still archives** — preserves the existing UX users are trained on
+- **Closing a tab on a subagent is layout-only** — fixes the lossy "click to read, close to dismiss view, lose the row" flow
+- **Archive button on track rows** — gives subagents an explicit lifecycle gesture in their home surface
+- **Detach button on track rows** — lets a subagent continue independently without killing its work
+- **Cascade archive on parent** — keeps subagents from leaking when the parent is archived
+
+We considered universal decoupling (no tab close ever archives, archive is always explicit) but rejected it: it changes a behavior root-agent users rely on.
+
 ## Limitations
 
 ### Subagent accumulation under long-lived parents
@@ -544,7 +557,7 @@ A parent that spawns many subagents will see the panel's list grow; the pill onl
 
 ### Cross-client tab dismissal
 
-Each client remembers its own open tabs. Use Archive to remove a conversation from active lists on every client.
+Closing a subagent's tab on one client doesn't affect other clients' layouts. This is the expected behavior of decoupled tabs and is consistent with how layouts have always worked. Archive remains the global gesture for cross-client cleanup.
 
 ## Storage
 

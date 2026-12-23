@@ -6,7 +6,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { darkTheme, lightTheme, type Theme } from "@/styles/theme";
-import { useThemeOptions, type ThemeCatalogOption } from "./theme-options";
+import { useThemeOptions } from "./theme-options";
 
 const PREVIEW_ASPECT_RATIO = 16 / 9;
 
@@ -15,12 +15,9 @@ const PREVIEW_ASPECT_RATIO = 16 / 9;
  * the theme to the whole app at once. Settings → Appearance and first-run setup share it.
  */
 export function ThemePicker() {
-  const options = useThemeOptions();
-  return <ThemeTiles options={options} />;
-}
-
-export function ThemeTiles({ options }: { options: readonly ThemeCatalogOption[] }) {
   const { t } = useTranslation();
+  const options = useThemeOptions();
+
   return (
     <View
       style={styles.grid}

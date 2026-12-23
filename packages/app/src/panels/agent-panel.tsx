@@ -104,7 +104,6 @@ import {
   deriveRouteBottomAnchorRequest,
 } from "@/screens/agent/agent-ready-screen-bottom-anchor";
 import { WorkspaceDraftComposer } from "@/composer/draft/workspace-tab";
-import { DraftWelcome } from "@/composer/draft/welcome";
 import { type DraftConversation, useDraftTimeline } from "@/composer/draft/timeline";
 import { AgentTracks } from "@/panels/agent-tracks";
 import { OverlayDismissalScope } from "@/components/ui/overlay-dismissal";
@@ -1765,7 +1764,7 @@ const AgentStreamSection = memo(function AgentStreamSection({
     );
   }
   if (!agent) {
-    return draft ? <DraftWelcome serverId={serverId} draft={draft} /> : null;
+    return null;
   }
   return (
     <AgentStreamView
@@ -1804,7 +1803,7 @@ function DraftComposerSection({
   isPaneFocused: boolean;
   editingSession: ComposerEditingSession;
 }) {
-  const { workspace, retargetCurrentTab } = usePaneContext();
+  const { workspace, openImportSheet, retargetCurrentTab } = usePaneContext();
   const handleCreated = useCallback(
     (agentSnapshot: Parameters<typeof normalizeAgentSnapshot>[0]) => {
       const normalized = normalizeAgentSnapshot(agentSnapshot, serverId);
@@ -1824,6 +1823,7 @@ function DraftComposerSection({
       isPaneFocused={isPaneFocused}
       editingSession={editingSession}
       onCreated={handleCreated}
+      onOpenImportSheet={openImportSheet}
     />
   );
 }

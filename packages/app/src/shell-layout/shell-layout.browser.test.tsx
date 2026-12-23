@@ -130,6 +130,7 @@ const FOOTER_LABELS = {
   addProject: "Add project",
   hosts: "Hosts",
   schedules: "Schedules",
+  archived: "Archived",
   settings: "Settings",
   searchHosts: "Search hosts",
   usage: "Usage",
@@ -167,6 +168,7 @@ function SidebarFooterHarness({
               <SidebarFooter
                 handleOpenProject={NOOP}
                 handleSchedules={NOOP}
+                handleArchived={NOOP}
                 handleSettings={NOOP}
                 labels={FOOTER_LABELS}
                 handleAddHost={NOOP}
@@ -193,6 +195,7 @@ function SyncShellHarness({ queryClient }: { queryClient: QueryClient }) {
           <SidebarFooter
             handleOpenProject={NOOP}
             handleSchedules={NOOP}
+            handleArchived={NOOP}
             handleSettings={NOOP}
             labels={FOOTER_LABELS}
             handleAddHost={NOOP}
@@ -606,12 +609,8 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
     const plugin = "sample-footer";
     const queryClient = new QueryClient();
     recordedPluginRoutes.length = 0;
-    queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, {
-      ...DEFAULT_APP_SETTINGS,
-      sidebarFooterItems: [{ key: "usage", visible: false }],
-    });
     // 230px with 28px pointer controls and 8px padding -> 7 slots (6 inline + caret):
-    // all 6 core icons (add-project, usage, hosts, schedules, help, settings) stay inline while plugin icons overflow.
+    // all 6 core icons (add-project, hosts, schedules, archived, help, settings) stay inline while plugin icons overflow.
     const narrowIntent = makeIntent({
       leadingPreferredWidth: 230,
       touchPrimaryPointer: false,
@@ -670,7 +669,7 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
       // Core icons remain inline while plugin icons overflow.
       await expect.element(page.getByTestId("sidebar-hosts-trigger")).toBeVisible();
       await expect.element(page.getByTestId("sidebar-schedules")).toBeVisible();
-      await expect.element(page.getByTestId("sidebar-usage-icon")).toBeVisible();
+      await expect.element(page.getByTestId("sidebar-archived")).toBeVisible();
       await expect
         .element(page.getByRole("button", { name: "Tools (2), 2" }))
         .not.toBeInTheDocument();
@@ -1248,18 +1247,18 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
         '[data-testid="sidebar-project-workspace-list-scroll"]',
       );
       const topScrim = container.querySelector<HTMLElement>('[data-testid="sidebar-top-scrim"]');
-      const firstHeaderChevron = container.querySelector<HTMLElement>(
-        '[data-testid="sidebar-workspaces-section-header-chevron"]',
+      const firstHeaderTitle = container.querySelector<HTMLElement>(
+        '[data-testid="sidebar-workspaces-section-header-title"]',
       );
       expect(slot).not.toBeNull();
       expect(footer).not.toBeNull();
       expect(listScroll).not.toBeNull();
       expect(topScrim).not.toBeNull();
-      expect(firstHeaderChevron).not.toBeNull();
+      expect(firstHeaderTitle).not.toBeNull();
       expect(topScrim!.getBoundingClientRect().height).toBe(16);
       expect(getComputedStyle(topScrim!).pointerEvents).toBe("none");
       // Resting section header sits completely clear of the top dissolve scrim at scroll y = 0.
-      expect(firstHeaderChevron!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      expect(firstHeaderTitle!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         topScrim!.getBoundingClientRect().bottom,
       );
       expect(getComputedStyle(slot!).position).toBe("relative");

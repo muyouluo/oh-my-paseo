@@ -229,7 +229,7 @@ describe("resolveWorkspaceRouteState", () => {
     ).toEqual({
       kind: "recoveryUnavailable",
       hostName: "Laptop",
-      message: "Update Oh My Paseo to unarchive this workspace.",
+      message: "Update Paseo to unarchive this workspace.",
     });
   });
 

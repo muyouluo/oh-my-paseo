@@ -63,25 +63,20 @@ export function resolveCenteredClearance(input: {
   return Math.max(0, input.viewportHeight - input.safeAreaBottom - input.formBottom);
 }
 
-// A compact input receives 60% of this budget. Keep room for a line of text,
-// the action row and their padding when the software keyboard is hidden.
-const MIN_RETAINED_DOCK_HEIGHT = 200;
-
 export function updateComposerCapacity(
   previous: ComposerCapacity | undefined,
   input: ComposerGeometry,
 ): ComposerCapacity {
   "worklet";
   if (input.height <= 0 && previous) return previous;
-  // Retain the previous limit across a normal close so the message list stays
-  // still. A portrait keyboard can be taller than the entire landscape viewport.
+  // Closing the keyboard moves the composer; it does not enlarge its editing
+  // capacity. A subsequent keyboard opening supplies the next reservation.
   const keyboardReserve =
     input.keyboardShift > 0 ? input.keyboardShift : (previous?.keyboardReserve ?? 0);
-  const capacity = resolveComposerCapacity({ ...input, keyboardShift: keyboardReserve });
-  if (input.keyboardShift === 0 && keyboardReserve > 0 && capacity < MIN_RETAINED_DOCK_HEIGHT) {
-    return { keyboardReserve: 0, capacity: resolveComposerCapacity(input) };
-  }
-  return { keyboardReserve, capacity };
+  return {
+    keyboardReserve,
+    capacity: resolveComposerCapacity({ ...input, keyboardShift: keyboardReserve }),
+  };
 }
 
 /** Compact editing leaves conversation space above the complete composer. */

@@ -181,30 +181,26 @@ export class AgentDirectoryReplica {
     return accepted;
   }
 
-  applyRemovals(ids: ReadonlySet<string>): void {
-    if (ids.size === 0) return;
-    for (const id of ids) {
-      this.observedAgents.delete(id);
-      // Archived details belong to the history pane, outside the active directory.
-      if (this.observedDetails.get(id)?.archivedAt == null) this.observedDetails.delete(id);
-      this.members.delete(id);
-      this.advance(id);
-    }
-    this.persist(Array.from(ids, (id) => ({ kind: "agent", type: "delete", id })));
-    // Reconciliation can install or clear an optimistic reopen while processing the
-    // observed removals. Project the resulting slots once, after all callbacks.
-    this.withSuppressedProjectionSync(() => this.onObservedChange?.(Array.from(ids)));
-    this.storeProjection.projectRemovals(
-      new Map(Array.from(ids, (id) => [id, this.resolveEffective(id)])),
-    );
-  }
-
   applyDelta(delta: AgentDirectoryDelta): void {
+    const targetId = delta.kind === "remove" ? delta.agentId : delta.agent.id;
+    const before = this.members.has(targetId);
+
     if (delta.kind === "remove") {
-      this.applyRemovals(new Set([delta.agentId]));
+      this.observedAgents.delete(targetId);
+      const existingDetail = this.observedDetails.get(targetId);
+      if (existingDetail && existingDetail.archivedAt == null) {
+        this.observedDetails.delete(targetId);
+      }
+      this.members.delete(targetId);
+      this.advance(targetId);
+      this.persist([{ kind: "agent", type: "delete", id: targetId }]);
+      this.withSuppressedProjectionSync(() => {
+        this.onObservedChange?.([targetId]);
+      });
+      this.syncProjectedSingle(targetId, { cleanDirectorySideEffects: true });
       return;
     }
-    const before = this.members.has(delta.agent.id);
+
     const normalized = normalizeAgentSnapshot(delta.agent, this.serverId);
     const session = useSessionStore.getState().sessions[this.serverId];
     const previous = this.getObservedAgent(normalized.id);
@@ -313,9 +309,11 @@ export class AgentDirectoryReplica {
     });
 
     const effective = this.replaceProjectedDirectory(true);
-    this.storeProjection.clearDirectorySideEffects(
-      new Set(removedIds.filter((id) => !effective.has(id) && !this.observedDetails.has(id))),
-    );
+    for (const agentId of removedIds) {
+      if (!effective.has(agentId) && !this.observedDetails.has(agentId)) {
+        this.storeProjection.clearDirectorySideEffects(agentId);
+      }
+    }
     return effective;
   }
 
@@ -472,8 +470,15 @@ export class AgentDirectoryReplica {
     };
   }
 
-  private syncProjectedSingle(agentId: string): void {
-    this.storeProjection.projectSingle(agentId, this.resolveEffective(agentId));
+  private syncProjectedSingle(
+    agentId: string,
+    options?: { cleanDirectorySideEffects?: boolean },
+  ): void {
+    const projected = this.resolveEffective(agentId);
+    this.storeProjection.projectSingle(agentId, projected, {
+      cleanDirectorySideEffects:
+        options?.cleanDirectorySideEffects && !projected.active && !projected.detail,
+    });
   }
 
   private replaceProjectedDirectory(markHydrated: boolean): Map<string, Agent> {

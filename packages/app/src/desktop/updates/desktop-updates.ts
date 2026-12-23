@@ -3,7 +3,6 @@ import { isElectronRuntime } from "@/desktop/host";
 import { listenToDesktopEvent, type DesktopEventUnlisten } from "@/desktop/electron/events";
 import { invokeDesktopCommand } from "@/desktop/electron/invoke";
 import { isWeb } from "@/constants/platform";
-import { isOhMyPaseoBuild } from "@/constants/build-profile";
 import { i18n } from "@/i18n/i18next";
 
 export interface DesktopAppUpdateDownloadProgress {
@@ -95,7 +94,7 @@ function toNumberOr(defaultValue: number, value: unknown): number {
 }
 
 export function shouldShowDesktopUpdateSection(): boolean {
-  return isWeb && isElectronRuntime() && !isOhMyPaseoBuild;
+  return isWeb && isElectronRuntime();
 }
 
 export function parseLocalDaemonVersionResult(raw: unknown): LocalDaemonVersionResult {

@@ -1,4 +1,3 @@
-import { readArchiveImpact } from "./archive-impact";
 import { seedSessionHosts } from "@/test/seed-session";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -262,24 +261,6 @@ describe("runWorkspaceArchiveAttempt", () => {
 });
 
 describe("archiveWorkspaceOptimistically", () => {
-  it("never requests an archive on a host without the safe archive capability", async () => {
-    const inspectWorkspaceArchive = vi.fn();
-    await expect(readArchiveImpact({ inspectWorkspaceArchive }, target())).rejects.toThrow();
-    expect(inspectWorkspaceArchive).not.toHaveBeenCalled();
-  });
-
-  it("uses the confirmed revision instead of passing a legacy force option", async () => {
-    const archived = workspace();
-    getHostRuntimeStore().acceptWorkspaceSnapshots(SERVER_ID, [archived]);
-    const archive = vi.fn(async () => archivePayload({ workspaceId: archived.id }));
-    await archiveWorkspaceOptimistically({
-      client: createClient(archive),
-      workspace: target({ impactRevision: "confirmed" }),
-      force: true,
-    });
-    expect(archive).toHaveBeenCalledWith(archived.id, undefined, { impactRevision: "confirmed" });
-  });
-
   it("hides the workspace and marks the archive pending while the daemon call runs", async () => {
     const archived = workspace();
     getHostRuntimeStore().acceptWorkspaceSnapshots(SERVER_ID, [archived]);

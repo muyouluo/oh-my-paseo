@@ -1,4 +1,3 @@
-export { fromPayload as fromArchivedWorkspacePayload, latestArchiveFirst } from "./internal/hosts";
 export type { ArchivedWorkspace, ArchivedWorkspaceAgent } from "./internal/hosts";
 export { useHoldArchivedWorkspaceHeads } from "./internal/head";
 export {

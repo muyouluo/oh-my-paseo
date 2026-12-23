@@ -905,9 +905,7 @@ describe("WorkspaceDirectory empty projects", () => {
 
   test("surfaces a project with no active workspaces through the compatibility projection", async () => {
     const directory = makeDirectory({
-      projects: [
-        project({ projectId: "empty", customName: "Renamed", appearance: { theme: "ocean" } }),
-      ],
+      projects: [project({ projectId: "empty", customName: "Renamed" })],
       workspaces: [],
     });
 
@@ -923,7 +921,6 @@ describe("WorkspaceDirectory empty projects", () => {
         projectDisplayName: "Renamed",
         projectCustomName: "Renamed",
         projectCustomIconRevision: null,
-        projectAppearance: { theme: "ocean" },
         projectRootPath: "/workspace/empty",
         projectKind: "non_git",
       },

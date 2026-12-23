@@ -10,7 +10,7 @@ export function isSameWorkspaceSubagent(
     return false;
   }
   const parentAgent = getAgent(agent.parentAgentId) ?? undefined;
-  return !!parentAgent && resolveCloseAgentTabPolicy(agent, parentAgent).kind === "release-label";
+  return resolveCloseAgentTabPolicy(agent, parentAgent).kind === "layout-only";
 }
 
 export function getAgentTabsNeedingOpenLabel(input: {

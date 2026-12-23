@@ -127,8 +127,6 @@ export interface ComboboxProps {
    * and any leading icon at the sheet's shared indent.
    */
   header?: SheetHeader;
-  /** Initial height and optional expansion points for short, fixed lists on a phone. */
-  mobileSnapPoints?: (windowHeight: number) => string[];
   mobileChildrenScrollEnabled?: boolean;
   /** Let custom desktop children own scrolling, for example a virtualized list. */
   desktopChildrenScrollEnabled?: boolean;
@@ -295,8 +293,6 @@ export interface ComboboxItemProps {
   /** Muted text before the label, such as a pull request number. */
   labelPrefix?: string;
   description?: string;
-  /** Place a long description below the label so paths can wrap. */
-  descriptionLines?: 1 | 2;
   kind?: "directory" | "file";
   leadingSlot?: ReactNode;
   trailingSlot?: ReactNode;
@@ -337,7 +333,6 @@ export function ComboboxItem({
   label,
   labelPrefix,
   description,
-  descriptionLines = 1,
   kind,
   leadingSlot,
   trailingSlot,
@@ -382,9 +377,9 @@ export function ComboboxItem({
   const itemContentStyle = useMemo(
     () => [
       styles.comboboxItemContent,
-      (labelPrefix || (description && descriptionLines === 1)) && styles.comboboxItemContentInline,
+      (description || labelPrefix) && styles.comboboxItemContentInline,
     ],
-    [description, descriptionLines, labelPrefix],
+    [description, labelPrefix],
   );
   const labelStyle = useMemo(
     () => [styles.comboboxItemLabel, labelPrefix && styles.comboboxItemLabelAfterPrefix],
@@ -425,7 +420,7 @@ export function ComboboxItem({
           {label}
         </Text>
         {description ? (
-          <Text numberOfLines={descriptionLines} style={styles.comboboxItemDescription}>
+          <Text numberOfLines={1} style={styles.comboboxItemDescription}>
             {description}
           </Text>
         ) : null}
@@ -1652,7 +1647,6 @@ export function Combobox({
   optionsPosition = "below-search",
   title,
   header,
-  mobileSnapPoints,
   mobileChildrenScrollEnabled = true,
   desktopChildrenScrollEnabled = true,
   mobileChildrenContentContainerStyle,
@@ -1685,10 +1679,7 @@ export function Combobox({
   const effectiveOptionsPosition = resolveEffectiveOptionsPosition(isMobile, optionsPosition);
   const isDesktopAboveSearch = resolveIsDesktopAboveSearch(isMobile, effectiveOptionsPosition);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const snapPoints = useMemo(
-    () => mobileSnapPoints?.(windowHeight) ?? ["60%", "90%"],
-    [mobileSnapPoints, windowHeight],
-  );
+  const snapPoints = useMemo(() => ["60%", "90%"], []);
   const [availableSize, setAvailableSize] = useState<{ width?: number; height?: number } | null>(
     null,
   );

@@ -11,7 +11,6 @@ import {
   togglePinnedCollapsed,
   toggleProjectCollapsed,
   toggleWorkspaceGroupCollapsed,
-  toggleWorkspaceChatsCollapsed,
   toggleWorkspacesCollapsed,
 } from "@/stores/sidebar-collapsed-sections-store/state";
 
@@ -19,7 +18,6 @@ function emptyState(): CollapsedProjectsState {
   return {
     collapsedProjectKeys: new Set(),
     collapsedWorkspaceGroupKeys: new Set(),
-    collapsedChatWorkspaceKeys: new Set(),
     collapsedPinned: false,
     collapsedWorkspaces: false,
     collapsedPlugins: false,
@@ -44,7 +42,6 @@ describe("sidebar collapsed projects transitions", () => {
     const state: CollapsedProjectsState = {
       collapsedProjectKeys: new Set(["project-a", "project-b"]),
       collapsedWorkspaceGroupKeys: new Set(["running"]),
-      collapsedChatWorkspaceKeys: new Set(["home:project"]),
       collapsedPinned: true,
       collapsedWorkspaces: true,
       collapsedPlugins: false,
@@ -54,7 +51,6 @@ describe("sidebar collapsed projects transitions", () => {
     expect(serializeCollapsedProjects(state)).toEqual({
       collapsedProjectKeys: ["project-a", "project-b"],
       collapsedWorkspaceGroupKeys: ["running"],
-      collapsedChatWorkspaceKeys: ["home:project"],
       collapsedPinned: true,
       collapsedWorkspaces: true,
       collapsedPlugins: false,
@@ -75,27 +71,6 @@ describe("sidebar collapsed projects transitions", () => {
 
     const restored = mergePersistedCollapsedProjects({ collapsedWorkspaces: true }, emptyState());
     expect(restored.collapsedWorkspaces).toBe(true);
-  });
-
-  it("remembers independent chat folds even when the parent project or status is toggled", () => {
-    const legacy = mergePersistedCollapsedProjects(
-      { collapsedProjectKeys: ["repo"] },
-      emptyState(),
-    );
-    expect(legacy.collapsedChatWorkspaceKeys.size).toBe(0);
-    const first = toggleWorkspaceChatsCollapsed(legacy, "pc:one");
-    expect(first.collapsedChatWorkspaceKeys.has("mobile:one")).toBe(false);
-    const next = toggleWorkspaceChatsCollapsed(first, "pc:two");
-    const grouped = toggleWorkspaceGroupCollapsed(toggleProjectCollapsed(next, "repo"), "running");
-    const restored = mergePersistedCollapsedProjects(
-      serializeCollapsedProjects(grouped),
-      emptyState(),
-    );
-    expect(restored.collapsedChatWorkspaceKeys).toEqual(new Set(["pc:one", "pc:two"]));
-    expect(toggleWorkspaceChatsCollapsed(restored, "pc:one").collapsedChatWorkspaceKeys).toEqual(
-      new Set(["pc:two"]),
-    );
-    expect(first.collapsedChatWorkspaceKeys).toEqual(new Set(["pc:one"]));
   });
 
   it("starts with the archived group closed and remembers that it was opened", () => {

@@ -21,25 +21,22 @@ export function WindowLayoutSurface({
   // Wide browser layouts have no compact header to clear the standalone iOS status bar.
   // Native window chrome owns its own top band.
   const consumesTop = isWeb && !compact;
-  // A docked inspector can give a wide window a compact center header. Keep
-  // that header from adding the horizontal safe area already paid here.
-  const consumesSides = !compact || usesBar;
   const surfaceStyle = useMemo(
     () => [
       styles.surface,
       style,
       consumesTop && { paddingTop: insets.top },
-      consumesSides && { paddingLeft: insets.left, paddingRight: insets.right },
+      (!compact || usesBar) && { paddingLeft: insets.left, paddingRight: insets.right },
     ],
-    [style, consumesSides, consumesTop, insets.top, insets.left, insets.right],
+    [style, compact, usesBar, consumesTop, insets.top, insets.left, insets.right],
   );
   const contentInsets = useMemo(
     () => ({
       ...insets,
       ...(consumesTop ? { top: 0 } : {}),
-      ...(consumesSides ? { left: 0, right: 0 } : {}),
+      ...(compact && usesBar ? { left: 0, right: 0 } : {}),
     }),
-    [consumesSides, consumesTop, insets],
+    [compact, usesBar, consumesTop, insets],
   );
   return (
     <View style={surfaceStyle}>

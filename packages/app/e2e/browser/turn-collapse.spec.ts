@@ -10,11 +10,7 @@ import {
 import { getActiveTabTestId } from "../support/helpers/launcher";
 import type { Page, Locator } from "@playwright/test";
 import { test, expect } from "../support/fixtures";
-import {
-  expectComposerVisible,
-  expectComposerDraft,
-  fillComposerDraft,
-} from "../support/helpers/composer";
+import { expectComposerVisible } from "../support/helpers/composer";
 import { approveClientPluginsInUi } from "../support/helpers/plugin-execution-approval";
 import { withDirectoryPlugin } from "../support/helpers/plugin-timeline";
 import { createWsTextFrameDecoder } from "../support/helpers/ws-frames";
@@ -160,63 +156,6 @@ async function expandAndCollapseLongPrompt(page: Page) {
 }
 
 test.describe("Turn collapse", () => {
-  for (const width of [1450, 390]) {
-    test(`switching transcript detail keeps replies and an unsent draft at ${width}px`, async ({
-      page,
-    }, info) => {
-      await page.setViewportSize({ width, height: 880 });
-      await useChatDisplay(page, "full");
-      const agent = await seedMockAgentWorkspace({
-        repoPrefix: "workbench-detail-",
-        title: "Review recent changes",
-        model: "ten-second-stream",
-        initialPrompt: "Review code and summarize the results.",
-      });
-      try {
-        await agent.client.waitForFinish(agent.agentId, 30000);
-        await openAgentRoute(page, agent);
-        await expectComposerVisible(page);
-        const draft = "Keep this follow-up in the editor.";
-        await fillComposerDraft(page, draft);
-        const reply = page.getByTestId("assistant-message").last();
-        await expect(reply).toHaveText(/\(end of synthetic stream\)$/);
-        const menu = page.getByTestId("workspace-header-menu-trigger");
-        const detail = page.getByTestId("workspace-transcript-detail");
-        const summary = page.getByTestId("turn-summary").last();
-        await expect(summary).toHaveCount(0);
-        await menu.click();
-        await expect(detail).toContainText("Fold completed steps");
-        await detail.click();
-        await expect(summary).toBeVisible();
-        await expect(reply).toHaveText(/\(end of synthetic stream\)$/);
-        await expectComposerDraft(page, draft);
-        await page.screenshot({ path: info.outputPath("reading.png") });
-        await menu.click();
-        await expect(detail).toContainText("Show all steps");
-        await detail.click();
-        await expect(summary).toHaveCount(0);
-        await expectComposerDraft(page, draft);
-        if (width > 1000) {
-          const tools = page.getByTestId("workspace-tools-button");
-          if (await tools.isVisible()) await tools.click();
-          await page.getByTestId("workspace-enter-focus-mode").click();
-          await expect(page.getByTestId("workspace-exit-focus-mode")).toBeVisible();
-          await expectComposerDraft(page, draft);
-          await page.getByTestId("workspace-exit-focus-mode").click();
-          await expect(menu).toBeVisible();
-          await expectComposerDraft(page, draft);
-        }
-        expect(
-          await page.evaluate(
-            () => JSON.parse(localStorage.getItem("@paseo:app-settings") ?? "{}").chatDisplay,
-          ),
-        ).toBe("full");
-      } finally {
-        await agent.cleanup();
-      }
-    });
-  }
-
   test("folds work before a plugin-rendered reply and reopens it", async ({ page }, info) => {
     test.setTimeout(120_000);
     await useChatDisplay(page, "collapseTurns");

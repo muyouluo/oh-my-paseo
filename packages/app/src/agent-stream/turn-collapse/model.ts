@@ -7,7 +7,6 @@ import {
   type TimelinePosition,
   type ToolCallItem,
   type TurnSummaryItem,
-  type TurnFileChange,
 } from "@/types/stream";
 import { summarizeToolCalls, type OverviewSummary } from "@/tool-calls/detail-level/overview/model";
 
@@ -51,27 +50,11 @@ const EMPTY_IDS: ReadonlySet<string> = new Set();
 const EMPTY_ROWS: ReadonlyMap<string, TurnSummaryItem> = new Map();
 const EMPTY_HOSTS: ReadonlyMap<string, string> = new Map();
 
-function getFileChange(call: ToolCallItem): TurnFileChange | null {
-  if (call.payload.source !== "agent" || call.payload.data.status !== "completed") return null;
-  const { detail } = call.payload.data;
-  if (detail.type === "write" && detail.content) return { id: call.id, detail };
-  if (detail.type !== "edit") return null;
-  const { unifiedDiff, oldString, newString } = detail;
-  if (
-    !unifiedDiff &&
-    (oldString === undefined || newString === undefined || oldString === newString)
-  )
-    return null;
-  return { id: call.id, detail };
-}
-
 function summarizeTurn(
   items: readonly StreamItem[],
   getGroupedCalls: CollapseTurnsInput["getGroupedCalls"],
-) {
+): OverviewSummary {
   const calls: (ToolCallItem | ThoughtItem)[] = [];
-  const changes: TurnFileChange[] = [];
-  let failedCount = 0;
   const countedSources = new Set<string>();
   for (const item of items) {
     const source = item.kind === "plugin" ? item.source : item;
@@ -79,21 +62,9 @@ function summarizeTurn(
     if (isTurnTrigger(source) || countedSources.has(source.id)) continue;
     // One source tool call can render as several plugin cards.
     countedSources.add(source.id);
-    for (const call of getGroupedCalls(source.id) ?? [source]) {
-      calls.push(call);
-      if (call.kind !== "tool_call") continue;
-      const { status } = call.payload.data;
-      if (status === "failed") failedCount += 1;
-      // A plugin owns the presentation of the rows it replaces. Never bypass it
-      // by presenting the underlying tool's raw content in a second surface.
-      if (item.kind === "plugin") continue;
-      const change = getFileChange(call);
-      if (change) changes.push(change);
-    }
+    calls.push(...(getGroupedCalls(source.id) ?? [source]));
   }
-  const tools = summarizeToolCalls(calls);
-  const operationCount = calls.length - tools.thoughtCount;
-  return { tools, changes, failedCount, operationCount };
+  return summarizeToolCalls(calls);
 }
 
 function hasWork(tools: OverviewSummary): boolean {
@@ -119,19 +90,12 @@ function hasSameCounts(a: Record<string, number>, b: Record<string, number>): bo
 function summaryRow(
   host: StreamItem,
   expanded: boolean,
-  { tools, changes, failedCount, operationCount }: ReturnType<typeof summarizeTurn>,
+  tools: OverviewSummary,
   previous: TurnSummaryItem | undefined,
 ): TurnSummaryItem {
   if (
     previous &&
     previous.expanded === expanded &&
-    (previous.failedCount ?? 0) === failedCount &&
-    previous.operationCount === operationCount &&
-    (previous.changes?.length ?? 0) === changes.length &&
-    changes.every(({ id, detail }, index) => {
-      const prior = previous.changes?.[index];
-      return prior?.id === id && prior.detail === detail;
-    }) &&
     hasSameWork(previous.tools, tools) &&
     hasSamePosition(previous.timelineCursor, host.timelineCursor)
   ) {
@@ -148,19 +112,11 @@ function summaryRow(
     hostId: host.id,
     expanded,
     tools,
-    operationCount,
-    ...(changes.length ? { changes } : {}),
-    ...(failedCount ? { failedCount } : {}),
   };
 }
 
 function staysVisibleWhenCollapsed(item: StreamItem): boolean {
-  return (
-    isTurnTrigger(item) ||
-    item.kind === "compaction" ||
-    item.kind === "provider_switch" ||
-    (item.kind === "notification" && item.level !== "info")
-  );
+  return isTurnTrigger(item) || item.kind === "compaction" || item.kind === "provider_switch";
 }
 
 function canHostSummary(item: StreamItem): boolean {
@@ -235,8 +191,8 @@ export function collapseTurns(input: CollapseTurnsInput): TurnCollapse {
       return;
     }
     const folded = tail.slice(runStart, replyIndex);
-    const work = summarizeTurn(folded, input.getGroupedCalls);
-    if (!hasWork(work.tools) && !folded.some((item) => getAssistantReply(item))) {
+    const tools = summarizeTurn(folded, input.getGroupedCalls);
+    if (!hasWork(tools) && !folded.some((item) => getAssistantReply(item))) {
       output.push(...tail.slice(runStart, runEnd));
       return;
     }
@@ -244,7 +200,7 @@ export function collapseTurns(input: CollapseTurnsInput): TurnCollapse {
     const summary = summaryRow(
       host,
       expanded,
-      work,
+      tools,
       input.previousSummaryRowsByHostId.get(host.id),
     );
     summaryRowsByHostId.set(host.id, summary);

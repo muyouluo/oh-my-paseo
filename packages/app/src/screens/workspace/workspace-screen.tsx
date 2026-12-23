@@ -1,7 +1,3 @@
-import { Button } from "@/components/ui/button";
-import { newSidebarChat } from "@/components/sidebar/new-chat";
-import { openConversations } from "@/workspace-tabs/conversations";
-import { WorkspaceConversations } from "./workspace-conversations";
 import {
   AdaptiveWorkspaceChrome,
   type WorkspaceCompactHeaderTabs,
@@ -45,7 +41,6 @@ import { useRouter, type Href } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
-import { WorkspaceToolsMenu } from "./workspace-tools-menu";
 import invariant from "tiny-invariant";
 import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { ScreenHeader } from "@/components/headers/screen-header";
@@ -56,17 +51,13 @@ import {
   useLeadingRegionLayout,
   useTrailingRegionLayout,
 } from "@/shell-layout/provider";
-import { WorkspaceTranscriptProvider } from "@/agent-stream/disclosure";
 import { supportsStreamTopOverlay } from "@/agent-stream/top-overlay";
 import { WorkspaceCenterColumn } from "@/screens/workspace/workspace-center-column";
 import {
   CompactWorkspaceHeader,
   MobileWorkspaceTabSwitcher,
 } from "@/screens/workspace/compact-workspace-header";
-import {
-  WorkspaceHeaderProjectRow,
-  WorkspaceHeaderBranch,
-} from "@/screens/workspace/workspace-header-project-row";
+import { WorkspaceHeaderProjectRow } from "@/screens/workspace/workspace-header-project-row";
 import { ScreenTitle } from "@/components/headers/screen-title";
 import {
   FloatingPanelPortalHost,
@@ -150,8 +141,6 @@ import {
 } from "@/screens/workspace/use-workspace-tab-rename";
 import {
   WorkspaceDesktopTabsRow,
-  type TabHeaderSlot,
-  InlineWorkspaceTab,
   useWorkspaceNewTabKeyboardAction,
   type WorkspaceDesktopTabRowItem,
 } from "@/screens/workspace/workspace-desktop-tabs-row";
@@ -555,7 +544,6 @@ export const WorkspaceScreen = memo(function WorkspaceScreen({
 });
 
 interface WorkspaceHeaderTitleBarProps {
-  inlineTab?: TabHeaderSlot;
   isLoading: boolean;
   title: string;
   subtitle: string | null;
@@ -571,34 +559,7 @@ interface WorkspaceHeaderTitleBarProps {
   onOpenSetupTab: () => void;
 }
 
-function useWorkspaceBreadcrumb({
-  subtitle,
-  isSubtitleDistinct,
-  currentBranchName,
-}: Pick<WorkspaceHeaderTitleBarProps, "subtitle" | "isSubtitleDistinct" | "currentBranchName">) {
-  const isCompact = useIsCompactFormFactor();
-  const { t } = useTranslation();
-  // Size the breadcrumb from the space left after window controls and Git actions.
-  // The slot is flex: 1, so changing its contents cannot change the measurement.
-  const [space, setSpace] = useState(640);
-  const onTitleLayout = useCallback((event: LayoutChangeEvent) => {
-    setSpace(event.nativeEvent.layout.width);
-  }, []);
-  const showProject = !isCompact && space >= 276 && isSubtitleDistinct;
-  const branch = !isCompact && space >= 420 ? currentBranchName : null;
-  const collapsedPath = [
-    !showProject && isSubtitleDistinct ? subtitle : null,
-    !isCompact && currentBranchName
-      ? `${t("newWorkspace.fields.branch")} · ${currentBranchName}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return { isCompact, onTitleLayout, showProject, collapsedPath, branch };
-}
-
 function WorkspaceHeaderTitleBar({
-  inlineTab,
   isLoading,
   title,
   subtitle,
@@ -613,34 +574,14 @@ function WorkspaceHeaderTitleBar({
   onCopyBranchName,
   onOpenSetupTab,
 }: WorkspaceHeaderTitleBarProps) {
+  const isCompact = useIsCompactFormFactor();
   const actionsInBar = resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
-  const { isCompact, onTitleLayout, showProject, collapsedPath, branch } = useWorkspaceBreadcrumb({
-    subtitle,
-    isSubtitleDistinct,
-    currentBranchName,
-  });
-
-  const menu = actionsInBar ? null : (
-    <WorkspaceHeaderMenuDesktop
-      collapsedPath={collapsedPath}
-      workspace={workspace}
-      currentBranchName={currentBranchName}
-      showWorkspaceSetup={showWorkspaceSetup}
-      importAgentDisabled={importAgentDisabled}
-      copyPathDisabled={copyPathDisabled}
-      onOpenImportSheet={onOpenImportSheet}
-      onCopyWorkspacePath={onCopyWorkspacePath}
-      onCopyBranchName={onCopyBranchName}
-      onOpenSetupTab={onOpenSetupTab}
-    />
-  );
   const titleTextGroupStyle = [
     styles.headerTitleTextGroup,
     isCompact ? styles.headerTitleTextGroupCompact : styles.headerTitleTextGroupWide,
   ];
   return (
     <View
-      onLayout={isCompact ? undefined : onTitleLayout}
       style={[
         styles.headerTitleContainer,
         isCompact ? styles.headerTitleContainerCompact : styles.headerTitleContainerWide,
@@ -650,36 +591,38 @@ function WorkspaceHeaderTitleBar({
         <View style={titleTextGroupStyle}>
           <View style={styles.headerTitleSkeleton} />
         </View>
-      ) : null}
-      {!isLoading ? (
+      ) : (
         <View style={titleTextGroupStyle}>
-          {showProject ? (
-            <WorkspaceHeaderProjectRow
-              variant="breadcrumb"
-              subtitle={subtitle}
-              isSubtitleDistinct
-              showSeparator
-              serverId={workspace.serverId}
-            />
-          ) : null}
           <ScreenTitle testID="workspace-header-title">{title}</ScreenTitle>
-          {branch ? <WorkspaceHeaderBranch name={branch} /> : null}
-          {isCompact ? (
-            <WorkspaceHeaderProjectRow
-              variant="subtitle"
-              subtitle={subtitle}
-              isSubtitleDistinct={isSubtitleDistinct}
-              serverId={workspace.serverId}
-            />
-          ) : null}
+          <WorkspaceHeaderProjectRow
+            subtitle={subtitle}
+            isSubtitleDistinct={isSubtitleDistinct}
+            serverId={workspace.serverId}
+          />
         </View>
-      ) : null}
-      {menu}
-      {inlineTab ? (
-        <View style={styles.inlineTab} testID="workspace-inline-tab">
-          <InlineWorkspaceTab title={title} slot={inlineTab} />
+      )}
+      {actionsInBar ? null : (
+        <View
+          style={[
+            styles.compactHeaderMenuCluster,
+            isCompact
+              ? styles.compactHeaderMenuClusterCompact
+              : styles.compactHeaderMenuClusterWide,
+          ]}
+        >
+          <WorkspaceHeaderMenuDesktop
+            workspace={workspace}
+            currentBranchName={currentBranchName}
+            showWorkspaceSetup={showWorkspaceSetup}
+            importAgentDisabled={importAgentDisabled}
+            copyPathDisabled={copyPathDisabled}
+            onOpenImportSheet={onOpenImportSheet}
+            onCopyWorkspacePath={onCopyWorkspacePath}
+            onCopyBranchName={onCopyBranchName}
+            onOpenSetupTab={onOpenSetupTab}
+          />
         </View>
-      ) : null}
+      )}
     </View>
   );
 }
@@ -713,31 +656,7 @@ function parsePaneDirection(actionId: string): PaneDirection | null {
   return null;
 }
 
-function EmptyConversationActions({
-  serverId,
-  workspaceId,
-}: {
-  serverId: string;
-  workspaceId: string;
-}) {
-  const { t } = useTranslation();
-  const create = useCallback(() => newSidebarChat(serverId, workspaceId), [serverId, workspaceId]);
-  const show = useCallback(() => openConversations(serverId, workspaceId), [serverId, workspaceId]);
-  return (
-    <View style={styles.emptyState}>
-      <Button testID="workspace-empty-new-chat" onPress={create}>
-        {t("workbenchIcons.new")}
-      </Button>
-      <Button testID="workspace-empty-conversations" variant="outline" onPress={show}>
-        {t("workbenchIcons.allChats")}
-      </Button>
-    </View>
-  );
-}
-
 interface RenderWorkspaceContentInput {
-  serverId: string;
-  workspaceId: string;
   isMissingWorkspaceDirectory: boolean;
   activeTabDescriptor: WorkspaceTabDescriptor | null;
   hasHydratedWorkspaceLayoutStore: boolean;
@@ -801,7 +720,13 @@ function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.React
     );
   }
   if (!activeTabDescriptor) {
-    return <EmptyConversationActions serverId={input.serverId} workspaceId={input.workspaceId} />;
+    return (
+      <View style={styles.emptyState}>
+        <Text style={styles.emptyStateText}>
+          No tabs are available yet. Use New tab to create an agent or terminal.
+        </Text>
+      </View>
+    );
   }
   return mountedFocusedPaneTabIds.map((tabId) => {
     const tabDescriptor = focusedPaneTabDescriptorMap.get(tabId);
@@ -991,17 +916,14 @@ function WorkspaceContentProviders({
   model: WorkspaceScreenModel;
   sheetPaneHost: SheetPaneHost;
 }) {
-  const display = useSettings((settings) => settings.chatDisplay);
   return (
-    <WorkspaceTranscriptProvider preference={display}>
-      <WorkspaceProvider workspace={workspace}>
-        <WorkspaceScreenModelProvider model={model}>
-          <DiffDocumentWorkspaceCacheProvider>
-            <SheetPaneHostProvider value={sheetPaneHost}>{children}</SheetPaneHostProvider>
-          </DiffDocumentWorkspaceCacheProvider>
-        </WorkspaceScreenModelProvider>
-      </WorkspaceProvider>
-    </WorkspaceTranscriptProvider>
+    <WorkspaceProvider workspace={workspace}>
+      <WorkspaceScreenModelProvider model={model}>
+        <DiffDocumentWorkspaceCacheProvider>
+          <SheetPaneHostProvider value={sheetPaneHost}>{children}</SheetPaneHostProvider>
+        </DiffDocumentWorkspaceCacheProvider>
+      </WorkspaceScreenModelProvider>
+    </WorkspaceProvider>
   );
 }
 
@@ -1273,18 +1195,6 @@ function useHoveredCloseTabKey(uiTabs: readonly WorkspaceTab[]) {
   return [hasHoveredCloseTab ? hoveredCloseTabKey : null, setHoveredCloseTabKey] as const;
 }
 
-function useWorkspaceActionPlacement() {
-  const centerChrome = useCenterChromeLayout();
-  const isMobile = useIsCompactFormFactor();
-  const workspaceActionsInBar = centerChrome.actionsPlacement === "vertical-bar";
-  return {
-    centerChrome,
-    isMobile,
-    workspaceActionsInBar,
-    showToolsMenu: !workspaceActionsInBar && !isMobile,
-  };
-}
-
 function WorkspaceScreenContent({
   workspace,
   model,
@@ -1297,9 +1207,10 @@ function WorkspaceScreenContent({
     key: workspaceKey,
   } = workspace;
   const { t } = useTranslation();
-  const { centerChrome, isMobile, workspaceActionsInBar, showToolsMenu } =
-    useWorkspaceActionPlacement();
+  const centerChrome = useCenterChromeLayout();
+  const workspaceActionsInBar = centerChrome.actionsPlacement === "vertical-bar";
   const toast = useToast();
+  const isMobile = useIsCompactFormFactor();
   const canRenderDesktopPaneSplits = supportsDesktopPaneSplits();
   const layoutMode = resolveWorkspaceLayoutMode({ canDockSidebars: !isMobile });
   const isFocusModeEnabled = usePanelStore((state) => state.desktop.focusModeEnabled);
@@ -2754,8 +2665,6 @@ function WorkspaceScreenContent({
     });
 
   const content = renderWorkspaceContent({
-    serverId: normalizedServerId,
-    workspaceId: normalizedWorkspaceId,
     isMissingWorkspaceDirectory,
     activeTabDescriptor,
     hasHydratedWorkspaceLayoutStore,
@@ -2816,22 +2725,6 @@ function WorkspaceScreenContent({
     expanded: isExplorerSidebarShowing,
     onToggle: handleToggleExplorerSidebar,
   });
-  const headerScripts = useMemo(
-    () => ({
-      actions: scriptActions,
-      scripts: workspaceScripts,
-      liveTerminalIds,
-      onViewTerminal: handleViewScriptTerminal,
-      onOpenUrlInBrowserTab: handleOpenUrlInBrowserTab,
-    }),
-    [
-      workspaceScripts,
-      liveTerminalIds,
-      scriptActions,
-      handleViewScriptTerminal,
-      handleOpenUrlInBrowserTab,
-    ],
-  );
   const headerRight = useMemo(
     () => (
       <View
@@ -2839,20 +2732,17 @@ function WorkspaceScreenContent({
       >
         {workspaceActionsInBar ? null : <HostRefusalHeaderButton serverId={normalizedServerId} />}
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
-        {!showToolsMenu && headerScripts.scripts.length > 0 ? (
-          <WorkspaceScriptsButton {...headerScripts} hideLabels />
-        ) : null}
-        {workspaceDirectory && showToolsMenu ? (
-          <WorkspaceToolsMenu
-            serverId={normalizedServerId}
-            cwd={workspaceDirectory}
-            projectId={workspaceDescriptor?.projectId ?? null}
-            activeFile={activeFileLocation}
-            scripts={headerScripts}
-            onFocus={toggleFocusMode}
+        {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
+          <WorkspaceScriptsButton
+            actions={scriptActions}
+            scripts={workspaceDescriptor.scripts}
+            liveTerminalIds={liveTerminalIds}
+            onViewTerminal={handleViewScriptTerminal}
+            onOpenUrlInBrowserTab={handleOpenUrlInBrowserTab}
+            hideLabels
           />
         ) : null}
-        {workspaceDirectory && !showToolsMenu ? (
+        {workspaceDirectory ? (
           <WorkspaceOpenInEditorButton
             serverId={normalizedServerId}
             cwd={workspaceDirectory}
@@ -2863,14 +2753,11 @@ function WorkspaceScreenContent({
         ) : null}
         {workspaceDirectory ? (
           <>
-            {!showToolsMenu || isGitCheckout ? (
-              <WorkspaceActions
-                toolbar={showToolsMenu}
-                serverId={normalizedServerId}
-                workspaceId={normalizedWorkspaceId}
-                cwd={workspaceDirectory}
-              />
-            ) : null}
+            <WorkspaceActions
+              serverId={normalizedServerId}
+              workspaceId={normalizedWorkspaceId}
+              cwd={workspaceDirectory}
+            />
             {workspaceActionsInBar ? null : explorerControls.headerAction}
           </>
         ) : null}
@@ -2882,11 +2769,11 @@ function WorkspaceScreenContent({
       normalizedWorkspaceId,
       workspaceDirectory,
       activeFileLocation,
+      liveTerminalIds,
+      scriptActions,
+      handleViewScriptTerminal,
+      handleOpenUrlInBrowserTab,
       explorerControls.headerAction,
-      headerScripts,
-      isGitCheckout,
-      showToolsMenu,
-      toggleFocusMode,
       workspaceActionsInBar,
       isMobile,
     ],
@@ -2920,14 +2807,13 @@ function WorkspaceScreenContent({
   const focusedPaneIdOrUndefined = useMemo(() => focusedPaneId ?? undefined, [focusedPaneId]);
   const workspaceFloatingPanelPortalHostName = `${WORKSPACE_FLOATING_PANEL_PORTAL_HOST_PREFIX}:${workspaceKey}`;
   const renderWorkspaceScreenHeader = useCallback(
-    (headerTabs?: TabHeaderSlot) =>
+    () =>
       showScreenHeader ? (
         <ScreenHeader
           left={
             <>
               <SidebarMenuToggle />
               <WorkspaceHeaderTitleBar
-                inlineTab={headerTabs}
                 isLoading={isWorkspaceHeaderLoading}
                 title={workspaceHeaderTitle}
                 subtitle={workspaceHeaderSubtitle}
@@ -2965,6 +2851,22 @@ function WorkspaceScreenContent({
       isWorkspaceHeaderSubtitleDistinct,
     ],
   );
+  const compactHeaderScripts = useMemo(
+    () => ({
+      actions: scriptActions,
+      scripts: workspaceScripts,
+      liveTerminalIds,
+      onViewTerminal: handleViewScriptTerminal,
+      onOpenUrlInBrowserTab: handleOpenUrlInBrowserTab,
+    }),
+    [
+      workspaceScripts,
+      liveTerminalIds,
+      scriptActions,
+      handleViewScriptTerminal,
+      handleOpenUrlInBrowserTab,
+    ],
+  );
   const renderWorkspaceTabSwitcher = useCallback(
     ({
       tabs: headerTabs,
@@ -2978,8 +2880,8 @@ function WorkspaceScreenContent({
           activeTabKey={headerActiveTabKey}
           workspace={workspace}
           onSelectSwitcherTab={commands.tabs.reveal}
-          onCreateDraftTab={handleCreateDraftTab}
           createTerminalDisabled={createTerminalDisabled}
+          onCreateDraftTab={handleCreateDraftTab}
           onCreateTerminal={handleCreateTerminal}
           onCopyResumeCommand={handleCopyResumeCommand}
           onCopyAgentId={handleCopyAgentId}
@@ -2996,8 +2898,8 @@ function WorkspaceScreenContent({
     [
       workspace,
       commands,
-      handleCreateDraftTab,
       createTerminalDisabled,
+      handleCreateDraftTab,
       handleCreateTerminal,
       handleCopyResumeCommand,
       handleCopyAgentId,
@@ -3021,8 +2923,6 @@ function WorkspaceScreenContent({
           explorerAction={explorerControls.compactAction}
           isLoading={isWorkspaceHeaderLoading}
           title={workspaceHeaderTitle}
-          workspaceId={workspace.workspaceId}
-          paneTabs={paneTabs}
           subtitle={workspaceHeaderSubtitle}
           isSubtitleDistinct={isWorkspaceHeaderSubtitleDistinct}
           serverId={normalizedServerId}
@@ -3031,7 +2931,7 @@ function WorkspaceScreenContent({
             pane={paneTabs?.actions.pane}
             onExitFocusMode={isFocusModeEnabled ? toggleFocusMode : undefined}
             workspace={workspace}
-            scripts={headerScripts}
+            scripts={compactHeaderScripts}
             currentBranchName={currentBranchName}
             showWorkspaceSetup={showWorkspaceSetup}
             showCreateBrowserTab={showCreateBrowserTab}
@@ -3058,7 +2958,7 @@ function WorkspaceScreenContent({
       toggleFocusMode,
       canOpenImportSheet,
       canReopenClosedTab,
-      headerScripts,
+      compactHeaderScripts,
       createTerminalDisabled,
       currentBranchName,
       handleCopyBranchName,
@@ -3091,7 +2991,6 @@ function WorkspaceScreenContent({
     },
   };
   const compactWorkspaceHeader = renderCompactWorkspaceHeader(workspaceCompactHeaderTabs);
-
   const centerColumnCompactHeader = compactWorkspaceHeader;
   const fullWorkspaceActions = renderCompactWorkspaceHeader(workspaceCompactHeaderTabs, true);
   const compactHeaderLayout = resolveCompactHeaderLayout({
@@ -3396,13 +3295,6 @@ function WorkspaceScreenContent({
           onImportedAgent={handleImportedAgent}
           onImported={navigateToImportedAgent}
         />
-        {isRouteFocused ? (
-          <WorkspaceConversations
-            key={workspace.key}
-            serverId={normalizedServerId}
-            workspaceId={normalizedWorkspaceId}
-          />
-        ) : null}
         <WorkspaceTabRenameModal
           renamingTab={isRouteFocused ? renamingTab : null}
           onSubmit={handleRenameModalSubmit}
@@ -3544,14 +3436,6 @@ const styles = StyleSheet.create((theme) => ({
   headerTitleContainerWide: {
     gap: theme.spacing[2],
   },
-  inlineTab: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexBasis: "42%",
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-  },
   headerTitleTextGroup: {
     minWidth: 0,
     overflow: "hidden",
@@ -3565,6 +3449,7 @@ const styles = StyleSheet.create((theme) => ({
     gap: 0,
   },
   headerTitleTextGroupWide: {
+    flexGrow: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
@@ -3585,7 +3470,17 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
   },
   headerRightWide: {
-    gap: theme.spacing[1],
+    gap: theme.spacing[2],
+  },
+  compactHeaderMenuCluster: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  compactHeaderMenuClusterCompact: {
+    gap: 0,
+  },
+  compactHeaderMenuClusterWide: {
+    gap: theme.spacing[2],
   },
   newTabActions: {
     flexDirection: "row",

@@ -6,10 +6,10 @@ import {
 } from "./row-items";
 
 describe("parseSidebarRowItems", () => {
-  it("keeps the rail single-line until branch details are requested", () => {
+  it("shows operational metadata but hides identity badges by default", () => {
     expect(DEFAULT_SIDEBAR_ROW_ITEMS).toEqual({
       branch: false,
-      project: true,
+      project: false,
       host: true,
       changeRequest: true,
       services: true,
@@ -20,9 +20,8 @@ describe("parseSidebarRowItems", () => {
   });
 
   it("applies stored overrides", () => {
-    expect(parseSidebarRowItems({ branch: true, services: false })).toEqual({
+    expect(parseSidebarRowItems({ services: false })).toEqual({
       ...DEFAULT_SIDEBAR_ROW_ITEMS,
-      branch: true,
       services: false,
     });
   });

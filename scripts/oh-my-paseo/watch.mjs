@@ -125,7 +125,11 @@ function checkVisuals() {
     run([npm, "run", "build:server"]);
     run([npm, "run", "build", "--workspace=@getpaseo/expo-two-way-audio"]);
     run([npm, "run", "typecheck"]);
-    run(["--test", "scripts/oh-my-paseo/upstream.test.mjs"]);
+    run([
+      "--test",
+      "scripts/oh-my-paseo/upstream.test.mjs",
+      "scripts/oh-my-paseo/adapters.test.mjs",
+    ]);
     run(["node_modules/playwright/cli.js", "install", "--only-shell", "chromium"]);
     run(
       [
@@ -153,6 +157,7 @@ function checkVisuals() {
       "test:e2e",
       "--workspace=@getpaseo/app",
       "--",
+      "e2e/browser/relay-desk.spec.ts",
       "e2e/browser/relay-desk.visual.spec.ts",
       "--workers=1",
       "--retries=0",

@@ -1,4 +1,3 @@
-import Pencil from "lucide-react-native/icons/pencil";
 import {
   useCallback,
   useMemo,
@@ -9,11 +8,6 @@ import {
   type RefObject,
 } from "react";
 import { View } from "react-native";
-import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
-import ChevronUp from "lucide-react-native/icons/chevron-up";
-import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { DensityIcon } from "@/components/ui/density-icon";
-import { FormTextInput } from "@/components/ui/form-field";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import type { CheckoutWorktree, TerminalProfile } from "@getpaseo/protocol/messages";
@@ -35,6 +29,7 @@ import type { ExistingWorktree } from "../existing-worktrees";
 import { worktreeHoldingBranch } from "../setup-model";
 import {
   FIELD_BADGE_HEIGHT,
+  FIELD_HEIGHT,
   FieldTrigger,
   type FieldTriggerInteractionState,
   type FieldTriggerVariant,
@@ -74,14 +69,13 @@ interface PickerControl {
 export interface NewWorkspaceFormProps {
   isCompact: boolean;
   isPending: boolean;
-  name: { value: string; onChange: (text: string) => void; editable: boolean };
   /** Plugin fields, drawn after the base ref. */
   pluginItems: ReactNode;
   /**
    * Where focus goes when a field's picker closes, so the user keeps typing the prompt. Without
    * one, focus returns to the field that opened the picker.
    */
-  restoreFocusRef?: RefObject<{ focus: () => void } | null>;
+  restoreFocusRef?: RefObject<unknown>;
   project: PickerControl & {
     options: ComboboxOption[];
     projectByOptionId: Map<string, HostProjectListItem>;
@@ -102,7 +96,6 @@ export interface NewWorkspaceFormProps {
   };
   isolation: PickerControl & {
     choice: IsolationChoice;
-    missingWorktree: boolean;
     canCreateWorktree: boolean;
     onSelect: (isolation: Isolation) => void;
     /** The project's worktrees other than its own directory, newest first. */
@@ -195,8 +188,6 @@ function useIsolationPicker(input: {
   projectDirectory: string | null;
   isPending: boolean;
 }): {
-  visible: boolean;
-  selectedId: string;
   /** The trigger's value and icon for the choice. */
   value: string;
   icon: ReactElement;
@@ -244,15 +235,7 @@ function useIsolationPicker(input: {
     existing: t("newWorkspace.isolation.existing"),
   }[choice];
   const icon = { local: folderIcon, worktree: branchIcon, existing: existingWorktreeIcon }[choice];
-  return {
-    visible: canCreateWorktree || isolation.missingWorktree,
-    selectedId: isolation.missingWorktree ? "" : choice,
-    value: isolation.missingWorktree ? t("workbenchIcons.reselect") : value,
-    icon,
-    options,
-    onSelect: handleSelect,
-    renderOption,
-  };
+  return { value, icon, options, onSelect: handleSelect, renderOption };
 }
 
 /** Picks which existing worktree the workspace works in. */
@@ -403,134 +386,6 @@ function useRefPicker(base: NewWorkspaceFormProps["base"], isPending: boolean) {
   };
 }
 
-function useDestinationPresentation({ isCompact, isolation, launch, base }: NewWorkspaceFormProps) {
-  // Keep the chosen project and host visible while writing. A separate checkout or
-  // terminal changes what Send does, so those choices must never hide behind a disclosure.
-  const [expanded, setExpanded] = useState(false);
-  const toggleDetails = useCallback(() => setExpanded((value) => !value), []);
-  const required =
-    isolation.choice !== "local" ||
-    launch.target.kind === "terminal" ||
-    Boolean(base.showRefPicker && base.selectedSourceDirectory);
-  const showDetails = required || expanded || isolation.openState || base.openState;
-  const detailsState = useMemo(() => ({ expanded: showDetails }), [showDetails]);
-  const variant: FieldTriggerVariant = isCompact ? "field" : "badge";
-  const destination = isCompact && !showDetails ? "inline" : variant;
-  return { required, showDetails, detailsState, toggleDetails, variant, destination } as const;
-}
-
-interface PhoneFormProps {
-  optionsLabel: string;
-  presentation: ReturnType<typeof useDestinationPresentation>;
-  isPending: boolean;
-  projectField: ReactNode;
-  hostField: ReactNode;
-  nameControl: ReactNode;
-  isolationField: ReactNode;
-  launchField: ReactNode;
-  baseField: ReactNode;
-  pluginItems: ReactNode;
-  pickers: ReactNode;
-}
-
-function renderPhoneForm({
-  optionsLabel,
-  presentation,
-  isPending,
-  projectField,
-  hostField,
-  nameControl,
-  isolationField,
-  launchField,
-  baseField,
-  pluginItems,
-  pickers,
-}: PhoneFormProps) {
-  const { required, showDetails, detailsState, toggleDetails } = presentation;
-  return (
-    <View testID="new-workspace-ref-picker-row" style={styles.compactStack}>
-      <View style={styles.compactRow}>
-        <View style={styles.compactField}>{projectField}</View>
-        <View style={styles.compactField}>{hostField}</View>
-        {nameControl}
-        {!required ? (
-          <ToolbarButton
-            label={optionsLabel}
-            testID="new-workspace-options"
-            size="large"
-            accessibilityState={detailsState}
-            onPress={toggleDetails}
-            disabled={isPending}
-            round
-          >
-            <DensityIcon
-              icon={showDetails ? ChevronUp : SlidersHorizontal}
-              size="md"
-              color="foregroundMuted"
-            />
-          </ToolbarButton>
-        ) : null}
-      </View>
-      {showDetails ? (
-        <View style={styles.compactRow}>
-          {isolationField ? <View style={styles.compactField}>{isolationField}</View> : null}
-          <View style={styles.compactField}>{launchField}</View>
-        </View>
-      ) : null}
-      {showDetails ? baseField : null}
-      {pluginItems}
-      {pickers}
-    </View>
-  );
-}
-
-function useNameControl(value: string, isPending: boolean) {
-  const { t } = useTranslation();
-  const [editName, setEditName] = useState(false);
-  const toggleName = useCallback(() => setEditName((open) => !open), []);
-  const showName = editName || Boolean(value);
-  const accessibilityState = useMemo(() => ({ expanded: showName }), [showName]);
-  const nameControl = (
-    <ToolbarButton
-      testID="new-workspace-name-toggle"
-      label={t("newWorkspace.titlePlaceholder")}
-      size="large"
-      accessibilityState={accessibilityState}
-      onPress={toggleName}
-      disabled={isPending || Boolean(value)}
-      round
-    >
-      <DensityIcon icon={Pencil} size="md" color="foregroundMuted" />
-    </ToolbarButton>
-  );
-  return { showName, nameControl };
-}
-
-function WorkspaceNameField({
-  name,
-  restoreFocusRef,
-}: Pick<NewWorkspaceFormProps, "name" | "restoreFocusRef">) {
-  const { t } = useTranslation();
-  const focusPrompt = useCallback(() => restoreFocusRef?.current?.focus(), [restoreFocusRef]);
-  const label = t("newWorkspace.titlePlaceholder");
-  return (
-    <View style={styles.workspaceName}>
-      <FormTextInput
-        testID="new-workspace-name"
-        accessibilityLabel={label}
-        placeholder={label}
-        initialValue={name.value}
-        onChangeText={name.onChange}
-        editable={name.editable}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType={restoreFocusRef ? "next" : "done"}
-        onSubmitEditing={focusPrompt}
-      />
-    </View>
-  );
-}
-
 /** What the Project trigger shows for the current choice. */
 function useProjectTrigger(project: NewWorkspaceFormProps["project"]): {
   icon: ReactElement;
@@ -556,14 +411,14 @@ function useProjectTrigger(project: NewWorkspaceFormProps["project"]): {
   const value = {
     project: selectedProject?.projectName ?? "",
     "no-project": t("newWorkspace.fields.noProject"),
-    unset: t("newWorkspace.tooltips.project"),
+    unset: "Choose project",
   }[choice.kind];
   return { icon, value };
 }
 
 /**
- * The destination pickers sit above the optional workspace name. Compact shows
- * a destination row and discloses launch options. Desktop uses one row. Either way, a field
+ * The New workspace setup fields, one trigger per field, each opening its picker. Compact: a stack
+ * of full-width fields with the label inside. Desktop: one meta row of badges. Either way, a field
  * that does not apply to the selected project is left out. Host always shows, even with one host, so
  * its Add host action keeps multi-host discoverable.
  */
@@ -580,8 +435,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     base,
     launch,
   } = props;
-  const presentation = useDestinationPresentation(props);
-  const { variant, destination } = presentation;
+  const variant: FieldTriggerVariant = isCompact ? "field" : "badge";
   const projectPicker = useProjectPicker(project, isPending);
   const isolationPicker = useIsolationPicker({
     isolation,
@@ -605,9 +459,9 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
   const projectField = (
     <FieldTrigger
       ref={project.anchorRef}
-      variant={destination}
+      variant={variant}
       label={t("newWorkspace.fields.project")}
-      accessibilityLabel={t("workbench.workspaceProject")}
+      accessibilityLabel="Workspace project"
       tooltip={t("newWorkspace.tooltips.project")}
       shortcutAction="paseo/workspace.new"
       icon={projectTrigger.icon}
@@ -637,7 +491,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     >
       <FieldTrigger
         ref={host.anchorRef}
-        variant={destination}
+        variant={variant}
         label={t("newWorkspace.fields.host")}
         tooltip={t("newWorkspace.tooltips.host")}
         icon={hostIcon}
@@ -648,7 +502,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
       />
     </HostPicker>
   );
-  const isolationField = isolationPicker.visible ? (
+  const isolationField = isolation.canCreateWorktree ? (
     <FieldTrigger
       ref={isolation.anchorRef}
       variant={variant}
@@ -712,7 +566,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         value={project.selectedOptionId}
         onSelect={project.onSelect}
         searchable
-        searchPlaceholder={t("workbench.projectSearch")}
+        searchPlaceholder="Search projects"
         title={t("newWorkspace.fields.project")}
         open={project.openState}
         onOpenChange={project.onOpenChange}
@@ -720,17 +574,13 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         desktopMinWidth={360}
         anchorRef={project.anchorRef}
         restoreFocusRef={restoreFocusRef}
-        emptyText={
-          project.options.length
-            ? t("shell.commandCenter.noMatches")
-            : t("sidebar.project.empty.title")
-        }
+        emptyText="No projects available."
         renderOption={projectPicker.renderOption}
         footer={projectPicker.footer}
       />
       <Combobox
         options={isolationPicker.options}
-        value={isolationPicker.selectedId}
+        value={isolationChoice}
         onSelect={isolationPicker.onSelect}
         title={t("newWorkspace.isolation.label")}
         open={isolation.openState}
@@ -739,7 +589,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         desktopPlacement="bottom-start"
         anchorRef={isolation.anchorRef}
         restoreFocusRef={restoreFocusRef}
-        desktopMinWidth={360}
+        desktopMinWidth={280}
         renderOption={isolationPicker.renderOption}
       />
       <Combobox
@@ -780,68 +630,59 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
     </>
   );
 
-  const { showName, nameControl } = useNameControl(props.name.value, isPending);
-  const fields = isCompact ? (
-    renderPhoneForm({
-      presentation,
-      optionsLabel: t("workbench.launchOptions"),
-      isPending,
-      projectField,
-      hostField,
-      nameControl,
-      isolationField,
-      launchField,
-      baseField,
-      pluginItems,
-      pickers,
-    })
-  ) : (
+  if (isCompact) {
+    return (
+      <View testID="new-workspace-ref-picker-row" style={styles.compactStack}>
+        {projectField}
+        {hostField}
+        {isolationField}
+        {baseField}
+        {pluginItems}
+        {launchField}
+        {/* Isolation and Base come and go with the project; their rows stay reserved so the
+            stack keeps one height and nothing above the composer jumps. */}
+        {isolationField ? null : <View style={styles.reservedField} pointerEvents="none" />}
+        {baseField ? null : <View style={styles.reservedField} pointerEvents="none" />}
+        {pickers}
+      </View>
+    );
+  }
+
+  return (
     <View testID="new-workspace-ref-picker-row" style={styles.desktopRow} pointerEvents="box-none">
       <View style={styles.desktopControl}>{projectField}</View>
       <View style={styles.desktopControl}>{hostField}</View>
       {isolationField ? <View style={styles.desktopControl}>{isolationField}</View> : null}
       {baseField ? <View style={styles.desktopControl}>{baseField}</View> : null}
       {pluginItems}
-      {nameControl}
       <View style={styles.launchSpacer} pointerEvents="none" />
       {launchField}
       {pickers}
     </View>
   );
-  return (
-    <>
-      {fields}
-      {showName ? <WorkspaceNameField name={props.name} restoreFocusRef={restoreFocusRef} /> : null}
-    </>
-  );
 }
 
 const styles = StyleSheet.create((theme) => ({
-  workspaceName: {
-    paddingHorizontal: theme.spacing[4],
-    marginBottom: theme.spacing[2],
-  },
   compactStack: {
-    marginBottom: theme.spacing[1],
+    marginBottom: theme.spacing[4],
     paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[1],
+    gap: theme.spacing[2],
   },
-  compactRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1],
-  },
-  compactField: {
-    minWidth: 0,
-    flex: 1,
+  reservedField: {
+    height: FIELD_HEIGHT,
   },
   desktopRow: {
     flexDirection: "row",
     alignItems: "center",
     minHeight: FIELD_BADGE_HEIGHT,
-    marginBottom: theme.spacing[2],
-    paddingHorizontal: theme.spacing[3],
-    gap: theme.spacing[1],
+    // Matches the gap between the composer and the Import session pill below it.
+    marginBottom: theme.spacing[4],
+    // The badge adds its own left padding; offset it so the project icon's left
+    // edge lands exactly on the "New workspace" title's left edge. The trailing
+    // inset mirrors it so the launch chip stops on the composer's inner content
+    // rather than running out to the composer's border.
+    paddingHorizontal: theme.spacing[4],
+    gap: theme.spacing[2],
   },
   desktopControl: {
     minWidth: 0,

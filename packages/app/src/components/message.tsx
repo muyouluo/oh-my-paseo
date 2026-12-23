@@ -4,7 +4,6 @@ import { MessagePreview, MessageSender } from "@/components/user-message";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { AssistantForkMenu, type AssistantForkTarget } from "@/components/assistant-fork-menu";
 import { TurnMetricsButton } from "@/components/turn-metrics";
-import { ReplyActions } from "@/oh-my-paseo/client-slots";
 import { CompactMessageAttachments } from "@/components/message-attachments";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
 import {
@@ -266,11 +265,9 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
   },
   content: {
     alignItems: "flex-end",
-    minWidth: 0,
-    maxWidth: "88%",
+    maxWidth: "100%",
     cursor: "auto",
   },
-  compactContent: { maxWidth: "96%" },
   containerSpacing: {
     marginBottom: theme.spacing[1],
   },
@@ -281,12 +278,12 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
     marginBottom: theme.spacing[4],
   },
   bubble: {
-    backgroundColor: theme.colors.surface2,
+    backgroundColor: theme.colors.surface3,
     borderRadius: theme.borderRadius["2xl"],
+    borderTopRightRadius: theme.borderRadius.sm,
     paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
+    paddingVertical: theme.spacing[4],
     minWidth: 0,
-    maxWidth: "100%",
     flexShrink: 1,
   },
   // Measures the room a bubble's attachment line may take, which the bubble itself cannot say
@@ -300,8 +297,12 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
   text: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.content,
-    lineHeight: Math.round(theme.fontSize.content * 1.55),
-    ...(isWeb ? { overflowWrap: "anywhere" as const } : {}),
+    ...(isWeb
+      ? {
+          lineHeight: Math.round(theme.fontSize.content * 1.4),
+          overflowWrap: "anywhere" as const,
+        }
+      : {}),
   },
   attachmentPreviewContainer: {
     flexDirection: "row",
@@ -322,7 +323,7 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
     alignItems: "center",
     height: 24,
     gap: theme.spacing[2],
-    marginTop: theme.spacing[1],
+    marginTop: theme.spacing[2],
   },
   trailingRowHidden: {
     opacity: 0,
@@ -401,7 +402,6 @@ export const UserMessage = memo(function UserMessage({
   isPending = false,
   disableOuterSpacing,
 }: UserMessageProps) {
-  const compact = useIsCompactFormFactor();
   const revealsWithoutHover = useRevealsWithoutHover();
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
@@ -461,7 +461,7 @@ export const UserMessage = memo(function UserMessage({
   return (
     <View style={containerStyle} testID="user-message" aria-busy={isPending}>
       <View
-        style={[userMessageStylesheet.content, compact && userMessageStylesheet.compactContent]}
+        style={userMessageStylesheet.content}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
       >
@@ -525,7 +525,6 @@ export const UserMessage = memo(function UserMessage({
 
 interface AssistantTurnFooterProps {
   getContent?: () => string;
-  replyTime?: Date;
   completedAt?: Date;
   durationMs?: number | null;
   onFork?: (target: AssistantForkTarget) => Promise<void> | void;
@@ -546,7 +545,7 @@ const assistantTurnFooterStylesheet = StyleSheet.create((theme) => ({
     height: 24,
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[1.5],
+    gap: theme.spacing[2],
   },
   copyButton: {
     alignSelf: "center",
@@ -587,7 +586,6 @@ const TIMESTAMP_REVEAL_MS = 3000;
  */
 export const AssistantTurnFooter = memo(function AssistantTurnFooter({
   getContent,
-  replyTime,
   completedAt,
   durationMs,
   onFork,
@@ -655,7 +653,6 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             />
           ) : null}
           {canFork ? <AssistantForkMenu onFork={handleFork} /> : null}
-          <ReplyActions getContent={getContent} time={replyTime} />
           {hasMetrics ? <TurnMetricsButton metrics={metrics} /> : null}
         </View>
       ) : null}
@@ -666,7 +663,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           onHoverIn={handleHoverIn}
           onHoverOut={handleHoverOut}
           accessibilityRole={canSwap ? "button" : undefined}
-          accessibilityLabel={canSwap ? `${durationLabel} · ${timestampLabel}` : primaryLabel}
+          accessibilityLabel={canSwap ? `${durationLabel}, ended ${timestampLabel}` : primaryLabel}
         >
           {/* Both labels participate in layout at the available width. Overlapping their
               columns reserves the taller wrapped height without measuring text or characters. */}
@@ -752,7 +749,7 @@ interface AssistantMessageProps {
 
 export const assistantMessageStylesheet = StyleSheet.create((theme) => ({
   container: {
-    paddingVertical: theme.spacing[2],
+    paddingVertical: theme.spacing[3],
     ...(isWeb ? { userSelect: "text" as const } : {}),
   },
   containerCompactTop: {
@@ -934,11 +931,11 @@ const expandableBadgeStylesheet = StyleSheet.create((theme) => ({
   iconBadge: {
     width: 22,
     height: 22,
-    borderRadius: theme.borderRadius.md,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: theme.spacing[2],
-    backgroundColor: theme.colors.surface1,
+    marginRight: theme.spacing[1],
+    backgroundColor: "transparent",
   },
   label: {
     color: theme.colors.foregroundMuted,
@@ -988,7 +985,7 @@ const expandableBadgeStylesheet = StyleSheet.create((theme) => ({
     ...(isWeb ? { cursor: "auto" as const, userSelect: "text" as const } : {}),
   },
   pressableExpanded: {
-    backgroundColor: theme.colors.surface1,
+    backgroundColor: theme.colors.surfaceHover,
   },
   pressableExpandedAttached: {
     borderColor: theme.colors.border,
@@ -1581,7 +1578,6 @@ export const TodoListCard = memo(function TodoListCard({
 
 interface ExpandableBadgeProps {
   label: string;
-  trailing?: ReactNode;
   secondaryLabel?: string;
   icon?: ComponentType<{ size?: number; color?: string }>;
   isExpanded: boolean;
@@ -1753,7 +1749,6 @@ function useDetailWheelPropagationBlocker(input: {
 
 export const ExpandableBadge = memo(function ExpandableBadge({
   label,
-  trailing,
   style,
   secondaryLabel,
   icon,
@@ -1911,7 +1906,6 @@ export const ExpandableBadge = memo(function ExpandableBadge({
             isLoading={isLoading}
           />
         </Pressable>
-        {trailing}
         {onOpenFile && isHovered ? (
           <Pressable
             onPress={handleOpenFilePress}
@@ -1942,7 +1936,6 @@ export const ExpandableBadge = memo(function ExpandableBadge({
 function areExpandableBadgePropsEqual(previous: ExpandableBadgeProps, next: ExpandableBadgeProps) {
   if (previous.label !== next.label) return false;
   if (previous.secondaryLabel !== next.secondaryLabel) return false;
-  if (previous.trailing !== next.trailing) return false;
   if (previous.icon !== next.icon) return false;
   if (previous.isExpanded !== next.isExpanded) return false;
   if (previous.style !== next.style) return false;

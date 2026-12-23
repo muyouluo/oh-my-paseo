@@ -169,10 +169,10 @@ A shim that exists for old-app or old-daemon support carries a comment naming it
 `rg "COMPAT\("` is the full cleanup backlog, so:
 
 - One tag per shim, at the site that has to be deleted.
-- Use the first stable release containing the change, verified against the release tag. For unreleased work, record the introduction commit and update the tag at release. Give a removal condition or date. Six months out is the usual default.
+- Give it a name, a version, and a removal condition or date. Six months out is the usual default.
 - Never bury compatibility in an untagged `??` fallback or an optional-chain tunnel. Untagged back-compat never gets removed, because nobody can find it.
 
-A review date alone does not establish the minimum supported app or daemon. Check both sides of the wire, saved links and persisted data. When a tag's condition is met, delete the shim and the tag in the same change.
+When a tag's condition is met, delete the shim and the tag in the same change.
 
 ## QA
 

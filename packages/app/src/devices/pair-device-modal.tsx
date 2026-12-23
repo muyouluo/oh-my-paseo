@@ -9,18 +9,11 @@ export interface PairDeviceModalProps {
   visible: boolean;
   onClose: () => void;
   testID?: string;
-  title?: string;
 }
 
 const SNAP_POINTS: string[] = ["80%", "92%"];
 
-export function PairDeviceModal({
-  serverId,
-  visible,
-  onClose,
-  testID,
-  title,
-}: PairDeviceModalProps) {
+export function PairDeviceModal({ serverId, visible, onClose, testID }: PairDeviceModalProps) {
   const { t } = useTranslation();
   const [step, setStep] = useState<"relay" | "password">("relay");
 
@@ -38,8 +31,8 @@ export function PairDeviceModal({
               label: t("common.actions.back"),
             },
           }
-        : { title: title ?? t("settings.host.pairDevices.rowTitle") },
-    [handleBackToRelay, step, t, title],
+        : { title: t("settings.host.pairDevices.rowTitle") },
+    [handleBackToRelay, step, t],
   );
 
   return (

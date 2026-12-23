@@ -6,9 +6,10 @@ https://github.com/getpaseo/paseo
 The Paseo license is provided in LICENSE.paseo.txt.
 Third-party components retain their respective licenses.
 
-This build includes a modified desktop and mobile interface, Chinese
-localization, workspace and chat navigation, pairing and scanner changes,
-and a separate application identity. Updates are manual. The Windows build
+This distribution adds a client-side Relay Desk, localized preferences,
+a Windows tray, a separate app identity and a product update channel.
+Workspace navigation, provider settings, pairing and the daemon use Paseo.
+The Windows build
 shares the selected Paseo home with its local service. The mobile build
 does not use the official remote notification service.
 

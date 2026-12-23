@@ -23,34 +23,21 @@
 
 ## 新功能放在哪里
 
-优先在本仓 [Paseo 插件接口](../public-docs/reference/plugins.md) 中寻找已有注册点。主机提供的设置、面板、侧栏项、工具和会话钩子可以随插件安装或卸载。插件仅使用公开 SDK，避免导入应用内部模块。
+1. 服务商、工具和单台主机上的操作优先使用 [Paseo 插件接口](../public-docs/reference/plugins.md)。插件用原版 SDK 编译。不能依赖给主机协议增加私有字段。
+2. 跨主机行为需要使用客户端已有的会话、导航和草稿状态。实现放在[接力模块](../packages/app/src/relay-desk/)，入口放在[客户端适配器](../packages/app/src/oh-my-paseo/)。注册点、原版组件和挂接文件列在 [Metro 解析表](../packages/app/plugins/oh-my-paseo-resolver.cjs)。
+3. 产品标识、签名和发布由[构建脚本](../scripts/oh-my-paseo/README.md)负责。Windows 外壳使用[独立入口](../packages/desktop/src/oh-my-paseo.ts)。[组装脚本](../packages/desktop/scripts/compose-oh-my-paseo.cjs)在产品打包时为主进程接入独立更新通道和命令处理器。普通构建仍启动原版 main.js。
 
-| 需求             | 接入位置                                                                                                                 | 约定                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| 单主机扩展       | [插件示例](../plugin-examples/) 和 [侧栏视图](../public-docs/plugins/sidebar-views.md)                                   | 优先使用现有注册接口，按主机维护权限和生命周期                                 |
-| 客户端跨主机功能 | [客户端注册](../packages/app/src/oh-my-paseo/client.tsx) 与 [接入组件](../packages/app/src/oh-my-paseo/client-slots.tsx) | 在一个位置组合侧栏、会话、回复动作和通用设置。在没有注册的环境下保留原有子树   |
-| 本机偏好与翻译   | [偏好](../packages/app/src/oh-my-paseo/preferences.ts) 和 [文案](../packages/app/src/oh-my-paseo/locales/)               | 保留原存储键，定制文案只声明差异。新增上游文案随原版字典加载                   |
-| 工作区外观       | [侧栏适配器](../packages/app/src/oh-my-paseo/sidebar/)                                                                   | 复用原版选择框、快捷键、操作区和导航。字号相关的上游接口变化由 metrics.ts 处理 |
-| 移动端通知       | [通知入口](../packages/app/src/oh-my-paseo/notifications.tsx) 与 [订阅](../packages/app/src/oh-my-paseo/push.ts)         | 本地构建不请求没有配置的远程推送权限，其余构建调用原版实现                     |
-| Windows 启动     | [Claude 启动适配器](../packages/server/src/oh-my-paseo/claude-launch.ts)                                                 | 版本探测与实际启动遵循同一条可执行文件解析规则，保留显式包装命令               |
-| 分发             | [构建配置](../packages/app/plugins/oh-my-paseo-config.js)、[构建脚本](../scripts/oh-my-paseo/)                           | 产品名、应用 ID、图标与版本在分发层处理。保留 CLI 的 ompaseo 和 paseo 两个入口 |
+### 产品构建和原版构建
 
-以接力为例，单主机插件无法负责所有主机的回复操作。客户端在根节点挂载 WorkbenchClient，功能实现放在 [relay-desk](../packages/app/src/relay-desk/) 内。主机 ID 和工作区 ID 一起确定目标，离线主机不出现在可发送列表中。关闭接力不影响原来会话。
+默认构建直接返回 Paseo 的 Expo 和 Metro 配置。产品构建脚本同时设置 APP_VARIANT=oh-my-paseo 和 EXPO_PUBLIC_OH_MY_PASEO_BUILD=1。Expo 从 app.config.ts 委托给原版 app.config.js，然后仅对产品配置应用品牌。Metro 从 metro.config.js 委托给原版 metro.config.cjs，保留原版的平台解析顺序。
 
-连接、鉴权、传输、Agent 生命周期和工作区目录沿用上游契约。协议扩展应先通过主机能力协商，并补充协议、客户端、服务端兼容测试。归档仍有历史差异，单工作区的 impact、revision 和上游批量预览的 warnings 需要分别验证，清理受管工作树仍需确认。
+Metro 的模块缓存按调用方目录区分。同目录内引用同一模块时会得到同一份导出。注册表标出必须存在的调用文件，匹配键为调用目录和原版解析出的完整路径。每个适配器从自己的目录引用真实组件，未覆盖的导出直接转发。设置页按原版通用与关于标题定位，变更这些标题或分组时要复测入口。应用扩展无需改写原版文件。
 
-## 防止基座改动继续扩散
+### 升级检查
 
-[基座改动清单](../scripts/oh-my-paseo/base-edits.txt) 按 Git 路径记录已修改的原版文件（M）和已删除的原版文件（D）。新增的独立插件、适配器和测试无需登记。可在仓库根目录运行以下检查。
+[边界检查](../scripts/oh-my-paseo/boundaries.mjs)逐个比对固定提交的文件模式、对象 ID 和本地改动。禁止修改或删除基座已有的 packages、plugins、public-docs 文件及根包清单和锁文件。即使加入[清单](../scripts/oh-my-paseo/base-edits.txt)也不能放行。其余差异仅限本仓的发布工作流、说明、检查和开发配置。新增文件仍需代码评审。
 
-```sh
-node scripts/oh-my-paseo/boundaries.mjs
-node scripts/oh-my-paseo/upstream.mjs stable
-```
-
-第一条命令按固定提交比对 Git 索引，包含工作区中已跟踪文件的本地修改。文件恢复上游原状时，同步移除清单里的对应行。确需增加接入位置时，先审查能否复用插件或已有适配器，再把检查输出中的单条差异加入清单。检查不能判断已登记文件内的逻辑是否扩大，这部分仍需代码审查。
-
-CI 和定时巡检都会检查清单。浅克隆仅在临时裸仓库读取固定提交的树信息。升级基座时同时更新 pin 与清单。第二条命令预演文本合并，随后仍需检查类型、关键交互及跨版本协议。
+合并预演在 Git 对象中检查实际的导入关系，避免把没有文本冲突误判为接口可用。候选代码不会在巡检机上执行。真实的类型、平台解析、配置显示和跨主机交互由构建和测试验证。升级时优先更新插件或适配器，并复查同目录下新增的消费者。
 
 ## 自动检查
 
@@ -64,7 +51,7 @@ Get-Content "$env:LOCALAPPDATA\OhMyPaseo\upstream\latest.json" -Encoding UTF8
 
 [执行脚本](../scripts/oh-my-paseo/watch.mjs) 在 `%LOCALAPPDATA%\OhMyPaseo\upstream` 使用专属 checkout、用户目录和报告目录。它获取本仓 main，核对基座版本、提交祖先和冻结清单。预演通过 Git 临时索引排除上游工作流，用 `git merge-tree` 比对完整目录树并列出冲突。上游候选只参与 Git 对比，本机只执行本仓已合入的代码。检测到上游冲突时仍会继续验证本仓。
 
-主线变动时重新构建服务端和 Web，并运行类型检查。依赖锁或补丁更改时重新安装依赖。每次检查都在隔离实例运行 8 张截图的严格对比。最近状态写入 `latest.json`，详细报告保存在 `reports/<UTC 时间>/`。退出码 0 表示通过，2 表示发现上游冲突，1 表示检查执行失败或当前版本未通过回归。任务不会推送提交、修改常用开发目录或发布版本。可使用 `Disable-ScheduledTask -TaskName 'Oh My Paseo - upstream'` 暂停。
+主线变动时重新构建服务端和 Web，并运行类型检查。依赖锁或补丁更改时重新安装依赖。每次检查都在隔离实例运行接力交互和 8 张截图的严格对比。最近状态写入 `latest.json`，详细报告保存在 `reports/<UTC 时间>/`。退出码 0 表示通过，2 表示发现上游冲突，1 表示检查执行失败或当前版本未通过回归。任务不会推送提交、修改常用开发目录或发布版本。可使用 `Disable-ScheduledTask -TaskName 'Oh My Paseo - upstream'` 暂停。
 
 现有 [GitHub CI](../.github/workflows/ci.yml) 继续在主线推送、拉取请求和手动调度时运行 Linux 构建、类型检查、定向回归、发布保护及截图文件完整性检查。视觉像素比较在 Windows 任务中运行。
 
@@ -76,7 +63,7 @@ node scripts/oh-my-paseo/inventory.mjs --live --paths
 node scripts/oh-my-paseo/upstream.mjs verify
 node scripts/oh-my-paseo/upstream.mjs stable
 node scripts/oh-my-paseo/upstream.mjs main
-node --test scripts/oh-my-paseo/upstream.test.mjs
+node --test scripts/oh-my-paseo/upstream.test.mjs scripts/oh-my-paseo/adapters.test.mjs
 ```
 
 ## 合入下一版

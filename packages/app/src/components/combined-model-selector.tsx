@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Keyboard, Pressable, Text, View, type PressableStateCallbackType } from "react-native";
-import { useModelShortcuts, usePickerProviders } from "@/stores/model-shortcuts-store";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
@@ -20,7 +19,6 @@ import {
   MobileModelPageView,
   SheetSearchDock,
   useMobileModelPage,
-  useModelSheetSnapPoints,
 } from "@/components/mobile-model-page";
 import { MOBILE_MODEL_PAGE_KEYBOARD_KEYS } from "@/components/mobile-model-page-view";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -39,6 +37,7 @@ import {
 } from "@/hooks/use-keyboard-toggle";
 
 const DEFAULT_TRIGGER_DECORATION = { showCaret: true, tooltip: undefined };
+const SHEET_SNAP_POINTS = ["80%", "90%"];
 const COMPACT_SHEET_KEYS = ["Escape", ...MOBILE_MODEL_PAGE_KEYBOARD_KEYS] as const;
 
 interface CombinedModelSelectorProps {
@@ -86,7 +85,7 @@ interface CombinedModelSelectorProps {
 
 export function CombinedModelSelector(props: CombinedModelSelectorProps) {
   const isCompact = useIsCompactFormFactor();
-  // One frame per form factor: a sheet or an anchored popover with the same provider tabs.
+  // One frame per form factor: a sheet that drills into providers, or a two-pane popover.
   return isCompact ? (
     <CompactCombinedModelSelector {...props} />
   ) : (
@@ -133,7 +132,6 @@ function DesktopCombinedModelSelector({
     handleOpenChange(!isOpen);
   }, [handleOpenChange, isOpen]);
   const actions = useModelSelectorActions({
-    serverId,
     onOpenChange: handleOpenChange,
     onSelect,
     onApplyProfile,
@@ -214,10 +212,8 @@ function CompactCombinedModelSelector({
   const anchorRef = useRef<View>(null);
   const [isOpen, setIsOpen] = useState(false);
   const labels = useSelectedModelLabels({ providers, selectedProvider, selectedModel, isLoading });
-  const snapPoints = useModelSheetSnapPoints();
-  const pickerProviders = usePickerProviders(providers, serverId, isOpen);
   const page = useMobileModelPage({
-    providers: pickerProviders,
+    providers,
     profiles: profiles?.rows ?? null,
     canCreateProfile: Boolean(onEditProfiles),
     selectedProvider,
@@ -252,7 +248,6 @@ function CompactCombinedModelSelector({
   });
 
   const actions = useModelSelectorActions({
-    serverId,
     onOpenChange: handleOpenChange,
     onSelect,
     onApplyProfile,
@@ -326,8 +321,7 @@ function CompactCombinedModelSelector({
         header={header}
         visible={isOpen}
         onClose={handleClose}
-        snapPoints={snapPoints}
-        panFromHeaderOnly
+        snapPoints={SHEET_SNAP_POINTS}
         desktopHeight="80%"
         scrollable={false}
         footer={footer}
@@ -355,7 +349,6 @@ function CompactCombinedModelSelector({
  * immediately, and closes the picker; useAgentProfileEditor surfaces a toast with Edit and Undo.
  */
 function useModelSelectorActions({
-  serverId,
   onOpenChange,
   onSelect,
   onApplyProfile,
@@ -365,14 +358,13 @@ function useModelSelectorActions({
 }: Pick<
   CombinedModelSelectorProps,
   "onSelect" | "onApplyProfile" | "onEditProfiles" | "onCreateProfile" | "onEditProfile"
-> & { serverId: string | null; onOpenChange: (open: boolean) => void }) {
+> & { onOpenChange: (open: boolean) => void }) {
   const handleSelect = useCallback(
     (provider: string, modelId: string) => {
-      useModelShortcuts.getState().record(serverId, provider, modelId, "select");
       onSelect(provider, modelId);
       onOpenChange(false);
     },
-    [onOpenChange, onSelect, serverId],
+    [onOpenChange, onSelect],
   );
   const handleApplyProfile = useCallback(
     (profileId: string) => {

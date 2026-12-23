@@ -1,28 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  AGENT_SHEET_HOME,
-  initialAgentSheetPage,
-  resolveAgentSheetEscape,
-} from "./model-sheet-flow";
-
-describe("opening agent settings", () => {
-  it("opens the model list when a draft needs its first provider", () => {
-    expect(initialAgentSheetPage(" ", 0)).toEqual({ kind: "model" });
-  });
-  it("opens saved presets for a fresh draft and the catalog when a model is selected", () => {
-    expect(initialAgentSheetPage("", 1)).toBe(AGENT_SHEET_HOME);
-    expect(initialAgentSheetPage("codex", 0)).toEqual({ kind: "model" });
-    expect(initialAgentSheetPage("codex", 2)).toEqual({ kind: "model" });
-  });
-
-  it("dismisses the direct picker after clearing its search", () => {
-    const page = { kind: "model" } as const;
-    expect(resolveAgentSheetEscape({ page, query: "gpt", directlyOpened: true })).toBe(
-      "clearQuery",
-    );
-    expect(resolveAgentSheetEscape({ page, query: "", directlyOpened: true })).toBe("close");
-  });
-});
+import { AGENT_SHEET_HOME, resolveAgentSheetEscape } from "./model-sheet-flow";
 
 describe("agent settings sheet Escape", () => {
   it("clears a search before it leaves the page", () => {

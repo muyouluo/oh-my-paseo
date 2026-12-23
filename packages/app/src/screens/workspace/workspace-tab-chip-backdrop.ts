@@ -7,8 +7,10 @@ export type WorkspaceTabRailSurface = "surface" | "sidebar";
  * The fill of a tab chip, named as the surface token it paints so the chip style and everything
  * knocking out of it (the running-status ring, the trailing-action scrim) agree.
  *
- * The focused tab uses the workspace selection color on both rails. Inactive tabs
- * and hover scrims still match the rail beneath them.
+ * Each rail climbs its own ladder: resting, filled (hovered, or active in an unfocused pane),
+ * selected. The sidebar rail uses the sidebar hover/selected tokens rather than the page surface
+ * steps (`surfaceHover` / `surfaceSelected`), because light themes paint `surfaceSidebar` darker
+ * than `surface0`.
  */
 export function resolveWorkspaceTabChipBackdrop({
   rail,
@@ -19,7 +21,10 @@ export function resolveWorkspaceTabChipBackdrop({
   isActiveFocused: boolean;
   isFilled: boolean;
 }): SurfaceBackdrop {
-  if (isActiveFocused) return "surfaceSidebarSelected";
-  if (rail === "sidebar") return isFilled ? "surfaceSidebarHover" : "surfaceSidebar";
+  if (rail === "sidebar") {
+    if (isActiveFocused) return "surfaceSidebarSelected";
+    return isFilled ? "surfaceSidebarHover" : "surfaceSidebar";
+  }
+  if (isActiveFocused) return "surfaceSelected";
   return isFilled ? "surfaceHover" : "surface0";
 }

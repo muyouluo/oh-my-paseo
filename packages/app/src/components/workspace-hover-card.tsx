@@ -69,7 +69,7 @@ export function WorkspaceHoverCard({
   }
 
   return (
-    <HoverCard disabled={isDragging || disabled} openDelayMs={550} dismissOnPress>
+    <HoverCard disabled={isDragging || disabled}>
       <HoverCardTrigger>{children}</HoverCardTrigger>
       <HoverCardContent
         placement="right"

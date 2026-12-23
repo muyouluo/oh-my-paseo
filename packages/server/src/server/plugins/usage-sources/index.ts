@@ -16,7 +16,6 @@ import {
   type UsageReport,
 } from "@getpaseo/protocol/messages";
 import { selectProviderUsageEnv } from "./provider-env.js";
-import { AntigravitySnapshots } from "./antigravity.js";
 
 export interface UsageSource {
   id: string;
@@ -40,12 +39,6 @@ interface Login {
   input: unknown;
   harness: string;
   provider?: string;
-}
-
-function isAntigravitySource(source: UsageSource): boolean {
-  return (
-    source.id === "antigravity" && source.provider === "antigravity" && source.refresh === "manual"
-  );
 }
 
 interface KnownReport {
@@ -173,7 +166,6 @@ export type TargetUsageReport =
  * next one.
  */
 export class UsageSourceRegistry {
-  private readonly antigravitySnapshots?: AntigravitySnapshots;
   private readonly sources = new Map<string, UsageSource>();
   private readonly known = new Map<string, KnownReport>();
   private defaults = new Map<string, KnownReport>();
@@ -216,11 +208,7 @@ export class UsageSourceRegistry {
     private readonly agents: AgentUsageLookup = { hasAgent: () => false, usageSession: () => null },
     private readonly deadlineMs = 20_000,
     private readonly discoveryTtlMs = 0,
-    private readonly antigravity?: { directory: string; refreshAfterTurn: () => boolean },
-  ) {
-    if (antigravity)
-      this.antigravitySnapshots = new AntigravitySnapshots(antigravity.directory, logger);
-  }
+  ) {}
 
   register(source: UsageSource): void {
     if (this.sources.has(source.id)) throw new Error(`Duplicate usage source: ${source.id}`);
@@ -293,43 +281,6 @@ export class UsageSourceRegistry {
   subscribe(listener: (entry: UsageReportEntry) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
-  }
-
-  /** Only a live, completed Antigravity turn may initiate an opt-in refresh. No timers or retries. */
-  async refreshAntigravityAfterTurn(agentId: string): Promise<void> {
-    if (!this.antigravity?.refreshAfterTurn() || !this.antigravitySnapshots) return;
-    const session = this.agents.usageSession(agentId);
-    const source = this.sources.get("antigravity");
-    if (
-      session?.provider !== "antigravity" ||
-      !session.launch ||
-      !source ||
-      !isAntigravitySource(source)
-    )
-      return;
-    if (session.launch.env.GEMINI_API_KEY) return;
-    const reports = await this.discoverSource(source, {
-      scope: {
-        kind: "session",
-        provider: session.provider,
-        model: session.model,
-        env: session.env,
-        launch: session.launch,
-      },
-    });
-    for (const [id, known] of reports) {
-      if (await this.antigravitySnapshots.coolingDown(id, this.now())) continue;
-      if (
-        !this.antigravity.refreshAfterTurn() ||
-        !this.sessionMatches(agentId, session) ||
-        this.sources.get(source.id) !== source ||
-        this.pending.has(id)
-      )
-        return;
-      this.writeAgentSourceReports(agentId, session, source.id, reports);
-      this.mergeSourceKnown(source.id);
-      await this.fetchId(id, known, true);
-    }
   }
 
   /**
@@ -1336,48 +1287,8 @@ export class UsageSourceRegistry {
         reports.set(id, report);
       }
     }
-    if (isAntigravitySource(source)) await this.restoreAntigravityReports(reports);
     onSource?.(source, reports, sourceReports);
     return reports;
-  }
-
-  private async restoreAntigravityReports(
-    reports: ReadonlyMap<string, KnownReport>,
-  ): Promise<void> {
-    if (!this.antigravitySnapshots) return;
-    for (const [id, known] of reports) {
-      if (this.cache.has(id)) continue;
-      const saved = await this.antigravitySnapshots.read(id);
-      if (
-        !saved?.windows ||
-        !saved.successfulAt ||
-        this.cache.has(id) ||
-        this.sources.get(known.source.id) !== known.source
-      )
-        continue;
-      const report = { status: "available" as const, windows: saved.windows };
-      this.successful.set(id, { fetchedAt: saved.successfulAt, report });
-      this.writeCache(
-        id,
-        {
-          ...this.notFetched(id, known),
-          fetchedAt: saved.successfulAt,
-          successfulAt: saved.successfulAt,
-          report,
-        },
-        known.source,
-      );
-    }
-  }
-
-  private async publishAntigravityReport(
-    entry: UsageReportEntry,
-    known: KnownReport,
-  ): Promise<void> {
-    if (!this.antigravitySnapshots) return;
-    // A manual and an automatic request can share a single in-flight fetch. Publish it once.
-    this.announce(presentReport({ entry, known }));
-    await this.antigravitySnapshots.save(entry);
   }
 
   private async discover({
@@ -1542,7 +1453,6 @@ export class UsageSourceRegistry {
           this.failures.set(cacheKey, (this.failures.get(cacheKey) ?? 0) + 1);
         else this.failures.delete(cacheKey);
         this.writeCache(cacheKey, entry, known.source);
-        if (isAntigravitySource(known.source)) await this.publishAntigravityReport(entry, known);
       }
       return entry;
     })();

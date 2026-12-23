@@ -241,9 +241,11 @@ export async function archiveInOrder(
   }
 }
 
-/** Open Archived directly so tests tracking the first frame never see the All tab. */
-export async function openArchivedTabWithShortcut(page: Page): Promise<Locator> {
-  await page.keyboard.press("ControlOrMeta+y");
+/** Opens Command Center straight onto the Archived tab via the desktop sidebar footer button. */
+export async function openArchivedTabFromSidebarFooter(page: Page): Promise<Locator> {
+  const button = page.locator('[data-testid="sidebar-archived"]:visible');
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  await button.click();
   const panel = page.getByTestId("command-center-panel");
   await expect(panel).toBeVisible({ timeout: 30_000 });
   return panel;
@@ -281,16 +283,6 @@ export async function scrollLiveList(page: Page, to: "top" | "end"): Promise<voi
   await liveList(page).evaluate((element, edge) => {
     element.scrollTop = edge === "top" ? 0 : element.scrollHeight;
   }, to);
-}
-
-/** How far the live list is scrolled, to tell whether something moved it. */
-export function liveListScrollOffset(page: Page): Promise<number> {
-  return liveList(page).evaluate((element) => element.scrollTop);
-}
-
-/** The fade scrim selector, kept to verify the cut-off fade stays absent. */
-export function listCutOffFade(page: Page): Locator {
-  return page.getByTestId("sidebar-list-cut-off-fade");
 }
 
 /** The titles the command center's archived list shows, top to bottom. */

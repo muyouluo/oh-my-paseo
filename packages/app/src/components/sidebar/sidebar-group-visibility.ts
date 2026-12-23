@@ -20,11 +20,11 @@ export type SidebarRowVisibility<Row, Order = unknown> =
   | {
       kind: "truncated";
       expanded: boolean;
-      /** Full ordered rows in this section (shown when expanded). */
+      /** Full ordered rows in this section (shown when expanded or sole overflow is active). */
       allItems: readonly Row[];
       /** Baseline rows always visible above "Show more". */
       baselineItems: readonly Row[];
-      /** Overflow rows hidden behind "Show more" unless expanded. Non-empty. */
+      /** Overflow rows hidden behind "Show more" unless expanded or active. Non-empty. */
       overflowItems: readonly Row[];
       order: Order | null;
       listTestID: string;
@@ -143,30 +143,65 @@ export function partitionSidebarGroupRows<Item, Row, Order>(args: {
   };
 }
 
-/** Navigation never changes the saved order or opens a folded group. */
+/**
+ * Resolves a partitioned section's visible rows, collapsed peek, promoted overflow leader, and
+ * "Show more" state against `activeSelectionKey` without touching structural placement.
+ */
 export function resolveSidebarGroupVisibility<Row extends { key: string }, Order>(
   rows: SidebarRowVisibility<Row, Order> | null,
-  _activeSelectionKey?: string | null,
+  activeSelectionKey: string | null,
 ): ResolvedSidebarRowVisibility<Row, Order> {
-  if (!rows || rows.kind === "collapsed") return EMPTY_RESOLVED_VISIBILITY;
-  if (rows.kind === "all") {
-    return {
-      leading: null,
-      items: rows.items,
-      order: rows.order,
-      listTestID: rows.listTestID,
-      more: null,
-    };
+  if (rows === null) {
+    return EMPTY_RESOLVED_VISIBILITY;
   }
-  return {
-    leading: null,
-    items: rows.expanded ? rows.allItems : rows.baselineItems,
-    order: rows.order,
-    listTestID: rows.listTestID,
-    more: {
-      expanded: rows.expanded,
-      hiddenCount: rows.overflowItems.length,
-      testID: rows.moreTestID,
-    },
-  };
+  switch (rows.kind) {
+    case "all":
+      return {
+        leading: null,
+        items: rows.items,
+        order: rows.order,
+        listTestID: rows.listTestID,
+        more: null,
+      };
+    case "collapsed": {
+      const leading =
+        activeSelectionKey !== null
+          ? (rows.hiddenItems.find((row) => row.key === activeSelectionKey) ?? null)
+          : null;
+      return {
+        leading,
+        items: EMPTY_ROWS,
+        order: null,
+        listTestID: null,
+        leadingListTestID: rows.leadingListTestID,
+        more: null,
+      };
+    }
+    case "truncated": {
+      const matchedOverflow =
+        activeSelectionKey !== null
+          ? (rows.overflowItems.find((row) => row.key === activeSelectionKey) ?? null)
+          : null;
+      const hiddenCount = rows.overflowItems.length - (matchedOverflow ? 1 : 0);
+      const canToggle = hiddenCount > 0;
+      if (rows.expanded || !canToggle) {
+        return {
+          leading: null,
+          items: rows.allItems,
+          order: rows.order,
+          listTestID: rows.listTestID,
+          more: canToggle
+            ? { expanded: rows.expanded, hiddenCount, testID: rows.moreTestID }
+            : null,
+        };
+      }
+      return {
+        leading: matchedOverflow,
+        items: rows.baselineItems,
+        order: rows.order,
+        listTestID: rows.listTestID,
+        more: { expanded: false, hiddenCount, testID: rows.moreTestID },
+      };
+    }
+  }
 }

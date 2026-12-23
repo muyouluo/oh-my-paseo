@@ -516,36 +516,6 @@ describe("resolveContributedTheme", () => {
     expect(resolved.snapshot).toBe(stored);
   });
 
-  it("refreshes the snapshot when only the composer changes and rejects unbounded snow", () => {
-    const composer = {
-      effect: "frost",
-      snow: "#e2f3ff",
-      ice: "#93c5fc",
-      surface: "#24262b",
-      edge: "#454951",
-      rim: "#1e2024",
-      crease: "#303238",
-      speed: 1,
-      layers: 5,
-    } as const;
-    const theme = { ...MOCHA, composer };
-    expect(parsePluginThemeContribution(theme).composer).toEqual(composer);
-    for (const override of [{ layers: 6 }, { speed: 0 }, { edge: "invalid" }]) {
-      expect(() =>
-        parsePluginThemeContribution({ ...theme, composer: { ...composer, ...override } }),
-      ).toThrow();
-    }
-    const options = collectPluginThemes([installed("host-a", [theme])], new Set(["host-a"]));
-    const result = resolveContributedTheme({
-      pluginThemeId: MOCHA_ID,
-      options,
-      stored: STORED_MOCHA,
-      storedHostReady: true,
-      storedHostRemoved: false,
-    });
-    expect(result.snapshot?.contribution.composer).toEqual(composer);
-  });
-
   it("replaces the snapshot when the plugin changes the theme's palette", () => {
     const options = collectPluginThemes([installed("host-a", [MOCHA_FORK])], new Set(["host-a"]));
 

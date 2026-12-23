@@ -86,7 +86,6 @@ function buildFirstAgentContext(input: {
 export async function createNewWorkspace(input: {
   placement: NewWorkspacePlacement;
   idempotencyKey: string;
-  title?: string;
   launchTarget: LaunchTarget;
   resolveClient: () => CreatingClient;
   /** Stored on the created workspace. */
@@ -122,7 +121,6 @@ export async function createNewWorkspace(input: {
   });
   const request: Omit<CreateWorkspaceRequestOptions, "idempotencyKey" | "onEvent"> = {
     agent: input.agent,
-    ...(input.title ? { title: input.title } : {}),
     source: workspaceSourceFor(placement, input.serverId),
     ...(firstAgentContext ? { firstAgentContext } : {}),
     ...(Object.keys(input.metadata).length > 0 ? { metadata: { ...input.metadata } } : {}),

@@ -16,7 +16,12 @@ module.exports = {
   productName,
   executableName: productName,
   buildVersion: require("../app/package.json").version + "." + revision,
-  extraMetadata: { productName, description: "Oh My Paseo desktop app" },
+  beforePack: () => require("./scripts/compose-oh-my-paseo.cjs").compose(),
+  extraMetadata: {
+    main: "dist/workbench.cjs",
+    productName,
+    description: "Oh My Paseo desktop app",
+  },
   electronDist: "../../node_modules/electron/dist",
   directories: { ...original.directories, output: `../../artifacts/${edition}/windows` },
   protocols: [{ name: "Oh My Paseo", schemes: ["oh-my-paseo"] }],
@@ -27,10 +32,12 @@ module.exports = {
   win: {
     ...original.win,
     extraResources: [
-      ...original.win.extraResources,
+      ...original.win.extraResources.map((item) =>
+        item.to === "bin/paseo.cmd" ? { from: "bin/ompaseo.cmd", to: item.to } : item,
+      ),
       { from: "assets/oh-my-paseo.ico", to: "icon.ico" },
       { from: "../app/assets/images/oh-my-paseo/splash.png", to: "icon.png" },
-      { from: "bin/paseo.cmd", to: "bin/ompaseo.cmd" },
+      { from: "bin/ompaseo.cmd", to: "bin/ompaseo.cmd" },
       { from: "../../scripts/oh-my-paseo/windows/update-key.json", to: "update-key.json" },
     ],
     artifactName: "Oh-My-Paseo-${version}-${arch}.${ext}",

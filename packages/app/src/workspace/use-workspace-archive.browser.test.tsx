@@ -11,6 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { WorkspaceArchiveWarning } from "@getpaseo/protocol/messages";
 import { clearWorkspaceArchivePending } from "@/contexts/session-workspace-upserts";
 import { CoreRegistriesProvider } from "@/core-actions/testing";
 import { ToastProvider } from "@/contexts/toast-context";
@@ -222,7 +223,15 @@ const ARCHIVED: ArchivePayload = {
   error: null,
 };
 
-const SAFE_IMPACT = { revision: "impact-v1", chats: 1, running: 0, pending: 0, terminals: 0 };
+function blocked(warnings: WorkspaceArchiveWarning[]): ArchivePayload {
+  return {
+    requestId: "req-1",
+    workspaceId: WORKSPACE_ID,
+    archivedAt: null,
+    error: warnings[0]!.message,
+    warnings,
+  };
+}
 
 async function mountArchiveHook(input: {
   workspaceKind: WorkspaceDescriptor["workspaceKind"];
@@ -230,9 +239,8 @@ async function mountArchiveHook(input: {
   isDirty?: boolean;
   aheadOfOrigin?: number;
   agents?: Agent[];
-  supportsSafety?: boolean;
-  pending?: number;
-  terminals?: number;
+  /** The host checks archives itself and answers inspect with these warnings. */
+  hostWarnings?: WorkspaceArchiveWarning[];
   /** The host's answers to successive archive requests. Defaults to archived. */
   archiveResponses?: ArchivePayload[];
 }) {
@@ -241,16 +249,14 @@ async function mountArchiveHook(input: {
     async (_workspaceId: string, _requestId?: string, _options?: { force?: boolean }) =>
       archiveResponses.shift() ?? ARCHIVED,
   );
-  const inspectWorkspaceArchive = vi.fn(async (_workspaceId: string) => ({
+  const inspectWorkspaceArchive = vi.fn(async (workspaceIds: readonly string[]) => ({
     requestId: "inspect-1",
-    impact: {
-      ...SAFE_IMPACT,
-      chats: input.agents?.length ?? 0,
-      running: input.agents?.filter((agent) => agent.status === "running").length ?? 0,
-      pending: input.pending ?? 0,
-      terminals: input.terminals ?? 0,
-    },
     error: null,
+    results: workspaceIds.map((workspaceId) => ({
+      workspaceId,
+      warnings: input.hostWarnings ?? [],
+      error: null,
+    })),
   }));
   const getCheckoutStatus = vi.fn(async () => ({
     cwd: "/repo/paseo/ws-1",
@@ -304,7 +310,7 @@ async function mountArchiveHook(input: {
       version: "0.21.0",
       features: {
         workspaceArchiveUndo: true,
-        workspaceArchiveSafety: input.supportsSafety ?? true,
+        ...(input.hostWarnings ? { workspaceArchiveWarnings: true } : {}),
       },
     });
     seedSessionWorkspaces(SERVER_ID, new Map([[workspace.id, workspace]]));
@@ -382,8 +388,8 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
     });
 
     expect(confirmSpy).toHaveBeenCalledTimes(1);
-    expect(confirmSpy.mock.calls[0]?.[0]).toContain("feature-branch");
-    expect(confirmSpy.mock.calls[0]?.[0]).toContain("Running (1)");
+    expect(confirmSpy.mock.calls[0]?.[0]).toContain('Archive "feature-branch"?');
+    expect(confirmSpy.mock.calls[0]?.[0]).toContain("1 running agent will be stopped");
     expect(archiveWorkspace).not.toHaveBeenCalled();
     expect(onArchiveStarted).not.toHaveBeenCalled();
   });
@@ -418,11 +424,11 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
     });
 
     await expect.poll(() => confirmSpy.mock.calls.length).toBe(1);
-    expect(confirmSpy.mock.calls[0]?.[0]).toContain("Running (1)");
+    expect(confirmSpy.mock.calls[0]?.[0]).toContain("1 running agent will be stopped");
     expect(archiveWorkspace).not.toHaveBeenCalled();
   });
 
-  it("confirms interruptions once and preserves a dirty worktree without forcing", async () => {
+  it("combines git risk and running-agent warnings into a single dialog for a dirty worktree", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     const { trigger, archiveWorkspace } = await mountArchiveHook({
       workspaceKind: "worktree",
@@ -442,13 +448,10 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
     await expect.poll(() => archiveWorkspace.mock.calls.length).toBe(1);
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     const message = confirmSpy.mock.calls[0]?.[0] ?? "";
-    expect(archiveWorkspace.mock.calls[0]).toEqual([
-      WORKSPACE_ID,
-      undefined,
-      { impactRevision: SAFE_IMPACT.revision },
-    ]);
-    expect(message).toContain("Running (2)");
-    expect(message).toContain("Files and history will be kept");
+    expect(archiveWorkspace.mock.calls[0]).toEqual([WORKSPACE_ID, undefined, { force: true }]);
+    expect(message).toContain("Uncommitted changes (5 added lines, 1 deleted line)");
+    expect(message).toContain("2 unpushed commits");
+    expect(message).toContain("2 running agents will be stopped");
   });
 
   it("archives the enclosing workspace from WorkspaceHeaderMenuMobile even when another workspace is active", async () => {
@@ -466,7 +469,6 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
       subscribeRawMessages: () => () => {},
       observeEvents: () => ({ subscribe: () => () => {}, release: async () => {} }),
       getDaemonConfig: async () => ({ config: {} }),
-      inspectWorkspaceArchive: async () => ({ impact: SAFE_IMPACT }),
       archiveWorkspace,
       undoWorkspaceArchive: vi.fn(async () => {}),
     } as unknown as DaemonClient;
@@ -506,7 +508,7 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
         serverId: SERVER_ID,
         hostname: "localhost",
         version: "0.21.0",
-        features: { workspaceArchiveUndo: true, workspaceArchiveSafety: true },
+        features: { workspaceArchiveUndo: true },
       });
       seedRuntimeWorkspaces(
         SERVER_ID,
@@ -561,9 +563,7 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
       await page.getByTestId("workspace-header-archive-workspace").click();
 
       await expect.poll(() => archiveWorkspace.mock.calls.length).toBe(1);
-      expect(archiveWorkspace).toHaveBeenCalledWith(WORKSPACE_ID, undefined, {
-        impactRevision: SAFE_IMPACT.revision,
-      });
+      expect(archiveWorkspace).toHaveBeenCalledWith(WORKSPACE_ID);
     } finally {
       unregisterNavRef();
       queryClient.clear();
@@ -571,55 +571,140 @@ describe("useWorkspaceArchive running-agent confirmations", () => {
   });
 });
 
-describe("workspace archive safety", () => {
-  it("requires a host that preserves the checkout, even if it is clean", async () => {
-    const hook = await mountArchiveHook({ workspaceKind: "worktree", supportsSafety: false });
-    await act(async () => {
-      hook.trigger();
-    });
-    expect(hook.inspectWorkspaceArchive).not.toHaveBeenCalled();
-    expect(hook.archiveWorkspace).not.toHaveBeenCalled();
-    expect(hook.isListed()).toBe(true);
-    await expect
-      .poll(() => document.body.textContent)
-      .toContain(i18n.t("archiveBin.archiveUpgrade"));
-  });
+const DIRTY_WORKTREE: WorkspaceArchiveWarning = {
+  code: "worktree.uncommitted_changes",
+  params: { files: 3, additions: 5, deletions: 1 },
+  message: "3 files have uncommitted changes that will be deleted.",
+};
+const PLUGIN_WARNING: WorkspaceArchiveWarning = {
+  code: "container.running",
+  message: "Container api-dev is running and will be stopped.",
+  plugin: { id: "docker", name: "Docker" },
+};
 
-  it("uses the host's impact even without live agents on this client", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    const hook = await mountArchiveHook({ workspaceKind: "worktree", terminals: 1, pending: 2 });
-    await act(async () => {
-      hook.trigger();
-    });
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm.mock.calls[0]?.[0]).toContain("waiting (2)");
-    expect(confirm.mock.calls[0]?.[0]).toContain("Terminals to close: 1");
-    expect(hook.getCheckoutStatus).not.toHaveBeenCalled();
-    expect(hook.archiveWorkspace).not.toHaveBeenCalled();
-  });
-
-  it("restores the row and requires a fresh inspection after the host reports a revision mismatch", async () => {
+describe("useWorkspaceArchive on a host that checks archives", () => {
+  it("archives without asking when the host finds nothing to lose", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm");
     const hook = await mountArchiveHook({
       workspaceKind: "worktree",
-      archiveResponses: [{ ...ARCHIVED, archivedAt: null, error: "workspace_archive_changed" }],
+      isDirty: true,
+      hostWarnings: [],
+      agents: [makeAgent({ id: "a-run", status: "running" })],
     });
+
     await act(async () => {
       hook.trigger();
     });
-    await expect
-      .poll(() => document.body.textContent)
-      .toContain(i18n.t("archiveBin.archiveChanged"));
-    expect(hook.isListed()).toBe(true);
-    expect(hook.archiveWorkspace).toHaveBeenCalledTimes(1);
-    expect(hook.inspectWorkspaceArchive).toHaveBeenCalledWith(WORKSPACE_ID);
-    expect(hook.archiveWorkspace).toHaveBeenCalledWith(WORKSPACE_ID, undefined, {
-      impactRevision: SAFE_IMPACT.revision,
+
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect({
+      confirms: confirmSpy.mock.calls.length,
+      inspected: hook.inspectWorkspaceArchive.mock.calls,
+      checkoutStatusReads: hook.getCheckoutStatus.mock.calls.length,
+      archive: hook.archiveWorkspace.mock.calls[0],
+    }).toEqual({
+      confirms: 0,
+      inspected: [[[WORKSPACE_ID]]],
+      checkoutStatusReads: 0,
+      archive: [WORKSPACE_ID],
     });
+  });
+
+  it("lists the host's warnings and changes nothing when canceled", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const hook = await mountArchiveHook({
+      workspaceKind: "local_checkout",
+      hostWarnings: [DIRTY_WORKTREE, PLUGIN_WARNING],
+    });
+
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.poll(() => confirmSpy.mock.calls.length).toBe(1);
+    expect({
+      message: confirmSpy.mock.calls[0]?.[0],
+      archives: hook.archiveWorkspace.mock.calls.length,
+      archiveStarted: hook.onArchiveStarted.mock.calls.length,
+      listed: hook.isListed(),
+    }).toEqual({
+      message: [
+        'Archive "feature-branch"?',
+        "",
+        "3 uncommitted files will be permanently deleted (5 added lines, 1 deleted line)",
+        "Docker: Container api-dev is running and will be stopped.",
+      ].join("\n"),
+      archives: 0,
+      archiveStarted: 0,
+      listed: true,
+    });
+  });
+
+  it("forces the archive once the user confirms the host's warnings", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [DIRTY_WORKTREE],
+    });
+
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect(hook.archiveWorkspace.mock.calls[0]).toEqual([WORKSPACE_ID, undefined, { force: true }]);
+  });
+
+  it("puts the row back and asks again when the host blocks an archive that inspected clean", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      archiveResponses: [blocked([DIRTY_WORKTREE])],
+    });
+
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(2);
+    expect({
+      message: confirmSpy.mock.calls[0]?.[0],
+      archives: hook.archiveWorkspace.mock.calls,
+    }).toEqual({
+      message: [
+        'Archive "feature-branch"?',
+        "",
+        "3 uncommitted files will be permanently deleted (5 added lines, 1 deleted line)",
+      ].join("\n"),
+      archives: [[WORKSPACE_ID], [WORKSPACE_ID, undefined, { force: true }]],
+    });
+  });
+
+  it("keeps the row when the user cancels the warnings from a blocked archive", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const hook = await mountArchiveHook({
+      workspaceKind: "worktree",
+      hostWarnings: [],
+      archiveResponses: [blocked([DIRTY_WORKTREE])],
+    });
+
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.poll(() => confirmSpy.mock.calls.length).toBe(1);
+    expect({
+      archives: hook.archiveWorkspace.mock.calls.length,
+      listed: hook.isListed(),
+      errorToast: document.body.textContent?.includes(DIRTY_WORKTREE.message),
+    }).toEqual({ archives: 1, listed: true, errorToast: false });
   });
 
   it("says on the toast when the host archived but could not remove the directory", async () => {
     const hook = await mountArchiveHook({
       workspaceKind: "worktree",
+      hostWarnings: [],
       archiveResponses: [
         { ...ARCHIVED, directoryLeftBehind: { path: "/repo/paseo/ws-1", reason: "EBUSY" } },
       ],
@@ -632,5 +717,22 @@ describe("workspace archive safety", () => {
     await expect
       .poll(() => document.body.textContent ?? "")
       .toContain("Workspace archived. Its folder is still on disk: /repo/paseo/ws-1");
+  });
+});
+
+describe("useWorkspaceArchive on a host that does not check archives", () => {
+  it("keeps the app's own git check and never asks the host to inspect", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const hook = await mountArchiveHook({ workspaceKind: "worktree", isDirty: true });
+
+    await act(async () => {
+      hook.trigger();
+    });
+
+    await expect.poll(() => hook.archiveWorkspace.mock.calls.length).toBe(1);
+    expect({
+      inspected: hook.inspectWorkspaceArchive.mock.calls.length,
+      checkoutStatusReads: hook.getCheckoutStatus.mock.calls.length,
+    }).toEqual({ inspected: 0, checkoutStatusReads: 1 });
   });
 });

@@ -19,7 +19,7 @@ export function createMarkdownStyles(
   const paragraph = {
     fontSize,
     fontFamily: theme.fontFamily.ui,
-    lineHeight: Math.round(fontSize * (compact ? 1.45 : 1.6)),
+    lineHeight: Math.round(fontSize * 1.4),
     color: muted ? theme.colors.foregroundMuted : theme.colors.foreground,
     ...block,
   };
@@ -34,8 +34,8 @@ export function createMarkdownStyles(
     selectionColor: theme.colors.terminal.selectionBackground,
     markdownStyle: {
       paragraph,
-      h1: heading(1.45),
-      h2: heading(1.32),
+      h1: heading(1.6),
+      h2: heading(1.4),
       h3: heading(1.2),
       h4: heading(1.1),
       h5: heading(1),
@@ -52,7 +52,7 @@ export function createMarkdownStyles(
         ...paragraph,
         color: `${theme.colors.foreground}cc`,
         backgroundColor: theme.colors.surface1,
-        borderColor: theme.colors.accent,
+        borderColor: theme.colors.surface2,
         borderWidth: 3,
         padding: 12,
         gapWidth: 8,
@@ -72,7 +72,7 @@ export function createMarkdownStyles(
       },
       code: {
         fontFamily: theme.fontFamily.mono === "ui-monospace" && !isWeb ? "" : theme.fontFamily.mono,
-        fontScale: (theme.fontSize.code + 1) / fontSize,
+        fontScale: theme.fontSize.code / fontSize,
         color: theme.colors.foreground,
         backgroundColor: theme.colors.surface2,
         borderColor: "transparent",
@@ -80,12 +80,11 @@ export function createMarkdownStyles(
       codeBlock: {
         ...paragraph,
         fontFamily: theme.fontFamily.mono === "ui-monospace" && !isWeb ? "" : theme.fontFamily.mono,
-        fontSize: theme.fontSize.code + 1,
-        lineHeight: Math.round((theme.fontSize.code + 1) * 1.6),
-        backgroundColor: theme.colors.surface1,
+        fontSize: theme.fontSize.code,
+        backgroundColor: theme.colors.surface2,
         borderColor: theme.colors.border,
-        borderRadius: theme.borderRadius.xl,
-        padding: 14,
+        borderRadius: 8,
+        padding: 12,
       },
       table: {
         ...paragraph,

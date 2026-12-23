@@ -170,7 +170,7 @@ function applyUserAgentFallback(
   if (!userAgent) return;
   const parsedOs = parseOsFromUserAgent(userAgent);
   if (/Electron\//.test(userAgent)) {
-    // COMPAT(legacyElectronUserAgent): added in v0.20.0 for 0.18.x Electron desktop clients that
+    // COMPAT(legacyElectronUserAgent): added in v0.19.x for 0.18.x Electron desktop clients that
     // connected directly with clientType: "mobile" and no clientInfo; remove after 2027-06-15.
     metadata.appKind ??= "desktop";
     if (parsedOs) {

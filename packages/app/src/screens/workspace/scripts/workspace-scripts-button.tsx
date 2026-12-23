@@ -604,15 +604,26 @@ function ScriptRow({
   );
 }
 
-export function useWorkspaceScriptRows({
+export function WorkspaceScriptsButton({
   actions,
   scripts,
   liveTerminalIds = [],
   onViewTerminal,
   onOpenUrlInBrowserTab,
-}: WorkspaceScriptsButtonProps) {
+  hideLabels,
+}: WorkspaceScriptsButtonProps): ReactElement | null {
   const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
   const liveTerminalIdSet = useMemo(() => new Set(liveTerminalIds), [liveTerminalIds]);
+
+  const triggerStyle = useCallback(
+    ({ hovered, pressed, open }: { hovered: boolean; pressed: boolean; open: boolean }) => [
+      styles.splitButtonPrimary,
+      isCompact ? styles.splitButtonPrimaryCompact : styles.splitButtonPrimaryWide,
+      (hovered || pressed || open) && styles.splitButtonPrimaryHovered,
+    ],
+    [isCompact],
+  );
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
@@ -640,38 +651,6 @@ export function useWorkspaceScriptRows({
         content: <TunnelProvidersPage script={script} actions={actions} />,
       }));
   }, [actions, scripts, t]);
-
-  const rows = (
-    <>
-      {scripts.map((script) => (
-        <ScriptRow
-          key={script.scriptName}
-          script={script}
-          liveTerminalIdSet={liveTerminalIdSet}
-          actions={actions}
-          onViewTerminal={onViewTerminal}
-          onOpenUrlInBrowserTab={onOpenUrlInBrowserTab}
-        />
-      ))}
-    </>
-  );
-  return { rows, tunnelPages, handleOpenChange };
-}
-
-export function WorkspaceScriptsButton(props: WorkspaceScriptsButtonProps): ReactElement | null {
-  const { scripts, hideLabels } = props;
-  const { t } = useTranslation();
-  const { rows, tunnelPages, handleOpenChange } = useWorkspaceScriptRows(props);
-  const isCompact = useIsCompactFormFactor();
-
-  const triggerStyle = useCallback(
-    ({ hovered, pressed, open }: { hovered: boolean; pressed: boolean; open: boolean }) => [
-      styles.splitButtonPrimary,
-      isCompact ? styles.splitButtonPrimaryCompact : styles.splitButtonPrimaryWide,
-      (hovered || pressed || open) && styles.splitButtonPrimaryHovered,
-    ],
-    [isCompact],
-  );
 
   if (scripts.length === 0) {
     return null;
@@ -711,7 +690,16 @@ export function WorkspaceScriptsButton(props: WorkspaceScriptsButtonProps): Reac
             pages={tunnelPages}
             testID="workspace-scripts-menu"
           >
-            {rows}
+            {scripts.map((script) => (
+              <ScriptRow
+                key={script.scriptName}
+                script={script}
+                liveTerminalIdSet={liveTerminalIdSet}
+                actions={actions}
+                onViewTerminal={onViewTerminal}
+                onOpenUrlInBrowserTab={onOpenUrlInBrowserTab}
+              />
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </View>

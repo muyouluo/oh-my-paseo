@@ -215,6 +215,8 @@ async function stageDirectProviderDesktop(page: Page): Promise<void> {
 
 async function stageDirectProviderCompact(page: Page): Promise<void> {
   await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
+  await expect(page.getByTestId("agent-controls-model")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("agent-controls-model").click();
   const modelPage = page.getByTestId("mobile-model-page");
   await expect(modelPage).toBeVisible({ timeout: 30_000 });
   const collapsedProvider = modelPage.getByTestId(`model-provider-${DIRECT_PROVIDER.id}`);
@@ -222,9 +224,10 @@ async function stageDirectProviderCompact(page: Page): Promise<void> {
     await collapsedProvider.click();
   }
   await modelPage.getByTestId(`model-row-${DIRECT_PROVIDER.id}-${DIRECT_PROVIDER.modelId}`).click();
-  // Picking from the direct list dismisses the sheet. The staged switch still needs a prompt.
-  await expect(modelPage).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByTestId("agent-controls-model-sheet")).not.toBeInViewport();
+  await expect(page.getByTestId("agent-controls-settings-list")).toBeVisible({ timeout: 30_000 });
+  // Dismiss the agent-controls sheet so the composer and banner are ready to submit.
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(page.getByTestId("agent-controls-model")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId("staged-provider-switch-banner")).toBeVisible({ timeout: 30_000 });
 }
 

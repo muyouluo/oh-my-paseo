@@ -1,10 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isOhMyPaseoDesktop } from "../distribution.js";
-import { app, ipcMain, powerMonitor, shell } from "electron";
-import { createForkUpdateHandlers } from "./oh-my-paseo-update.js";
-import { createProviderInstaller, providerEnvironment } from "./provider-installer.js";
-import { latestPortableBuild } from "../preview.js";
+import { app, ipcMain, powerMonitor } from "electron";
 import log from "electron-log/main";
 import {
   resolvePaseoHome,
@@ -56,8 +52,6 @@ import {
 import { tailFile } from "../diagnostics/tail-file.js";
 
 const DAEMON_LOG_FILENAME = "daemon.log";
-const providerInstallsEnabled =
-  isOhMyPaseoDesktop && process.platform === "win32" && process.arch === "x64";
 let ownedLaunch: { home: string; instance: DaemonInstance } | null = null;
 
 type DesktopDaemonState = "starting" | "running" | "stopped" | "errored";
@@ -270,8 +264,6 @@ function normalizeVersion(version: string | null): string | null {
 
 function shouldRestartForVersion(current: DesktopDaemonStatus): boolean {
   if (!current.desktopManaged) return false;
-  // An existing instance can belong to the installed Paseo client. Attach without taking it over.
-  if (isOhMyPaseoDesktop && !current.ownedByDesktop) return false;
   const appVersion = normalizeVersion(resolveDesktopAppVersion());
   const daemonVersion = normalizeVersion(current.version);
   return Boolean(appVersion && daemonVersion && appVersion !== daemonVersion);
@@ -320,10 +312,7 @@ async function startDaemon(): Promise<DesktopDaemonStatus> {
       home,
       timeoutMs: 30_000,
       ...invocation,
-      env: {
-        ...(providerInstallsEnabled ? providerEnvironment(invocation.env, home) : invocation.env),
-        PASEO_CLI: getBundledCliShimPath(),
-      },
+      env: { ...invocation.env, PASEO_CLI: getBundledCliShimPath() },
       mode: "managed",
       desktopManaged: true,
       onAcquired: (instance) => {
@@ -386,8 +375,7 @@ async function replacesDesktopDaemon(
   reason: DesktopDaemonStopReason,
   instance: DaemonInstance | null,
 ): Promise<boolean> {
-  if (isOhMyPaseoDesktop || !isReplacement(reason) || instance?.desktopManaged !== true)
-    return false;
+  if (!isReplacement(reason) || instance?.desktopManaged !== true) return false;
   return (await getDesktopSettingsStore().get()).daemon.manageBuiltInDaemon;
 }
 
@@ -511,35 +499,6 @@ export function createDaemonCommandHandlers(options?: {
   const attachments = options?.attachments ?? createDesktopAttachmentManager();
   return {
     ...createDesktopSettingsCommandHandlers({ settingsStore: getDesktopSettingsStore() }),
-    ...createProviderInstaller({
-      enabled: providerInstallsEnabled,
-      status: resolveDesktopDaemonStatus,
-    }),
-    ...createForkUpdateHandlers({
-      home: getPaseoHome,
-      managed: async () => (await getDesktopSettingsStore().get()).daemon.manageBuiltInDaemon,
-      running: async () => (await resolveDesktopDaemonStatus()).status === "running",
-      start: async () => (await startDaemon()).status === "running",
-      stop: async (instance) => {
-        const home = getPaseoHome();
-        const { stopDaemonInstance } = await loadDaemonControl();
-        await stopDaemonInstance(home, {
-          instance,
-          timeoutMs: 20000,
-          keepTerminals: true,
-          requestShutdown: async (ready) => {
-            await runExternalCliJsonCommand([
-              "daemon",
-              "stop",
-              "--host",
-              ready.ownerEndpoint ?? ready.listen,
-              "--keep-terminals",
-              "--json",
-            ]);
-          },
-        });
-      },
-    }),
     desktop_get_runtime_info: () => ({
       appVersion: resolveDesktopAppVersion(),
       runningUnderARM64Translation: isRunningUnderARM64Translation(),
@@ -561,13 +520,6 @@ export function createDaemonCommandHandlers(options?: {
         launcherReason: process.env.PASEO_DESKTOP_SANDBOX_REASON,
       }),
     desktop_app_logs: () => getDesktopAppLogs(),
-    oh_my_paseo_local_update: async (args) => {
-      if (!isOhMyPaseoDesktop || process.platform !== "win32") return null;
-      const build = await latestPortableBuild(process.execPath);
-      // Never execute an installer or accept a filesystem path from a renderer.
-      if (build && args?.reveal === build.revision) shell.showItemInFolder(build.script);
-      return build?.revision ?? null;
-    },
     desktop_update_diagnostics: () => getDesktopUpdaterDiagnostics(),
     desktop_get_system_idle_time: () => powerMonitor.getSystemIdleTime() * 1000,
     cli_daemon_status: () => getCliDaemonStatus(),

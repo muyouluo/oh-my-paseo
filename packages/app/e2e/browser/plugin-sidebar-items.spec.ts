@@ -478,7 +478,7 @@ test.describe("Plugin sidebar items", () => {
     await runCommand(page, "Open plugin workspaces");
     await expect(screenTitle(page)).toHaveText("Workspaces");
     await page.keyboard.press("ControlOrMeta+b");
-    await expect(page.getByTestId("sidebar-search")).not.toBeVisible();
+    await expect(page.getByTestId("sidebar-global-new-workspace")).not.toBeVisible();
 
     await expect(visibleTestId(page, "menu-button")).toBeVisible();
     const toggle = await boxOf(visibleTestId(page, "menu-button"));
@@ -487,15 +487,22 @@ test.describe("Plugin sidebar items", () => {
     await qaScreenshot(page, "plugin-screen-sidebar-collapsed");
 
     await visibleTestId(page, "menu-button").click();
-    await expect(page.getByTestId("sidebar-search")).toBeVisible();
+    await expect(page.getByTestId("sidebar-global-new-workspace")).toBeVisible();
   });
 
-  test("New workspace opens from the keyboard alongside plugin navigation", async ({ page }) => {
+  test("the top bar New workspace button advertises its shortcut and opens New workspace", async ({
+    page,
+  }) => {
     await page.setViewportSize(WIDE);
     await gotoWorkspace(page, workspaceId);
     await approveSidebarPluginsInUi(page);
-    await expect(visibleTestId(page, "sidebar-search")).toBeVisible();
-    await page.keyboard.press("ControlOrMeta+n");
+    const newWorkspace = visibleTestId(page, "sidebar-global-new-workspace");
+    await expect(newWorkspace).toBeVisible({ timeout: 30_000 });
+    await newWorkspace.hover();
+    const tooltip = page.getByTestId("sidebar-global-new-workspace-tooltip");
+    await expect(tooltip.getByText("Ctrl+N", { exact: true })).toBeVisible();
+    await qaScreenshot(page, "phase7-header-row-hint", newWorkspace.locator("xpath=../.."));
+    await newWorkspace.click();
     await expect(page).toHaveURL(/\/new(\?|$)/);
   });
 
@@ -529,8 +536,11 @@ test.describe("Plugin sidebar items", () => {
       await expect(headerRow(page, LEGACY_PLUGIN_ID, "hidden")).toHaveCount(0);
       const entryBox = (await entry.boundingBox())!;
       const deploysBox = (await headerRow(page, SHOWCASE_PLUGIN_ID, "deploys").boundingBox())!;
-      const searchBox = (await visibleTestId(page, "sidebar-search").boundingBox())!;
-      expect(searchBox.y).toBeLessThan(entryBox.y);
+      const newWorkspaceBox = (await visibleTestId(
+        page,
+        "sidebar-global-new-workspace",
+      ).boundingBox())!;
+      expect(newWorkspaceBox.y).toBeLessThan(entryBox.y);
       expect(entryBox.y).toBeLessThan(deploysBox.y);
     });
 

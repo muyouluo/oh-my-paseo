@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { loadLocale, i18n as translations } from "@/i18n/i18next";
 import { DEFAULT_USAGE_PREFERENCES, type UsagePreferences } from "./preferences";
 import {
   canPinBalance,
@@ -59,25 +58,6 @@ function preferences(
 ): UsagePreferences {
   return { ...DEFAULT_USAGE_PREFERENCES, displayAs, pins: pinned };
 }
-
-it("expires each pinned Antigravity window independently without guessing the new percentage", () => {
-  const resetsAt = "2026-01-01T05:00:00Z";
-  const quota = report({
-    sourceId: "antigravity",
-    sourceLabel: "Antigravity",
-    windows: [
-      { id: "5h", label: "5h", usedPct: 70, resetsAt, summary: true },
-      { id: "weekly", label: "Weekly", usedPct: 40, summary: true },
-    ],
-  });
-  const pinned = (now: number) =>
-    resolvePinnedUsage([quota], DEFAULT_USAGE_PREFERENCES, translations.t, now)[0]?.values;
-  expect(pinned(Date.parse(resetsAt) - 1)?.[0]?.valueText).toBe("70%");
-  expect(pinned(Date.parse(resetsAt))).toMatchObject([
-    { valueText: "—", meter: null },
-    { valueText: "40%", meter: { percent: 40 } },
-  ]);
-});
 
 describe("choosePinnedUsageLayout", () => {
   const widths = { labelsWidth: 200, compactWidth: 200, valuesWidth: 120, meterCount: 2 };
@@ -245,31 +225,6 @@ describe("resolvePinnedUsage", () => {
         },
       ],
     });
-  });
-
-  it("localizes the short periods without replacing provider or model names", async () => {
-    await loadLocale("zh-CN");
-    const source = report({
-      sourceId: "meter",
-      sourceLabel: "Meter",
-      windows: [
-        { id: "weekly", label: "Weekly", shortLabel: "wk", usedPct: 5 },
-        { id: "monthly", label: "Monthly", shortLabel: "mo", usedPct: 7 },
-        { id: "special", label: "Custom", shortLabel: "wk Opus", usedPct: 8 },
-      ],
-    });
-    const prefs = preferences(
-      ["weekly", "monthly", "special"].map((windowId) => ({
-        sourceId: "meter",
-        windowId,
-      })),
-    );
-    const [group] = resolvePinnedUsage([source], prefs, translations.getFixedT("zh-CN"));
-    expect(group?.values.map((value) => [value.shortLabel, value.compactLabel])).toEqual([
-      ["周", "周"],
-      ["月", "月"],
-      ["wk Opus", "周"],
-    ]);
   });
 
   it("follows the arranged card order, even when it separates a source's accounts", () => {

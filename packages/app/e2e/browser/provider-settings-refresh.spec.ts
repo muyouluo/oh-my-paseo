@@ -25,6 +25,7 @@ async function openProviderSettingsFromModelSelector(page: Page) {
   await page.getByRole("button", { name: /Select model/ }).click();
   const configuration = page.getByTestId("agent-controls-model-sheet");
   await expect(configuration).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("agent-controls-model").click();
   await expect(page.getByTestId("mobile-model-page")).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: /Open .* settings/ }).click();
@@ -184,7 +185,7 @@ test.describe("provider settings overlay stack", () => {
     }
   });
 
-  test("provider settings and children close back to the Model page, then the settings action reaches Home", async ({
+  test("provider settings and children close back to the Model page, then Back reaches Home", async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -203,7 +204,7 @@ test.describe("provider settings overlay stack", () => {
       await closeSheetByHeaderButton(page, "provider-settings-sheet");
 
       await expectModelPageVisible(page);
-      await page.getByTestId("agent-controls-settings").click();
+      await page.getByTestId("sheet-header-back").click();
       await expect(page.getByTestId("mobile-model-page")).toHaveCount(0);
       await expect(page.getByTestId("agent-controls-settings-list")).toBeVisible();
       await closeTopSheet(page);
@@ -219,7 +220,9 @@ async function openTimedOutProvider(page: Page, workspaceId: string, width: numb
   await expectComposerVisible(page);
   await page.setViewportSize({ width, height: 900 });
   await page.getByRole("button", { name: /Select model/ }).click();
-  if (width < 600) await expect(page.getByTestId("mobile-model-page")).toBeVisible();
+  if (width < 600) {
+    await page.getByTestId("agent-controls-model").click();
+  }
   await page.getByTestId("model-provider-picker-timeout").click();
   await expect(page.getByText(/Timed out refreshing Pi timeout/)).toBeVisible();
 }

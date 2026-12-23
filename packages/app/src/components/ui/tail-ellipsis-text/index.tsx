@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 import { Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { readMeasuredWidth } from "@/hooks/use-container-width";
-import { isNative } from "@/constants/platform";
 import { resolveTailEllipsis, tailEllipsisCandidates } from "./resolve";
 
 interface MeasuredWidths {
@@ -112,9 +111,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   sizer: {
-    // Android rounds measured glyphs and their frame separately. Reserve one dp so
-    // a title fitting by a fraction of a pixel doesn't lose its last character.
-    paddingEnd: isNative ? 1 : 0,
     minWidth: 0,
     flexShrink: 1,
     opacity: 0,

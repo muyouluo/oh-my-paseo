@@ -8,10 +8,6 @@ describe("getTurnDurationLabel", () => {
     expect(getTurnDurationLabel(14_000, i18n.t)).toBe("Worked for 14s");
   });
 
-  it("distinguishes a response under a second from a rounded zero", () => {
-    expect(getTurnDurationLabel(240, i18n.t)).toBe("Worked for <1s");
-    expect(getTurnDurationLabel(1000, i18n.t)).toBe("Worked for 1s");
-  });
   it("reads in the active app language", async () => {
     await i18n.changeLanguage("fr");
     try {

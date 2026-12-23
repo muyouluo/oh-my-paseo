@@ -75,23 +75,18 @@ export function createWorkspaceHeadReader(options: {
     const { head, hasOlder } = latestOfEachKind(candidates, limit);
     const agentsByWorkspace = await agentsOfWorkspaces(source.agentStorage, head);
     let cut = false;
-    const items = await Promise.all(
-      head.map(async (workspace) => {
-        const agents = headAgents(
-          agentsByWorkspace.get(workspace.workspaceId)!,
-          agentsPerWorkspace,
-        );
-        cut ||= agents.cut;
-        return {
-          ...(await toArchivedWorkspacePayload({
-            workspace,
-            projectName: projectNameOf(workspace, projectNames),
-            agents: agents.agents,
-          })),
-          background: workspace.background,
-        };
-      }),
-    );
+    const items = head.map((workspace) => {
+      const agents = headAgents(agentsByWorkspace.get(workspace.workspaceId)!, agentsPerWorkspace);
+      cut ||= agents.cut;
+      return {
+        ...toArchivedWorkspacePayload({
+          workspace,
+          projectName: projectNameOf(workspace, projectNames),
+          agents: agents.agents,
+        }),
+        background: workspace.background,
+      };
+    });
     ids = new Set(head.map((workspace) => workspace.workspaceId));
     return { items, meta: { hasOlder, complete: !hasOlder && !cut } };
   }

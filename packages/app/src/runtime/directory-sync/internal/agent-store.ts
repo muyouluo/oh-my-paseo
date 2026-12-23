@@ -9,34 +9,12 @@ import { reduceTurnLiveness } from "@/timeline/turn-liveness";
 
 export type PendingPermissionEntry = PendingPermission;
 
-interface ProjectedAgent {
-  active?: Agent;
-  detail?: Agent;
-}
-
-function withoutAgents(ids: ReadonlySet<string>) {
+function withoutAgent(agentId: string) {
   return <T>(current: Map<string, T>): Map<string, T> => {
-    let next: Map<string, T> | undefined;
-    for (const id of ids) {
-      if (!current.has(id)) continue;
-      next ??= new Map(current);
-      next.delete(id);
-    }
-    return next ?? current;
-  };
-}
-
-function patchAgentSlot(batch: ReadonlyMap<string, ProjectedAgent>, slot: keyof ProjectedAgent) {
-  return (current: Map<string, Agent>): Map<string, Agent> => {
-    let next: Map<string, Agent> | undefined;
-    for (const [id, projection] of batch) {
-      const value = projection[slot];
-      if (value === current.get(id)) continue;
-      next ??= new Map(current);
-      if (value) next.set(id, value);
-      else next.delete(id);
-    }
-    return next ?? current;
+    if (!current.has(agentId)) return current;
+    const next = new Map(current);
+    next.delete(agentId);
+    return next;
   };
 }
 
@@ -82,7 +60,11 @@ export class AgentStoreProjection {
   }
 
   /** Projects a single agent's effective active/detail slots into `useSessionStore`. */
-  projectSingle(agentId: string, projected: ProjectedAgent): void {
+  projectSingle(
+    agentId: string,
+    projected: { active?: Agent; detail?: Agent },
+    options?: { cleanDirectorySideEffects?: boolean },
+  ): void {
     const store = useSessionStore.getState();
     store.setAgents(this.serverId, (current) => {
       const previous = current.get(agentId);
@@ -121,19 +103,10 @@ export class AgentStoreProjection {
     if (projected.detail) {
       this.replacePendingPermissions(projected.detail);
     }
-  }
 
-  /** Patch only the removed IDs. An outstanding unarchive may still own an active slot. */
-  projectRemovals(batch: ReadonlyMap<string, ProjectedAgent>): void {
-    const store = useSessionStore.getState();
-    store.setAgents(this.serverId, patchAgentSlot(batch, "active"));
-    store.setAgentDetails(this.serverId, patchAgentSlot(batch, "detail"));
-    const removed = new Set<string>();
-    for (const [id, projected] of batch) {
-      if (projected.active) this.publishActivity(projected.active);
-      if (!projected.active && !projected.detail) removed.add(id);
+    if (options?.cleanDirectorySideEffects) {
+      this.clearDirectorySideEffects(agentId);
     }
-    this.clearDirectorySideEffects(removed, batch);
   }
 
   /** Replaces the entire projected directory state in `useSessionStore`. */
@@ -169,49 +142,30 @@ export class AgentStoreProjection {
     });
   }
 
-  clearDirectorySideEffects(
-    removed: ReadonlySet<string>,
-    batch?: ReadonlyMap<string, ProjectedAgent>,
-  ): void {
-    if (!removed.size && !batch?.size) return;
+  clearDirectorySideEffects(agentId: string): void {
     const store = useSessionStore.getState();
+    const removeKey = withoutAgent(agentId);
+    store.setInitializingAgents(this.serverId, removeKey);
     store.setPendingPermissions(this.serverId, (current) => {
-      let next: Map<string, PendingPermissionEntry> | undefined;
-      for (const [key, pending] of current) {
-        if (!removed.has(pending.agentId) && !batch?.has(pending.agentId)) continue;
-        next ??= new Map(current);
-        next.delete(key);
-      }
-      if (batch) {
-        for (const [agentId, projected] of batch) {
-          const retained = projected.active ?? projected.detail;
-          if (!retained) continue;
-          for (const request of retained.pendingPermissions) {
-            const key = derivePendingPermissionKey(agentId, request);
-            next ??= new Map(current);
-            next.set(key, { key, agentId, request });
-          }
-        }
-      }
-      return next ?? current;
+      const next = new Map(current);
+      for (const [key, pending] of next) if (pending.agentId === agentId) next.delete(key);
+      return next.size === current.size ? current : next;
     });
-    if (!removed.size) return;
-    const removeKeys = withoutAgents(removed);
-    store.setInitializingAgents(this.serverId, removeKeys);
-    // A queued activity update from immediately before the removal must not revive a timestamp.
-    store.flushAgentLastActivity();
-    store.setAgentLastActivityBatch(removeKeys);
-    for (const agentId of removed) {
-      const initKey = getInitKey(this.serverId, agentId);
-      if (getInitDeferred(initKey)) {
-        rejectInitDeferred(initKey, new Error("Agent was removed during initialization"));
-      }
+    useSessionStore.setState((state) => {
+      if (!state.agentLastActivity.has(agentId)) return state;
+      const agentLastActivity = new Map(state.agentLastActivity);
+      agentLastActivity.delete(agentId);
+      return { ...state, agentLastActivity };
+    });
+    const initKey = getInitKey(this.serverId, agentId);
+    if (getInitDeferred(initKey)) {
+      rejectInitDeferred(initKey, new Error("Agent was removed during initialization"));
     }
   }
 
   removeFromDirectory(agentId: string): void {
     const store = useSessionStore.getState();
-    const removeKey = withoutAgents(new Set([agentId]));
+    const removeKey = withoutAgent(agentId);
     store.setAgents(this.serverId, removeKey);
     // Leaving the active directory (for example an archived agent loaded for history) must not
     // wipe an archived detail snapshot that an open pane is currently displaying.
@@ -222,12 +176,12 @@ export class AgentStoreProjection {
       next.delete(agentId);
       return next;
     });
-    this.clearDirectorySideEffects(new Set([agentId]));
+    this.clearDirectorySideEffects(agentId);
   }
 
   remove(agentId: string): void {
     this.removeFromDirectory(agentId);
-    useSessionStore.getState().setAgentDetails(this.serverId, withoutAgents(new Set([agentId])));
+    useSessionStore.getState().setAgentDetails(this.serverId, withoutAgent(agentId));
     useDraftStore.getState().clearDraftInput({
       draftKey: buildDraftStoreKey({ serverId: this.serverId, agentId }),
       lifecycle: "abandoned",

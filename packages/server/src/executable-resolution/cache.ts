@@ -91,11 +91,10 @@ function resolveWindowsLocalAppData(env: ProcessEnvRecord | undefined): string {
 export function buildExecutableCacheKey(
   trimmedName: string,
   env: ProcessEnvRecord | undefined,
-  probe: boolean | "if-ambiguous",
+  probe: boolean,
   fallbackDirs: readonly string[] = [],
 ): string {
-  const windows = process.platform === "win32";
-  const pathEnv = env?.PATH ?? (windows ? env?.Path : undefined) ?? process.env.PATH ?? "";
+  const pathEnv = env?.PATH !== undefined ? env.PATH : (process.env.PATH ?? "");
   const pathExtEnv = env?.PATHEXT !== undefined ? env.PATHEXT : (process.env.PATHEXT ?? "");
   const localAppData = resolveWindowsLocalAppData(env);
   const relativeCwd =
@@ -106,8 +105,6 @@ export function buildExecutableCacheKey(
     pathEnv,
     pathExtEnv,
     localAppData,
-    windows ? (env?.APPDATA ?? process.env.APPDATA) : undefined,
-    windows ? (env?.USERPROFILE ?? process.env.USERPROFILE) : undefined,
     probe,
     relativeCwd,
     fallbackDirs,

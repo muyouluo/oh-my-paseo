@@ -11,8 +11,7 @@ import { PlanCard } from "@/components/plan-card";
 import { MessagePreview } from "@/components/user-message";
 import { createUserMessageExpansion } from "@/components/user-message/expansion";
 import { UserMessageExpansionContext } from "@/components/user-message/expansion-context";
-import { DisclosureRow, WorkspaceTranscriptProvider, useWorkspaceTranscript } from "./disclosure";
-import type { ChatDisplay } from "@/hooks/use-settings";
+import { DisclosureRow } from "./disclosure";
 import type { DisclosureTriggerEdge, StreamViewportHandle } from "./strategy";
 
 // Load translations so the toggles expose their real accessible names.
@@ -20,41 +19,6 @@ void testI18n;
 
 // App sources compile against the classic JSX runtime, which expects React on the global.
 beforeEach(() => vi.stubGlobal("React", React));
-
-function TranscriptProbe() {
-  const mode = useWorkspaceTranscript();
-  return (
-    <button type="button" onClick={mode?.toggle}>
-      {mode?.display ?? "no override"}
-    </button>
-  );
-}
-
-it("keeps the detail override local and follows a changed device preference", () => {
-  function renderTranscript(key: string, preference: ChatDisplay) {
-    act(() =>
-      root.render(
-        <WorkspaceTranscriptProvider key={key} preference={preference}>
-          <TranscriptProbe />
-        </WorkspaceTranscriptProvider>,
-      ),
-    );
-  }
-  const toggle = () => act(() => within(container).getByRole("button").click());
-  renderTranscript("a", "collapseToolCalls");
-  toggle();
-  expect(container.textContent).toBe("collapseTurns");
-  toggle();
-  expect(container.textContent).toBe("collapseToolCalls");
-  toggle();
-  renderTranscript("b", "collapseToolCalls");
-  expect(container.textContent).toBe("collapseToolCalls");
-  renderTranscript("b", "collapseTurns");
-  toggle();
-  expect(container.textContent).toBe("full");
-  renderTranscript("b", "collapseToolCalls");
-  expect(container.textContent).toBe("collapseToolCalls");
-});
 
 let root: Root;
 let container: HTMLDivElement;

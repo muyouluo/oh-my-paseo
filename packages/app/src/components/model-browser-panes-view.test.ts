@@ -147,36 +147,9 @@ function nextState(result: ModelPickerKeyResult): ModelPickerState {
   return result.state;
 }
 
-describe("model picker shortcuts", () => {
-  it("ranks favorites ahead of recents, deduplicates and promotes a starred legacy model", () => {
-    const shortcuts = {
-      favorites: ["claude-older-12", "sonnet-5.5", "removed"],
-      recent: ["haiku-5.5", "sonnet-5.5"],
-    };
-    const picker = input({ providers: [{ ...claude, shortcuts }], profiles: null });
-    expect(modelIds(open(picker).projection)).toEqual([
-      "claude-older-12",
-      "sonnet-5.5",
-      "haiku-5.5",
-      "opus-5.5",
-      "fable-5.2",
-    ]);
-  });
-  it("keeps models outside the curated list folded", () => {
-    const shortcuts = { favorites: ["google/gemini"], recent: ["openai/gpt-5"] };
-    const picker = input({
-      providers: [{ ...pi, shortcuts }],
-      selectedProvider: "pi",
-      selectedModel: "",
-      profiles: null,
-    });
-    expect(modelIds(open(picker).projection)).toEqual(["openai/gpt-5", "anthropic/opus"]);
-  });
-});
-
 describe("model picker layout", () => {
-  it("shows tabs for several providers", () => {
-    expect(resolveModelPickerLayout(input({ profiles: null }))).toBe("tabbed");
+  it("uses two panes for several providers", () => {
+    expect(resolveModelPickerLayout(input({ profiles: null }))).toBe("twoPane");
   });
 
   it("uses a single pane for one provider even when the surface offers profiles", () => {
@@ -257,23 +230,16 @@ describe("model picker layout", () => {
     ]);
   });
 
-  it("fits a short catalog and caps the largest tabbed catalog at seven rows", () => {
-    const small = input({ providers: [codex, pi] });
-    expect(resolveModelPickerHeight(small)).toBeLessThan(resolveModelPickerHeight(input()));
-    expect(resolveModelPickerHeight(input())).toBe(310);
-    expect(resolveModelPickerHeight(small)).toBe(
-      resolveModelPickerHeight({ ...small, selectedProvider: "pi", selectedModel: "" }),
-    );
-    expect(
-      resolveModelPickerHeight(input({ providers: [opencode, copilot] })),
-    ).toBeGreaterThanOrEqual(174);
+  it("keeps a fixed two-pane height whatever the content", () => {
+    const tall = resolveModelPickerHeight(input());
+    expect(resolveModelPickerHeight(input({ providers: [codex, pi] }))).toBe(tall);
   });
 
   it("sizes the single pane from every row, folded or not, so expanding never resizes it", () => {
     const small = resolveModelPickerHeight(input({ providers: [codex], profiles: null }));
     const large = resolveModelPickerHeight(input({ providers: [claude], profiles: null }));
     expect(small).toBeLessThan(large);
-    expect(large).toBe(294);
+    expect(large).toBe(resolveModelPickerHeight(input()));
   });
 });
 
@@ -311,6 +277,7 @@ describe("model picker initial selection", () => {
   it("opens on the selected provider with its model active", () => {
     const { projection } = open(input());
     expect(projection.railKey).toBe("claude");
+    expect(projection.focus).toBe("list");
     expect(projection.activeKey).toBe("model:claude:opus-5.5");
   });
 
@@ -582,27 +549,38 @@ describe("model picker keyboard", () => {
     expect(projection.activeKey).toBe("fold:claude");
   });
 
-  it("switches providers horizontally and moves the highlighted model vertically", () => {
+  it("moves to the rail with ArrowLeft and switches providers with the arrow keys", () => {
     const pickerInput = input();
-    let state = nextState(press(pickerInput, open(pickerInput).state, "ArrowRight"));
-    const projection = projectModelPicker(pickerInput, state);
-    expect(projection.railKey).toBe("codex");
-    expect(projection.activeKey).toBe("model:codex:gpt-5.4");
+    let state = nextState(press(pickerInput, open(pickerInput).state, "ArrowLeft"));
+    let projection = projectModelPicker(pickerInput, state);
+    expect(projection.focus).toBe("rail");
+    expect(projection.activeKey).toBeNull();
     state = nextState(press(pickerInput, state, "ArrowDown"));
-    expect(projectModelPicker(pickerInput, state).activeKey).toBe("model:codex:gpt-5.4-mini");
-    state = nextState(press(pickerInput, state, "ArrowLeft"));
-    expect(projectModelPicker(pickerInput, state).railKey).toBe("claude");
+    projection = projectModelPicker(pickerInput, state);
+    expect(projection.railKey).toBe("codex");
+    expect(projection.pane).toMatchObject({ kind: "provider", providerId: "codex" });
+    state = nextState(press(pickerInput, state, "ArrowRight"));
+    projection = projectModelPicker(pickerInput, state);
+    expect(projection.focus).toBe("list");
+    expect(projection.activeKey).toBe("model:codex:gpt-5.4");
   });
 
-  it("lets the user leave an empty provider without selecting a model", () => {
+  it("enters the list on Enter from the rail", () => {
     const pickerInput = input();
-    const state = reduceModelPicker(open(pickerInput).state, {
+    const onRail = nextState(press(pickerInput, open(pickerInput).state, "ArrowLeft"));
+    expect(
+      projectModelPicker(pickerInput, nextState(press(pickerInput, onRail, "Enter"))).focus,
+    ).toBe("list");
+  });
+
+  it("does not enter an empty pane from the rail", () => {
+    const pickerInput = input();
+    let state = reduceModelPicker(open(pickerInput).state, {
       kind: "selectRail",
       railKey: "copilot",
     });
-    expect(press(pickerInput, state, "Enter")).toBeNull();
-    const previous = nextState(press(pickerInput, state, "ArrowLeft"));
-    expect(projectModelPicker(pickerInput, previous).railKey).toBe("pi");
+    state = nextState(press(pickerInput, state, "ArrowLeft"));
+    expect(press(pickerInput, state, "ArrowRight")).toBeNull();
   });
 
   it("leaves Left and Right to the caret while searching", () => {

@@ -28,53 +28,6 @@ async function settled(scan: PairScanModel): Promise<void> {
 }
 
 describe("openPairScan", () => {
-  it("pauses the camera while reading a selected image, then imports exactly once", async () => {
-    const { scan, imports, connected } = createScanner([
-      { status: "connected", serverId: "srv_photo" },
-    ]);
-    await scan.readImage(async () => {
-      expect(scan.getState().status).toBe("readingImage");
-      scan.scan("relay://camera");
-      return ["https://example.org", LINK];
-    });
-    expect(imports).toEqual([LINK]);
-    expect(connected).toEqual(["srv_photo"]);
-  });
-
-  it("stays on the scan screen when picking is cancelled, rejects ambiguous images and supports retry", async () => {
-    const { scan, imports } = createScanner([
-      { status: "password_required", link: LINK, pairing: PAIRING },
-    ]);
-    await scan.readImage(async () => null);
-    expect(scan.getState().status).toBe("scanning");
-    for (const codes of [[], ["not a pairing code"], [LINK, "relay://another"]]) {
-      await scan.readImage(async () => codes);
-      expect(scan.getState()).toMatchObject({ status: "stopped", imageFailure: "invalid" });
-      scan.scanAgain();
-    }
-    await scan.readImage(async () => {
-      throw new Error("private image path");
-    });
-    expect(scan.getState()).toEqual({
-      status: "stopped",
-      error: null,
-      imageFailure: "unavailable",
-    });
-    expect(imports).toEqual([]);
-    scan.scanAgain();
-    await scan.readImage(async () => [LINK]);
-    expect(scan.getState().status).toBe("passwordRequired");
-    expect(imports).toEqual([LINK]);
-  });
-
-  it("cannot start pairing after the scan view unmounts", async () => {
-    const { scan, imports } = createScanner([]);
-    const picking = scan.readImage(async () => [LINK]);
-    scan.close();
-    await picking;
-    scan.scan(LINK);
-    expect(imports).toEqual([]);
-  });
   it("stops scanning after Cancel until the user scans again", async () => {
     const { scan, imports } = createScanner([{ status: "cancelled" }, { status: "cancelled" }]);
 

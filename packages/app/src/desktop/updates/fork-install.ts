@@ -23,7 +23,7 @@ interface State {
   phase: Phase;
   update: ForkUpdate | null;
   observeHost: (
-    info: Pick<DaemonServerInfo, "serverId" | "desktopManaged" | "ohMyPaseoRevision">,
+    info: Pick<DaemonServerInfo, "serverId" | "desktopManaged"> & { ohMyPaseoRevision?: number },
   ) => void;
   check: (silent?: boolean) => Promise<void>;
   apply: () => Promise<void>;

@@ -7,10 +7,3 @@ export function acceptsWorkspaceTabDrop(
     allowCrossPane || (destination.kind === "workspace-tab" && sourcePaneId === destination.paneId)
   );
 }
-
-// Enter activates a tab. Only Space begins a keyboard drag.
-export const tabDragKeys = {
-  start: ["Space"],
-  cancel: ["Escape"],
-  end: ["Space", "Enter", "Tab"],
-};

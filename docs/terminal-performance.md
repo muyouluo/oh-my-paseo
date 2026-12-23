@@ -46,9 +46,8 @@ Terminal frames share the daemon main event loop with all agent traffic. The `ev
   subscription totals under `runtime`. Queue wait and execution time are separate because the Git
   command timeout begins only after a command acquires a limiter slot.
 
-- **JSON fan-out shares serialization.** `prepareJsonDelivery` filters eligible sockets before serializing a message once per delivery batch. `sendMessageToSockets` reuses that payload and byte count across the batch. Separate targeted sends and per-peer encryption still cost work.
-
 ## Known remaining contention (follow-up candidates)
 
 - A single large `agent_stream` message (e.g. a 250KB diff payload) measurably delays terminal echo (~100ms-class dips) — cost is split between daemon serialization and app-side parse/render on the shared browser main thread. See [agent-stream-performance.md](agent-stream-performance.md) for that pipeline's own budgets.
 - Relay-attached clients pay pure-JS encryption on the daemon main loop: `@noble/ciphers` ChaCha20-Poly1305 records in protected mode (`packages/relay/src/protected-records.ts`), tweetnacl in legacy mode (`packages/relay/src/encrypted-channel.ts`). Protected peers that negotiate `binaryCiphertext` send every record as a binary frame with no base64 step. Legacy text and peers that predate `binaryCiphertext` still pay base64 encode/decode.
+- `sendToClient` re-stringifies session messages per socket; only matters for multi-socket connections.

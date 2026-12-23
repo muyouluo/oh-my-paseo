@@ -19,7 +19,6 @@ export const ORDERED_THEME_OPTIONS = [
 export interface ThemeCatalogOption {
   key: string;
   id: string;
-  pluginServerId?: string;
   label: string;
   swatch: string | null;
   colorScheme: "light" | "dark" | null;
@@ -61,7 +60,6 @@ export function resolveThemeCatalog(input: ResolveThemeCatalogInput): ThemeCatal
   const contributed: ThemeCatalogOption[] = input.pluginThemes.map((option) => ({
     key: `plugin:${option.id}`,
     id: option.id,
-    pluginServerId: option.serverId,
     label: option.name,
     swatch: option.swatch,
     colorScheme: option.theme.colorScheme,

@@ -136,7 +136,7 @@ test("customizes a host badge and preserves its appearance after reload", async 
     await expectHostBadgeTinted(page, { ...badge, hostName, color: "teal" });
 
     // The New Workspace host selector also shows the host icon with its status dot.
-    await page.keyboard.press("ControlOrMeta+n");
+    await page.getByTestId("sidebar-global-new-workspace").click();
     const newWorkspaceHostTrigger = page.getByTestId("host-picker-trigger");
     await expect(newWorkspaceHostTrigger).toBeVisible();
     await newWorkspaceHostTrigger.click();

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { area } from "./inventory.mjs";
+import { verifyAdapters } from "./adapters.mjs";
 import { verifyBoundaries } from "./boundaries.mjs";
 
 const pin = JSON.parse(readFileSync(new URL("./upstream.json", import.meta.url)));
@@ -130,6 +131,7 @@ async function run() {
   verifyBase();
   if (channel === "verify") {
     verifyBoundaries();
+    verifyAdapters();
     return;
   }
   const label = await upstream(channel);
@@ -148,6 +150,8 @@ async function run() {
     process.exitCode = 2;
     return;
   }
+  const count = verifyAdapters((file) => git(["show", plan.tree + ":" + file]).text);
+  console.log("Verified " + count + " client bindings and desktop imports in the trial tree.");
   if (option === "--prepare" && !plan.current) {
     if (
       process.env.GITHUB_ACTIONS !== "true" ||

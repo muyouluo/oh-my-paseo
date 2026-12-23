@@ -11043,44 +11043,6 @@ test("global subscribers receive internal agent events only when they opt in", a
   unsubscribeOptedIn();
 });
 
-test("failed workspace deletion republishes closed state and permits a retry", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "paseo-removal-retry-"));
-  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
-  const storage = new AgentStorage(join(cwd, "agents"), logger);
-  const manager = new AgentManager({
-    clients: { codex: new TestAgentClient() },
-    logger,
-    registry: storage,
-  });
-  const workspaceId = "workspace-retry";
-  const created = await manager.createAgent({ provider: "codex", cwd, title: "Retry" }, undefined, {
-    workspaceId,
-  });
-  await storage.flush();
-  const current = await storage.get(created.id);
-  if (!current) throw new Error("Expected stored test agent");
-  const events: AgentManagerEvent[] = [];
-  const off = manager.subscribe((event) => events.push(event), {
-    replayState: false,
-    agentId: created.id,
-  });
-  onTestFinished(off);
-  const fail = vi.spyOn(storage, "remove").mockRejectedValueOnce(new Error("locked file"));
-  const remove = () =>
-    manager.removingWorkspaceRecords(workspaceId, async () => {
-      expect(manager.isRemovingOrRemovedWorkspace(workspaceId)).toBe(true);
-      return { deleted: await manager.deleteIdleRecord(current) };
-    });
-  await expect(remove()).rejects.toThrow("locked file");
-  expect(manager.isRemovingOrRemovedWorkspace(workspaceId)).toBe(false);
-  expect(events.map((event) => event.type)).toContain("agent_state");
-  expect(events.map((event) => event.type)).not.toContain("agent_removed");
-  fail.mockRestore();
-  await expect(remove()).resolves.toEqual({ deleted: true });
-  expect(events.at(-1)).toMatchObject({ type: "agent_removed", agentId: created.id });
-  expect(await storage.get(created.id)).toBeNull();
-});
-
 test("agent removal notifications respect scoped subscriptions and internal visibility", () => {
   const manager = new AgentManager({ clients: {}, logger });
   const removedId = "00000000-0000-4000-8000-000000000901";

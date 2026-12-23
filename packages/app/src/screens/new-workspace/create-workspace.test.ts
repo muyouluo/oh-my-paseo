@@ -86,11 +86,7 @@ function recordingClient(
   }
 }
 
-function create(
-  placement: NewWorkspacePlacement,
-  client: ReturnType<typeof recordingClient>,
-  title?: string,
-) {
+function create(placement: NewWorkspacePlacement, client: ReturnType<typeof recordingClient>) {
   const merged: WorkspaceDescriptor[] = [];
   const agent: NonNullable<CreateWorkspaceRequestOptions["agent"]> = {
     config: { provider: "mock", cwd: "" },
@@ -98,7 +94,6 @@ function create(
   };
   const result = createNewWorkspace({
     placement,
-    title,
     idempotencyKey: "draft-1",
     launchTarget: { kind: "chat" },
     resolveClient: client.resolveClient,
@@ -115,15 +110,6 @@ function create(
 }
 
 describe("createNewWorkspace", () => {
-  it("retains a user-supplied title on the managed-directory creation route", async () => {
-    const recording = recordingClient(NO_PROJECT_WORKSPACE);
-    await create({ kind: "no-project" }, recording, "Parser experiment").result;
-    expect(recording.requests[0]).toMatchObject({
-      title: "Parser experiment",
-      source: { kind: "managed_directory" },
-    });
-  });
-
   it("asks the host for a directory of its own when the workspace has no project", async () => {
     const recording = recordingClient(
       workspacePayload({
