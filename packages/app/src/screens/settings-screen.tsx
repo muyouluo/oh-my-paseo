@@ -65,6 +65,7 @@ import {
   SettingsSection,
   SettingsSwitch,
 } from "@/components/settings";
+import { RelayDeskSetting } from "@/relay-desk/setting";
 import { AppearanceSection } from "@/screens/settings/appearance/appearance-section";
 import { OpenLocationSection } from "@/screens/settings/open-location/open-location-section";
 import { TerminalSection } from "@/screens/settings/terminal/terminal-section";
@@ -398,6 +399,7 @@ function GeneralSection({ settings, handleLanguageChange }: GeneralSectionProps)
               </DropdownMenuContent>
             </DropdownMenu>
           </SettingsRow>
+          <RelayDeskSetting />
           {isNative ? null : <ShowSetupAgainRow />}
         </SettingsCard>
       </SettingsSection>

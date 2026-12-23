@@ -1108,37 +1108,47 @@ describe("Phone sidebar usage strip", () => {
     expect(reloadedWorkspaceViews.getBoundingClientRect().top).toBeCloseTo(loadingTop, 0.5);
   });
 
-  it("omits the Usage strip cleanly when Usage in sidebar is disabled", async () => {
-    pointerControl.setPointerMode("touch");
-    await AsyncStorage.setItem(
-      APP_SETTINGS_KEY,
-      JSON.stringify({
-        ...DEFAULT_CLIENT_SETTINGS,
-        sidebarFooterItems: [{ key: "usage", visible: false }],
-      }),
-    );
-    await act(async () => {
-      await installUsageHost({ listUsageReports: async () => ({ reports: makeUsageReports(2) }) });
-    });
+  it.each([false, true])(
+    "leaves no gap when Usage is hidden (Relay Desk enabled: %s)",
+    async (relayDeskEnabled) => {
+      pointerControl.setPointerMode("touch");
+      await AsyncStorage.setItem(
+        APP_SETTINGS_KEY,
+        JSON.stringify({
+          ...DEFAULT_CLIENT_SETTINGS,
+          relayDeskEnabled,
+          sidebarFooterItems: [{ key: "usage", visible: false }],
+        }),
+      );
+      await act(async () => {
+        await installUsageHost({
+          listUsageReports: async () => ({ reports: makeUsageReports(2) }),
+        });
+      });
 
-    const container = await mountCompactSidebar();
-    await expect.poll(() => container.querySelector('[data-testid="sidebar-usage"]')).toBeNull();
-    const leadingLine = container.querySelector<HTMLElement>('[data-testid="sidebar-phone-logo"]')!
-      .parentElement!.parentElement!;
-    const workspacesHeader = container.querySelector<HTMLElement>(
-      '[data-testid="sidebar-workspaces-section-header"]',
-    )!;
-    const relay = container.querySelector<HTMLElement>('[data-testid="relay-desk-open"]')!;
-    expect(relay.getBoundingClientRect().top).toBeCloseTo(
-      leadingLine.getBoundingClientRect().bottom +
-        parseFloat(getComputedStyle(leadingLine).marginBottom),
-      0.5,
-    );
-    expect(workspacesHeader.getBoundingClientRect().top).toBeCloseTo(
-      relay.getBoundingClientRect().bottom,
-      0.5,
-    );
-  });
+      const container = await mountCompactSidebar();
+      await expect.poll(() => container.querySelector('[data-testid="sidebar-usage"]')).toBeNull();
+      const leadingLine = container.querySelector<HTMLElement>(
+        '[data-testid="sidebar-phone-logo"]',
+      )!.parentElement!.parentElement!;
+      const workspacesHeader = container.querySelector<HTMLElement>(
+        '[data-testid="sidebar-workspaces-section-header"]',
+      )!;
+      const relay = container.querySelector<HTMLElement>('[data-testid="relay-desk-open"]');
+      expect(Boolean(relay)).toBe(relayDeskEnabled);
+      expect((relay ?? workspacesHeader).getBoundingClientRect().top).toBeCloseTo(
+        leadingLine.getBoundingClientRect().bottom +
+          parseFloat(getComputedStyle(leadingLine).marginBottom),
+        0.5,
+      );
+      if (relay) {
+        expect(workspacesHeader.getBoundingClientRect().top).toBeCloseTo(
+          relay.getBoundingClientRect().bottom,
+          0.5,
+        );
+      }
+    },
+  );
 });
 
 function makeColdWorkspace(overrides: Partial<WorkspaceDescriptor> = {}): WorkspaceDescriptor {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "../support/fixtures";
 import { addConnectedHostAndReload } from "../support/helpers/hosts";
 import { startIsolatedHostDaemon } from "../support/helpers/isolated-host-daemon";
+import { enableRelayDesk } from "../support/helpers/relay-desk";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import { waitForSettledPosition } from "../support/helpers/sheet-layout";
@@ -130,6 +131,7 @@ for (const { name, viewport } of layouts) {
           const vega = await prepareReply(second, regression);
           // Keep the list's relative ages stable through page loads and slow screenshots.
           const capturedAt = new Date();
+          await enableRelayDesk(page);
           await openAgentRoute(page, atlas);
           await addConnectedHostAndReload(page, {
             serverId: secondary.serverId,

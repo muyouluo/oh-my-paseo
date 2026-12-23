@@ -8,6 +8,9 @@ import {
   seedMockAgentWorkspace,
   type MockAgentWorkspace,
 } from "../support/helpers/mock-agent";
+import { openSettings } from "../support/helpers/app";
+import { enableRelayDesk } from "../support/helpers/relay-desk";
+import { clickSettingsBackToWorkspace } from "../support/helpers/settings";
 import { expectAppRoute } from "../support/helpers/route-assertions";
 import { waitForSettledPosition } from "../support/helpers/sheet-layout";
 import {
@@ -82,6 +85,42 @@ async function expectPhoneActions(page: Page) {
   await expect(page.getByTestId("relay-add")).toBeInViewport({ ratio: 0.9999 });
 }
 
+test("Relay Desk defaults off and both entry points follow the saved switch", async ({ page }) => {
+  test.setTimeout(120_000);
+  const seed = await seedReview();
+  try {
+    await seed.client.waitForFinish(seed.agentId, 30_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openAgentRoute(page, seed);
+    const toggle = page.getByTestId("settings-relay-desk-row").getByRole("switch");
+    const reply = page
+      .getByTestId("assistant-message")
+      .filter({ hasText: atlasFinding, visible: true });
+    const sidebar = page.getByTestId("relay-desk-open");
+    const turn = page.getByTestId("relay-turn");
+    await expect(reply).toBeVisible();
+    await expect(page.getByTestId("sidebar-settings").first()).toBeVisible();
+    await expect(sidebar).toHaveCount(0);
+    await expect(turn).toHaveCount(0);
+    for (const enabled of [true, false]) {
+      await openSettings(page);
+      await expect(toggle).toBeChecked({ checked: !enabled });
+      await toggle.click();
+      await expect(toggle).toBeChecked({ checked: enabled });
+      await clickSettingsBackToWorkspace(page);
+      await expect(reply).toBeVisible();
+      await expect(sidebar).toHaveCount(enabled ? 1 : 0);
+      await expect(turn).toHaveCount(enabled ? 1 : 0);
+      await page.reload();
+      await expect(reply).toBeVisible();
+      await expect(sidebar).toHaveCount(enabled ? 1 : 0);
+      await expect(turn).toHaveCount(enabled ? 1 : 0);
+    }
+  } finally {
+    await seed.cleanup();
+  }
+});
+
 test("compares replies from two hosts and stages an editable draft on the chosen host", async ({
   page,
 }, testInfo) => {
@@ -107,6 +146,7 @@ test("compares replies from two hosts and stages an editable draft on the chosen
       await installDaemonWebSocketGate(page, { port: secondary.port }),
     ];
     await page.setViewportSize({ width: 1440, height: 900 });
+    await enableRelayDesk(page);
     await openAgentRoute(page, atlas);
     await addConnectedHostAndReload(page, {
       serverId: secondary.serverId,
@@ -186,6 +226,7 @@ test("a phone can compare sibling chats, remove sources and open the exact conve
     await seed.client.sendAgentMessage(other.id, vegaPrompt);
     await seed.client.waitForFinish(other.id, 30_000);
     await seed.client.setWorkspaceTitle(seed.workspaceId, "订单服务");
+    await enableRelayDesk(page);
     await openAgentRoute(page, seed);
     const messages = page.getByTestId("assistant-message").filter({ visible: true });
     await expect(messages.filter({ hasText: atlasFinding })).toBeVisible();

@@ -116,6 +116,7 @@ export interface AppSettings {
   syntaxTheme: SyntaxThemeId; // default "one"
   workspaceTitleSource: WorkspaceTitleSource;
   showConversationBrands: boolean;
+  relayDeskEnabled: boolean;
   sidebarWorkspaceTrailing: SidebarWorkspaceTrailing;
   sidebarRowItems: SidebarRowItems;
   sidebarChecksDisplay: SidebarChecksDisplay;
@@ -183,6 +184,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   syntaxTheme: "one",
   workspaceTitleSource: "title",
   showConversationBrands: true,
+  relayDeskEnabled: false,
   sidebarWorkspaceTrailing: isOhMyPaseoBuild ? "none" : "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
   sidebarChecksDisplay: DEFAULT_SIDEBAR_CHECKS_DISPLAY,
@@ -287,6 +289,7 @@ const StoredAppSettingsSchema = z
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
     workspaceTitleSource: z.enum(["title", "branch"]).catch("title"),
     showConversationBrands: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.showConversationBrands),
+    relayDeskEnabled: z.boolean().catch(DEFAULT_CLIENT_SETTINGS.relayDeskEnabled),
     sidebarWorkspaceTrailing: z
       .enum(["diff", "timestamp", "none"])
       .catch(DEFAULT_CLIENT_SETTINGS.sidebarWorkspaceTrailing),

@@ -4,6 +4,7 @@ import { filterSettingsSections, findSettingsSection } from "./section-search";
 const local: Record<string, string> = {
   "settings.appearance.theme.title": "主题",
   "settings.general.language.label": "语言",
+  "relayDesk.title": "接力工作台",
   "workbench.pairPhone": "配对手机",
   "devices.relay.title": "中继",
   "devices.title": "设备",
@@ -33,7 +34,9 @@ describe("settings navigation filter", () => {
     expect(matchesSettingsSection("主题", { id: "appearance", labelKey: "a" }, translate)).toBe(
       true,
     );
-    expect(matchesSettingsSection("语言", { id: "general", labelKey: "b" }, translate)).toBe(true);
+    for (const query of ["语言", "接力"]) {
+      expect(matchesSettingsSection(query, { id: "general", labelKey: "b" }, translate)).toBe(true);
+    }
     expect(
       matchesSettingsSection("agent profiles", { id: "agent-profiles", labelKey: "c" }, translate),
     ).toBe(true);

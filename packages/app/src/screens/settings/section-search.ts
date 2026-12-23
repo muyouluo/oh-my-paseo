@@ -2,6 +2,7 @@
 const keywords: Record<string, string[]> = {
   general: [
     "settings.general.language.label",
+    "relayDesk.title",
     "settings.general.setup.description",
     "settings.general.pluginExecutionBypass.label",
     "settings.sections.permissions",

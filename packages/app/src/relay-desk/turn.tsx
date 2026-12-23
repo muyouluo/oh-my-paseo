@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { TurnContext, type StartRelay } from "./turn-button";
 import { useOptionalToast } from "@/contexts/toast-context";
@@ -6,6 +6,7 @@ import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { RelayDesk } from "./index";
 import type { Clip } from "./model";
+import { useRelayDeskState } from "./use-relay-desk-state";
 
 // Own the selection above the virtualized rows so scrolling a turn out of view
 // cannot dismiss its desk. Resolve the origin from this pane, not the active tab.
@@ -22,8 +23,8 @@ export function RelayTurnScope({
 }) {
   const { t } = useTranslation();
   const toast = useOptionalToast();
-  const [source, setSource] = useState<Clip | null>(null);
-  const close = useCallback(() => setSource(null), []);
+  const [source, setSource, enabled] = useRelayDeskState<Clip | null>(null, readOnly);
+  const close = useCallback(() => setSource(null), [setSource]);
   const start = useCallback<StartRelay>(
     (text, time) => {
       const session = useSessionStore.getState().sessions[serverId];
@@ -55,10 +56,10 @@ export function RelayTurnScope({
         timestamp: time.toISOString(),
       });
     },
-    [agentId, serverId, toast, t],
+    [agentId, serverId, setSource, toast, t],
   );
   return (
-    <TurnContext.Provider value={readOnly ? null : start}>
+    <TurnContext.Provider value={enabled ? start : null}>
       {children}
       {source ? <RelayDesk initial={source} onClose={close} onNavigate={close} /> : null}
     </TurnContext.Provider>

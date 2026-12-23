@@ -65,6 +65,31 @@ function makeDeps(
 }
 
 describe("loadAppSettingsFromStorage", () => {
+  it.each([undefined, "true", 1, null])(
+    "keeps Relay Desk off for missing or invalid saved values (%j)",
+    async (relayDeskEnabled) => {
+      const deps = makeDeps({
+        storage: createInMemoryKeyValueStorage({
+          [APP_SETTINGS_KEY]: JSON.stringify({ relayDeskEnabled, vimKeybindings: true }),
+        }),
+      });
+      expect(await loadAppSettingsFromStorage(deps)).toMatchObject({
+        relayDeskEnabled: false,
+        vimKeybindings: true,
+      });
+    },
+  );
+
+  it("starts with Relay Desk off and remembers both choices", async () => {
+    const deps = makeDeps();
+    const queryClient = new QueryClient();
+    expect((await loadAppSettingsFromStorage(deps)).relayDeskEnabled).toBe(false);
+    for (const relayDeskEnabled of [true, false]) {
+      await saveAppSettings({ deps, queryClient, updates: { relayDeskEnabled } });
+      expect((await loadAppSettingsFromStorage(deps)).relayDeskEnabled).toBe(relayDeskEnabled);
+    }
+  });
+
   it("persists file panel associations, including panels absent from this host", async () => {
     const deps = makeDeps();
     const queryClient = new QueryClient();
