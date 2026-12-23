@@ -91,6 +91,33 @@ test("Oh My Paseo release is explicit and calls the public check after publicati
   assert.deepEqual(verify.on.release.types, ["published"]);
   assert.ok("workflow_call" in verify.on && "workflow_dispatch" in verify.on);
 });
+test("upstream pin and both Relay Desk layouts ship with the fork", () => {
+  const pin = JSON.parse(readFileSync(new URL("scripts/oh-my-paseo/upstream.json", repoRoot)));
+  assert.match(pin.commit, /^[a-f0-9]{40}$/);
+  for (const name of [
+    "package.json",
+    "packages/app/package.json",
+    "packages/server/package.json",
+  ]) {
+    assert.equal("v" + JSON.parse(readFileSync(new URL(name, repoRoot))).version, pin.tag, name);
+  }
+  const dir = "packages/app/e2e/browser/relay-desk.visual.spec.ts-snapshots/";
+  for (const view of ["phone", "desktop"]) {
+    for (const mode of ["dark", "light"]) {
+      const prefix = dir + view + "-" + mode + "-";
+      const snapshots = ["preview", "compare"].map((step) => {
+        const file = prefix + step + "-browser-win32.png";
+        const png = readFileSync(new URL(file, repoRoot));
+        assert.equal(png.subarray(1, 4).toString(), "PNG", file);
+        assert.equal(png.readUInt32BE(16), view === "phone" ? 390 : 1100, file);
+        assert.ok(png.readUInt32BE(20) > 600, file);
+        return png;
+      });
+      assert.ok(!snapshots[0].equals(snapshots[1]), prefix);
+    }
+  }
+});
+
 test("published npm packages declare and ship the repository license", () => {
   const rootManifest = JSON.parse(readFileSync(new URL("package.json", repoRoot), "utf8"));
   assert.match(rootManifest.scripts["release:publish"], /scripts\/publish-release-packages\.mjs/);

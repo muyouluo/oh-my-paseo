@@ -65,7 +65,7 @@ export interface Header {
   mark: Mark | null;
   fold: Fold;
   collapsed: boolean;
-  chevron: "afterTitle" | "adaptive" | "trailing";
+  chevron: "afterTitle" | "adaptive" | "trailing" | "only";
   ruled?: boolean;
   showRule?: boolean;
   displayMenu: boolean;

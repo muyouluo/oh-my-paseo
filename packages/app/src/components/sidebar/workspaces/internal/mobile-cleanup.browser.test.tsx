@@ -357,7 +357,13 @@ describe("mobile sidebar project row cleanup", () => {
     expect(
       projectRow.querySelector(`[data-testid="sidebar-project-new-worktree-${PROJECT_ID}"]`),
     ).toBeNull();
+    const projectAdd = projectRow.querySelector<HTMLElement>(
+      `[data-testid="sidebar-project-add-workspace-${PROJECT_ID}"]`,
+    )!;
     const menuRect = more.getBoundingClientRect();
+    const projectAddRect = projectAdd.getBoundingClientRect();
+    expect(projectAddRect.width).toBeCloseTo(44, 0);
+    expect(projectAddRect.right).toBeLessThanOrEqual(menuRect.left);
     const projectChevronRect = projectChevron!.getBoundingClientRect();
     expect(menuRect.right).toBeLessThanOrEqual(projectChevronRect.left);
     expect(menuRect.width).toBeCloseTo(44, 0);

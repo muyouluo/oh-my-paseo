@@ -142,11 +142,13 @@ export function SidebarGroupNewWorkspaceButton({
   accessibilityLabel,
   onPress,
   visible,
+  trailing,
   testID,
 }: {
   accessibilityLabel: string;
   onPress: () => void;
   visible: boolean;
+  trailing: boolean;
   testID: string;
 }) {
   const { t } = useTranslation();
@@ -164,7 +166,10 @@ export function SidebarGroupNewWorkspaceButton({
   );
 
   return (
-    <View style={newWorkspaceStyles.slot} pointerEvents={visible ? "auto" : "none"}>
+    <View
+      style={[newWorkspaceStyles.slot, trailing && newWorkspaceStyles.trailing]}
+      pointerEvents={visible ? "auto" : "none"}
+    >
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild disabled={!visible}>
           <PressHighlight
@@ -204,10 +209,14 @@ export function SidebarGroupNewWorkspaceButton({
 }
 
 const newWorkspaceStyles = StyleSheet.create((theme) => ({
+  // A lone add button sits on the outer rail. Beside a project menu it needs
+  // the full touch target, with no negative inset into the next button.
+  trailing: {
+    marginRight: bySizing({ touch: TRAILING_GLYPH_INSET - TOUCH_TARGET / 2, pointer: 0 }),
+  },
   slot: {
     width: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
     height: bySizing({ touch: TOUCH_TARGET, pointer: 24 }),
-    marginRight: bySizing({ touch: TRAILING_GLYPH_INSET - TOUCH_TARGET / 2, pointer: 0 }),
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,

@@ -140,7 +140,10 @@ async function run() {
   const plan = preview("FETCH_HEAD");
   report(label, plan);
   if (label === pin.tag && plan.incoming !== pin.commit) throw new Error("Pinned tag moved");
-  if (plan.conflicts.length) throw new Error("Upstream conflicts need review");
+  if (plan.conflicts.length) {
+    process.exitCode = 2;
+    return;
+  }
   if (option === "--prepare" && !plan.current) {
     if (
       process.env.GITHUB_ACTIONS !== "true" ||
@@ -155,4 +158,4 @@ async function run() {
   }
 }
 
-if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run();

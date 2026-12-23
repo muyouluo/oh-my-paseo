@@ -770,7 +770,7 @@ function makeWorkspacesHeader(input: {
     mark: null,
     fold: { kind: "workspaces" },
     collapsed: input.collapsed,
-    chevron: "afterTitle",
+    chevron: "only",
     ruled: input.ruled,
     showRule: false,
     displayMenu: true,
@@ -1101,7 +1101,7 @@ function buildProjectModeBody(args: {
           fallbackHost,
           connectedHosts: capableHosts.filter((host) => input.connected.has(host.serverId)),
           displayName: project.projectName,
-          testID: `sidebar-project-new-worktree-${project.viewKey}`,
+          testID: `sidebar-project-add-workspace-${project.viewKey}`,
           ghostTestID: `sidebar-project-new-workspace-row-${project.viewKey}`,
         }
       : null;
@@ -1157,7 +1157,7 @@ function buildProjectModeBody(args: {
         },
         fold: { kind: "project", viewKey: project.viewKey },
         collapsed,
-        chevron: "adaptive",
+        chevron: "trailing",
         displayMenu: false,
         create: createTarget,
         menu: {

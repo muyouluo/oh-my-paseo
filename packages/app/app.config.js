@@ -252,6 +252,7 @@ function buildConfig({ config } = {}) {
       autolinkingModuleResolution: true,
     },
     extra: {
+      ohMyPaseoBuild: false,
       fdroidBuild: isFdroidBuild,
       profileBuild: isProfileBuild,
       watchdogBuild: isWatchdogBuild,

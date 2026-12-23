@@ -13531,6 +13531,7 @@ test("managed_directory creation allocates $PASEO_HOME/workspaces/<id>, launches
       projectKind: null,
       workspaceKind: "directory",
       workspaceDirectory: expectedDir,
+      title: "Explore an API bug",
     });
     expect(statSync(expectedDir).isDirectory()).toBe(true);
     expect(createdAgents).toHaveLength(1);
@@ -13538,7 +13539,9 @@ test("managed_directory creation allocates $PASEO_HOME/workspaces/<id>, launches
       cwd: expectedDir,
       workspaceId: createdWorkspace.id,
     });
-    await expect.poll(() => generateWorkspaceName.mock.calls.length).toBe(1);
+    // Projectless directories follow the same first-line naming policy as project directories.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(generateWorkspaceName).not.toHaveBeenCalled();
     expect(projects.size).toBe(1);
 
     // Query workspaces & agents from both capable and legacy sources.

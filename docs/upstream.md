@@ -31,9 +31,19 @@
 
 ## 自动检查
 
-[Oh My Paseo CI](../.github/workflows/ci.yml) 在默认分支按 UTC 定时触发。北京时间每天 05:17 查询上游最新正式发布，每周一 04:47 预演上游 main。GitHub 可能延迟调度。Actions 手动运行时可选 current、stable、main 或 screenshots。
+Windows 任务计划程序以当前用户身份运行 `Oh My Paseo - upstream`。默认每天本机时间 05:17 检查正式发布，首次运行和每周一同时检查上游 main。任务只在用户登录后运行，错过时间会在可用时补跑。安装或更新任务时，从仓库根目录运行以下命令。
 
-检查先核对版本、提交祖先关系与冻结清单。预演使用 Git 临时索引排除上游工作流，报告目标提交、变动数量、被排除的工作流和按责任范围标记的冲突文件。冲突或取数失败时任务失败。无冲突时在临时 runner 上构建、类型检查并验证合并结果，检查已同步版本时验证当前代码。凭据只读，工作流不推送提交，不发布版本，不接触日常运行中的主机。
+```powershell
+.\scripts\oh-my-paseo\windows\install-upstream-watch.ps1
+Start-ScheduledTask -TaskName 'Oh My Paseo - upstream'
+Get-Content "$env:LOCALAPPDATA\OhMyPaseo\upstream\latest.json" -Encoding UTF8
+```
+
+[执行脚本](../scripts/oh-my-paseo/watch.mjs) 在 `%LOCALAPPDATA%\OhMyPaseo\upstream` 使用专属 checkout、用户目录和报告目录。它获取本仓 main，核对基座版本、提交祖先和冻结清单。预演通过 Git 临时索引排除上游工作流，用 `git merge-tree` 比对完整目录树并列出冲突。上游候选只参与 Git 对比，本机只执行本仓已合入的代码。检测到上游冲突时仍会继续验证本仓。
+
+主线变动时重新构建服务端和 Web，并运行类型检查。依赖锁或补丁更改时重新安装依赖。每次检查都在隔离实例运行 8 张截图的严格对比。最近状态写入 `latest.json`，详细报告保存在 `reports/<UTC 时间>/`。退出码 0 表示通过，2 表示发现上游冲突，1 表示检查执行失败或当前版本未通过回归。任务不会推送提交、修改常用开发目录或发布版本。可使用 `Disable-ScheduledTask -TaskName 'Oh My Paseo - upstream'` 暂停。
+
+现有 [GitHub CI](../.github/workflows/ci.yml) 继续在主线推送、拉取请求和手动调度时运行 Linux 构建、类型检查、定向回归、发布保护及截图文件完整性检查。视觉像素比较在 Windows 任务中运行。
 
 在有完整历史的仓库根目录，使用 Node 24 和支持 `git merge-tree --write-tree` 的 Git 运行以下检查。网络检查会获取公开上游对象并更新 FETCH_HEAD，保留当前索引与工作区。
 
@@ -50,10 +60,16 @@ node --test scripts/oh-my-paseo/upstream.test.mjs
 
 1. 从干净主线另建 worktree 和升级分支。检查稳定 tag 指向的完整 SHA，阅读上游变动及预演报告。保留真实上游合并父提交，以便 Git 下次使用正确的共同祖先。
 2. 合并后恢复本仓的 `.github/workflows/`，审查新增脚本、包清单及配置，按责任范围逐一解决冲突。同步更新 `upstream.json`、README 和修改说明，保留 R22 冻结清单。
-3. 在隔离的 PASEO_HOME、用户配置和端口上完成构建及定向测试。推送到 `integration/paseo-*` 触发整套检查，检查通过后再更新主线。发布另走[独立发布流程](../scripts/oh-my-paseo/RELEASE.md)。
+3. 在隔离的 PASEO_HOME、用户配置和端口上完成构建及定向测试。在升级分支手动调度 GitHub CI，检查通过后再更新主线。发布另走[独立发布流程](../scripts/oh-my-paseo/RELEASE.md)。
 
 ## 视觉回归
 
-用 Ubuntu 24.04、锁定版本的 Chromium 和 Noto CJK 字体打开生产 Web 构建。两个独立后台以 mock 提供商生成可复现的真实会话。桌面 1440 × 900 和手机视口 390 × 844 都检查浅色、深色下的预览与双来源对照，合计八张图。用例还检查来源文字、接力目标与操作按钮是否可用。手机视口覆盖移动 Web，原生安装和系统权限仍需原生验收。
+用 Windows 版 Playwright 和仓库锁定的 Chromium 打开生产 Web 构建。两个独立后台以 mock 提供商生成可复现的真实会话。桌面 1440 × 900 和手机视口 390 × 844 都检查浅色、深色下的预览与双来源对照，合计八张图。用例还检查来源文字、接力目标与操作按钮是否可用。手机视口覆盖移动 Web，原生安装和系统权限仍需原生验收。
 
-常规检查禁止自动更新图像。失败时从 Actions 的 `relay-visuals` 下载基准、实际图、差异图或追踪记录。刻意调整设计时手动选择 screenshots，将下载的八张候选图逐张检查后保存到 `packages/app/e2e/browser/relay-desk.visual.spec.ts-snapshots/`。提交后再跑一次普通检查。
+常规检查禁止自动更新图像。失败时在报告的 `visual/` 目录检查实际图、差异图及 trace。要在隔离的 Windows 开发分支复现，预先完成 `npm ci`、`npm run build:server`、音频模块构建和 Web 导出，使用以下命令。
+
+```powershell
+npm exec --offline -- cross-env CI=1 PASEO_RELAY_VISUAL=1 E2E_WEB_DIST_DIR=packages/app/dist TZ=UTC npm run test:e2e --workspace=@getpaseo/app -- e2e/browser/relay-desk.visual.spec.ts --workers=1 --retries=0 --trace=retain-on-failure --update-snapshots=none
+```
+
+刻意调整设计时在开发分支将 `none` 换成 `all`，逐张检查 `packages/app/e2e/browser/relay-desk.visual.spec.ts-snapshots/` 里的候选图。再用 `none` 复测通过后一起提交。

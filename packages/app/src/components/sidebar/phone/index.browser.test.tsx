@@ -980,9 +980,7 @@ describe("Phone sidebar usage strip", () => {
     const pluginsHeader = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-plugins-header"]',
     )!;
-    const workspacesTitle = container.querySelector<HTMLElement>(
-      '[data-testid="sidebar-workspaces-section-header-title"]',
-    )!;
+    const workspaceViews = container.querySelector<HTMLElement>('[data-testid="sidebar-views"]')!;
     expect(usage).not.toBeNull();
     expect(usage.getAttribute("aria-busy")).toBe("true");
     const skeleton = usage.querySelector<HTMLElement>('[data-testid="sidebar-usage-skeleton"]')!;
@@ -992,12 +990,12 @@ describe("Phone sidebar usage strip", () => {
     const loadingLogoRect = logo.getBoundingClientRect();
     const loadingUsageRect = usage.getBoundingClientRect();
     const loadingPluginsRect = pluginsHeader.getBoundingClientRect();
-    const loadingWorkspacesTop = workspacesTitle.getBoundingClientRect().top;
+    const loadingWorkspacesTop = workspaceViews.getBoundingClientRect().top;
 
     expect(loadingUsageRect.top).toBeGreaterThan(loadingLogoRect.bottom);
     expect(loadingPluginsRect.top).toBeGreaterThan(loadingUsageRect.bottom);
     expect(loadingWorkspacesTop).toBeGreaterThan(loadingPluginsRect.bottom);
-    // Skeleton's leading icon circle sits on the 16pt rail aligned with Workspaces title.
+    // Skeleton's leading icon circle sits on the 16pt rail aligned with the folding control.
     expect(skeleton.getBoundingClientRect().left).toBeCloseTo(16, 1);
 
     // Resolve with 2 providers (1-line summary): 0px shift on Plugins and Workspaces.
@@ -1014,7 +1012,7 @@ describe("Phone sidebar usage strip", () => {
 
     expect(usage.getBoundingClientRect().height).toBeCloseTo(loadingUsageRect.height, 0.5);
     expect(pluginsHeader.getBoundingClientRect().top).toBeCloseTo(loadingPluginsRect.top, 0.5);
-    expect(workspacesTitle.getBoundingClientRect().top).toBeCloseTo(loadingWorkspacesTop, 0.5);
+    expect(workspaceViews.getBoundingClientRect().top).toBeCloseTo(loadingWorkspacesTop, 0.5);
     const firstSource = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-usage-source"]',
     )!;
@@ -1038,12 +1036,10 @@ describe("Phone sidebar usage strip", () => {
 
     const container = await mountCompactSidebar();
     const usage = container.querySelector<HTMLElement>('[data-testid="sidebar-usage"]')!;
-    const workspacesTitle = container.querySelector<HTMLElement>(
-      '[data-testid="sidebar-workspaces-section-header-title"]',
-    )!;
-    const initialEntryTop = workspacesTitle.getBoundingClientRect().top;
+    const workspaceViews = container.querySelector<HTMLElement>('[data-testid="sidebar-views"]')!;
+    const initialEntryTop = workspaceViews.getBoundingClientRect().top;
     await expect.poll(() => usage.getAttribute("aria-busy")).toBe("false");
-    const entryTop = workspacesTitle.getBoundingClientRect().top;
+    const entryTop = workspaceViews.getBoundingClientRect().top;
     const entryHeight = usage.getBoundingClientRect().height;
     expect(entryTop).toBeCloseTo(initialEntryTop, 0.5);
     expect(usage.textContent).toContain("Usage");
@@ -1098,10 +1094,10 @@ describe("Phone sidebar usage strip", () => {
     const reloadedUsage = containerReloaded.querySelector<HTMLElement>(
       '[data-testid="sidebar-usage"]',
     )!;
-    const reloadedWorkspacesTitle = containerReloaded.querySelector<HTMLElement>(
-      '[data-testid="sidebar-workspaces-section-header-title"]',
+    const reloadedWorkspaceViews = containerReloaded.querySelector<HTMLElement>(
+      '[data-testid="sidebar-views"]',
     )!;
-    const loadingTop = reloadedWorkspacesTitle.getBoundingClientRect().top;
+    const loadingTop = reloadedWorkspaceViews.getBoundingClientRect().top;
     expect(reloadedUsage.getBoundingClientRect().height).toBeCloseTo(44, 0.5);
 
     await act(async () => {
@@ -1109,7 +1105,7 @@ describe("Phone sidebar usage strip", () => {
     });
     await expect.poll(() => reloadedUsage.getAttribute("aria-busy")).toBe("false");
     expect(reloadedUsage.getBoundingClientRect().height).toBeCloseTo(44, 0.5);
-    expect(reloadedWorkspacesTitle.getBoundingClientRect().top).toBeCloseTo(loadingTop, 0.5);
+    expect(reloadedWorkspaceViews.getBoundingClientRect().top).toBeCloseTo(loadingTop, 0.5);
   });
 
   it("omits the Usage strip cleanly when Usage in sidebar is disabled", async () => {
@@ -1132,9 +1128,14 @@ describe("Phone sidebar usage strip", () => {
     const workspacesHeader = container.querySelector<HTMLElement>(
       '[data-testid="sidebar-workspaces-section-header"]',
     )!;
-    expect(workspacesHeader.getBoundingClientRect().top).toBeCloseTo(
+    const relay = container.querySelector<HTMLElement>('[data-testid="relay-desk-open"]')!;
+    expect(relay.getBoundingClientRect().top).toBeCloseTo(
       leadingLine.getBoundingClientRect().bottom +
         parseFloat(getComputedStyle(leadingLine).marginBottom),
+      0.5,
+    );
+    expect(workspacesHeader.getBoundingClientRect().top).toBeCloseTo(
+      relay.getBoundingClientRect().bottom,
       0.5,
     );
   });

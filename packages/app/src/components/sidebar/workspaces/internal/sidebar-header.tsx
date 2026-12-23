@@ -1,8 +1,13 @@
 import { memo, useCallback, useMemo, useState, type Ref } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Text, View, type PointerEvent } from "react-native";
+import { Text, View, type PointerEvent, type GestureResponderEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import Plus from "lucide-react-native/icons/plus";
+import { editIcon } from "@/workbench-icons/dialogs";
+import { changeIconLeading } from "@/components/sidebar/sidebar-workspace-menu";
+import { workspaceViewActions } from "./workspace-view-actions";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import CircleX from "lucide-react-native/icons/circle-x";
@@ -12,10 +17,6 @@ import Trash2 from "lucide-react-native/icons/trash";
 import type { DraggableListDragHandleProps } from "@/components/draggable-list.types";
 import { NoProjectFolderIcon } from "@/components/icons/no-project-folder-icon";
 import { PieCircleIcon } from "@/components/icons/pie-circle-icon";
-import {
-  SIDEBAR_DISPLAY_MENU_TRIGGER_SIZE,
-  SidebarDisplayPreferencesMenu,
-} from "@/components/sidebar/display-preferences/menu";
 import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visual";
 import {
   SidebarGroupChevron,
@@ -23,7 +24,7 @@ import {
   SidebarInlineChevron,
   sidebarGroupStyles,
 } from "@/components/sidebar/sidebar-group-header";
-import { sectionActionSlot } from "@/components/sidebar/sidebar-metrics";
+import { SIDEBAR_PROJECT_ACTION_SIZE } from "@/components/sidebar/sidebar-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
@@ -33,12 +34,12 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
+  useContextMenu,
 } from "@/components/ui/context-menu";
-import { controlSizingForLayout } from "@/components/ui/control-geometry";
+import { bySizing, controlSizingForLayout } from "@/components/ui/control-geometry";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { isHoverPointer } from "@/components/ui/menu/menu-pointer";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { getIsElectron, isWeb as platformIsWeb } from "@/constants/platform";
 import { useToast } from "@/contexts/toast-context";
@@ -58,6 +59,8 @@ import { useSidebarModelStores } from "./model-provider";
 import { resolveNoProjectCreateServerId } from "./projection";
 import type { CreateTarget, Fold, Header, Mark, ProjectHeaderMenu } from "./types";
 
+const ThemedEllipsis = withUnistyles(Ellipsis);
+const ThemedPlus = withUnistyles(Plus);
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const ThemedTrash2 = withUnistyles(Trash2);
 const ThemedSettings = withUnistyles(Settings);
@@ -97,24 +100,34 @@ const openInNewWindowLeadingIcon = (
   <ThemedExternalLink size={14} uniProps={foregroundMutedColorMapping} />
 );
 
-function DisplayMenuAction() {
+function ProjectMoreButton({ projectViewKey }: { projectViewKey: string }) {
   const { t } = useTranslation();
+  const menu = useContextMenu();
+  const open = useCallback(
+    (event: GestureResponderEvent) => {
+      event.stopPropagation();
+      const { pageX, pageY } = event.nativeEvent;
+      menu.setAnchorRect({ x: pageX, y: pageY, width: 0, height: 0 });
+      menu.setOpen(true);
+    },
+    [menu],
+  );
   return (
-    <Tooltip delayDuration={300}>
-      <TooltipTrigger asChild>
-        <View style={styles.displayMenuRailSlot}>
-          <SidebarDisplayPreferencesMenu />
-        </View>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" align="center" offset={8}>
-        <Text style={styles.tooltipText}>{t("sidebar.display.trigger")}</Text>
-      </TooltipContent>
-    </Tooltip>
+    <View style={styles.projectTrailingControlSlot}>
+      <PressHighlight
+        accessibilityRole={platformIsWeb ? undefined : "button"}
+        accessibilityLabel={t("sidebar.actions.moreActions")}
+        onPress={open}
+        style={styles.projectIconActionButton}
+        testID={`sidebar-project-more-${projectViewKey}`}
+      >
+        <ThemedEllipsis size={16} uniProps={foregroundMutedColorMapping} />
+      </PressHighlight>
+    </View>
   );
 }
 
-// One element for every render, so SidebarSectionHeader's `actions` prop keeps its identity.
-const displayMenuAction = <DisplayMenuAction />;
+const plusLeadingIcon = <ThemedPlus size={14} uniProps={foregroundMutedColorMapping} />;
 
 function navigateToCreateTarget(
   target: CreateTarget,
@@ -185,7 +198,6 @@ function SectionLevelHeader({
   header: Header;
   onToggleFold: (fold: Fold) => void;
 }) {
-  const isCompact = useIsCompactFormFactor();
   const handleToggle = useCallback(() => {
     onToggleFold(header.fold);
   }, [header.fold, onToggleFold]);
@@ -197,8 +209,8 @@ function SectionLevelHeader({
       onToggle={handleToggle}
       ruled={header.ruled ?? true}
       showRule={header.showRule ?? true}
-      chevron={header.chevron === "trailing" ? "trailing" : "afterTitle"}
-      actions={header.displayMenu && !isCompact ? displayMenuAction : undefined}
+      chevron={header.chevron === "adaptive" ? "afterTitle" : header.chevron}
+      actions={header.displayMenu ? workspaceViewActions : undefined}
       testID={header.testID}
     />
   );
@@ -372,6 +384,8 @@ function GroupHeaderWithMenu({
         testID={`sidebar-project-context-menu-${menu.viewKey}`}
       >
         <ProjectMenuItems
+          create={header.create}
+          onBeforeCreateNavigate={onBeforeCreateNavigate}
           projectViewKey={menu.viewKey}
           settingsTarget={settingsTarget}
           projectPath={projectPath}
@@ -484,6 +498,17 @@ function PlainGroupHeader({
   );
 }
 
+function useCreateWorkspaceFromHeader(
+  create: CreateTarget | null,
+  onBeforeCreateNavigate?: () => void,
+) {
+  const stores = useSidebarModelStores();
+  return useCallback(() => {
+    if (!create) return;
+    navigateToCreateTarget(create, stores.selectionStore.getRawServerId(), onBeforeCreateNavigate);
+  }, [create, onBeforeCreateNavigate, stores]);
+}
+
 function GroupHeaderBody({
   header,
   isHovered,
@@ -501,12 +526,8 @@ function GroupHeaderBody({
   const revealsWithoutHover = useRevealsWithoutHover();
   const isTouchSizing = controlSizingForLayout(useIsCompactFormFactor()) === "touch";
 
-  const stores = useSidebarModelStores();
   const create = header.create;
-  const handleCreate = useCallback(() => {
-    if (!create) return;
-    navigateToCreateTarget(create, stores.selectionStore.getRawServerId(), onBeforeCreateNavigate);
-  }, [create, onBeforeCreateNavigate, stores]);
+  const handleCreate = useCreateWorkspaceFromHeader(create, onBeforeCreateNavigate);
 
   const showInlineChevron =
     header.chevron === "afterTitle" || (header.chevron === "adaptive" && isTouchSizing);
@@ -551,11 +572,17 @@ function GroupHeaderBody({
             <SidebarGroupNewWorkspaceButton
               accessibilityLabel={createAccessibilityLabel}
               onPress={handleCreate}
-              visible={isHovered || revealsWithoutHover}
+              visible={Boolean(header.menu) || isHovered || revealsWithoutHover}
+              trailing={!showTrailingChevron}
               testID={create.testID}
             />
           ) : null}
-          {showTrailingChevron ? <SidebarGroupChevron collapsed={header.collapsed} /> : null}
+          {header.menu && revealsWithoutHover ? (
+            <ProjectMoreButton projectViewKey={header.menu.viewKey} />
+          ) : null}
+          {showTrailingChevron ? (
+            <SidebarGroupChevron collapsed={header.collapsed} testID={header.inlineChevronTestID} />
+          ) : null}
         </View>
       ) : null}
     </>
@@ -618,6 +645,8 @@ function StatusBucketIcon({ bucket }: { bucket: StatusBucket }) {
 }
 
 function ProjectMenuItems({
+  create,
+  onBeforeCreateNavigate,
   projectViewKey,
   settingsTarget,
   projectPath,
@@ -625,6 +654,8 @@ function ProjectMenuItems({
   removeProjectStatus,
 }: {
   projectViewKey: string;
+  create: CreateTarget | null;
+  onBeforeCreateNavigate?: () => void;
   settingsTarget: { serverId: string; projectId: string } | null;
   projectPath: string;
   onRemoveProject: () => void;
@@ -633,6 +664,10 @@ function ProjectMenuItems({
   const { t } = useTranslation();
   const toast = useToast();
   const localDaemonServerId = useLocalDaemonServerId();
+  const onNewWorkspace = useCreateWorkspaceFromHeader(create, onBeforeCreateNavigate);
+  const changeAppearance = useCallback(() => {
+    if (settingsTarget) editIcon({ kind: "project", ...settingsTarget });
+  }, [settingsTarget]);
   const handleOpenProjectSettings = useCallback(() => {
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
@@ -651,6 +686,24 @@ function ProjectMenuItems({
 
   return (
     <>
+      {create ? (
+        <ContextMenuItem
+          testID={`sidebar-project-new-worktree-${projectViewKey}`}
+          leading={plusLeadingIcon}
+          onSelect={onNewWorkspace}
+        >
+          {t("sidebar.workspace.actions.newWorkspace")}
+        </ContextMenuItem>
+      ) : null}
+      {settingsTarget ? (
+        <ContextMenuItem
+          testID="sidebar-project-icon"
+          leading={changeIconLeading}
+          onSelect={changeAppearance}
+        >
+          {t("workbenchIcons.logo")}
+        </ContextMenuItem>
+      ) : null}
       {settingsTarget ? (
         <ContextMenuItem
           testID={`sidebar-project-menu-open-settings-${projectViewKey}`}
@@ -689,10 +742,20 @@ function ProjectMenuItems({
 }
 
 const styles = StyleSheet.create((theme) => ({
-  displayMenuRailSlot: sectionActionSlot(SIDEBAR_DISPLAY_MENU_TRIGGER_SIZE),
-  tooltipText: {
-    fontSize: theme.fontSize.base,
-    color: theme.colors.popoverForeground,
+  projectIconActionButton: {
+    width: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+    height: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  projectTrailingControlSlot: {
+    width: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+    height: bySizing(SIDEBAR_PROJECT_ACTION_SIZE),
+    marginRight: bySizing({ touch: 8, pointer: 0 }),
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   groupHeaderWithMenu: {
     position: "relative",

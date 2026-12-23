@@ -44,22 +44,23 @@ export function inventory(from, to, incoming) {
   const totals = {};
   for (const [path, status] of changed(from, to)) {
     const name = area(path);
-    const overlap = incoming.has(path);
+    const overlap = incoming?.has(path);
     const counts = (totals[name] ??= { A: 0, M: 0, D: 0, overlap: 0 });
     counts[status]++;
     if (overlap) counts.overlap++;
-    rows.push([name, status, overlap ? "yes" : "no", path].join("\t"));
+    const flag = overlap ? "yes" : "no";
+    rows.push([name, status, incoming ? flag : "n/a", path].join("\t"));
   }
   return { totals, count: rows.length - 1, tsv: rows.join("\n") + "\n" };
 }
 
-if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const live = process.argv.includes("--live");
   const { count, totals, tsv } = live
     ? inventory(
         JSON.parse(readFileSync(new URL("./upstream.json", import.meta.url))).commit,
         "HEAD",
-        new Map(),
+        null,
       )
     : inventory(original, r22, changed(original, firstUpgrade));
   console.table(totals);
