@@ -16,7 +16,7 @@ const title = preview
   ? OH_MY_PASEO_PRODUCT + " · Preview " + preview.slice(0, 6)
   : OH_MY_PASEO_PRODUCT;
 process.env.PASEO_TEST_APP_NAME = title;
-process.env.PASEO_ELECTRON_USER_DATA_DIR = profile;
+// Only an explicit override (including Preview) should disable the daily updater.
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
 app.setAppLogsPath(path.join(profile, "logs"));
